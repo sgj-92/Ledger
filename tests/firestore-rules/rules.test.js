@@ -828,6 +828,7 @@ async function check(name, fn){
     days: { mon: { meals: { p1: { b: 'Porridge', l: '', d: 'Salmon' } }, note: '' } }, createdAt: 'now', updatedAt: 'now', updatedByUid: by }, o || {});
   await check('meals: Abi plans the week', () => assertSucceeds(partner.doc(HMW + '/owner1_2026-11-30').set(week('partner1'))));
   await check('meals: Abi changes one meal, merged', () => assertSucceeds(partner.doc(HMW + '/owner1_2026-11-30').set({ days: { tue: { meals: { p2: { d: 'Pasta' } } } }, updatedAt: 'now', updatedByUid: 'partner1' }, { merge: true })));
+  await check('meals: Abi says who\'s cooking', () => assertSucceeds(partner.doc(HMW + '/owner1_2026-11-30').set({ days: { tue: { cooks: { d: 'nanny1' } } }, updatedAt: 'now', updatedByUid: 'partner1' }, { merge: true })));
   await check('meals: Shaun plans next week', () => assertSucceeds(owner.doc(HMW + '/owner1_2026-12-07').set(week('owner1', { weekStart: '2026-12-07' }))));
   await check('meals: the nanny sees the week', () => assertSucceeds(nanny.doc(HMW + '/owner1_2026-11-30').get()));
   await check('meals: …and a week not planned yet reads as missing, not refused', () => assertSucceeds(nanny.doc(HMW + '/owner1_2027-01-04').get()));

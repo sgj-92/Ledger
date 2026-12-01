@@ -5741,6 +5741,18 @@
   .mp-g { display: grid; gap: 4px; align-items: stretch; }
   .mp-who { font-size: 11.5px; font-weight: 600; color: var(--text-2); padding: 0 6px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp-slot { font-size: 11.5px; color: var(--text-3); align-self: center; }
+  /* who's cooking (2026-12-01): under each meal's name; a tap chooses */
+  .mp-slot-c { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 44px;
+    padding: 0; border: none; background: none; text-align: left; font-family: var(--sans); align-self: stretch; }
+  button.mp-slot-c { cursor: pointer; }
+  .mp-slot-c.editing .mp-cook { color: var(--gold); text-decoration: underline; }
+  .mp-slot-n { font-size: 11.5px; color: var(--text-3); }
+  .mp-cook { max-width: 100%; font-size: 11.5px; font-weight: 600; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mp-cook.none { font-weight: 400; color: var(--text-3); opacity: 0.8; }
+  span.mp-slot-c .mp-cook.none { display: none; }      /* a member sees no "+ Cook" */
+  .mp-grid .mp-cook-cell { align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 10px; }
+  .mp-grid .mp-cook-cell .mp-slot-n { display: none; }
+  .hs-pin.pin-meals.cooking .hs-pin-m { color: var(--gold); font-weight: 600; }
   .mp-cell { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px;
     background: var(--surface-2); text-align: left; font-family: var(--sans); font-size: 13px; line-height: 1.3; color: var(--text);
     overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -11977,7 +11989,7 @@
       (c.items || []).forEach(function(t){ lines.push('\u2022 ' + t); });
     } else if (/^record_/.test(c.kind)){
       return acRecordView(c, day);
-    } else if (/^(home_meals|home_meal_people|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)){
+    } else if (/^(home_meals|home_meal_people|home_meal_cooks|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)){
       return acHomeMoreView(c, day);
     } else if (/^(session_create|session_update|session_delete|steps_set|food_add|goal_value|day_note|intention|comms_log|person_spoke|life_context|goal_create|goal_update|outcome_add|outcome_result|review_draft|conv_state)$/.test(c.kind)){
       return acLedgerView(c, day);
@@ -12031,6 +12043,13 @@
     if (c.kind === 'home_meals'){
       (c.sets || []).forEach(function(x){ lines.push(DN[x.day] + ' ' + SL[x.slot].toLowerCase() + (x.name ? ' · ' + x.name : '') + ': ' + (x.text || 'cleared')); });
       return { verb: 'Meals', title: 'Week of ' + day(c.week), lines: lines, danger: false };
+    }
+    if (c.kind === 'home_meal_cooks'){
+      (c.sets || []).forEach(function(x){
+        var who = !x.cook ? 'nobody' : (MEAL_COOK_OTHER[x.cook] || (c.names || {})[x.cook] || mealsCookName(x.cook) || 'someone');
+        lines.push(DN[x.day] + ' ' + SL[x.slot].toLowerCase() + ': ' + who);
+      });
+      return { verb: 'Cooking', title: 'Week of ' + day(c.week), lines: lines.concat(c.notifies ? ['They\u2019ll be told that morning'] : []), danger: false };
     }
     if (c.kind === 'home_meal_people') return { verb: 'Meals for', title: (c.people || []).map(function(p){ return p.name; }).join(', '), lines: ['Was: ' + (c.before || []).map(function(p){ return p.name; }).join(', ')], danger: false };
     if (c.kind === 'checklist_edit'){
@@ -12838,6 +12857,16 @@
       mealsWrite(c.week, c.people && !mealsDoc(c.week) ? { days: days, people: c.people } : { days: days });
       return { ok: true, undo: { kind: 'meals_sets', week: c.week, sets: undoSets } };
     }
+    if (c.kind === 'home_meal_cooks'){
+      if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi plan the meals' };
+      var cd = {}, cundo = [];
+      (c.sets || []).forEach(function(x){
+        cd[x.day] = cd[x.day] || { cooks: {} }; cd[x.day].cooks[x.slot] = x.cook;
+        cundo.push({ day: x.day, slot: x.slot, cook: x.before || '' });
+      });
+      mealsWrite(c.week, c.people && !mealsDoc(c.week) ? { days: cd, people: c.people } : { days: cd });
+      return { ok: true, undo: { kind: 'meals_cooks', week: c.week, sets: cundo } };
+    }
     if (c.kind === 'home_meal_people'){
       if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi plan the meals' };
       (c.weeks || []).forEach(function(ws, i){ if (!i || mealsDoc(ws)) mealsWrite(ws, { people: c.people }); });
@@ -12914,6 +12943,10 @@
           else { md[x.day].meals = md[x.day].meals || {}; md[x.day].meals[x.pid] = md[x.day].meals[x.pid] || {}; md[x.day].meals[x.pid][x.slot] = x.text; }
         });
         mealsWrite(u.week, { days: md });
+      } else if (u.kind === 'meals_cooks'){
+        var ucd = {};
+        u.sets.forEach(function(x){ ucd[x.day] = ucd[x.day] || { cooks: {} }; ucd[x.day].cooks[x.slot] = x.cook; });
+        mealsWrite(u.week, { days: ucd });
       } else if (u.kind === 'meals_people'){
         u.weeks.forEach(function(ws){ if (mealsDoc(ws)) mealsWrite(ws, { people: u.people }); });
       } else if (u.kind === 'list_back'){
@@ -19947,9 +19980,22 @@
     return typeof v === 'string' ? v : '';
   }
   function mealsNote(ws, day){ var d = mealsDoc(ws), x = d && d.days && d.days[day]; return x && typeof x.note === 'string' ? x.note : ''; }
+  // who's cooking (2026-12-01, Shaun): one cook per meal of the day — someone at Home, or out
+  var MEAL_COOK_OTHER = { out: 'Eating out', takeaway: 'Takeaway' };
+  function mealsCook(ws, day, slot){ var d = mealsDoc(ws), x = d && d.days && d.days[day]; var v = x && x.cooks && x.cooks[slot]; return typeof v === 'string' ? v : ''; }
+  function mealsCookName(v){
+    if (!v) return '';
+    if (MEAL_COOK_OTHER[v]) return MEAL_COOK_OTHER[v];
+    return v === homeMe() ? 'You' : (homeMember(v) ? homeNameOf(v) : '');
+  }
+  // what I'm cooking today, this week's record: ['Dinner', …]
+  function mealsMyCooking(){
+    var ws = mealsWeeks()[0], day = MEAL_DAYS[(new Date(todayStr() + 'T12:00:00').getDay() + 6) % 7], me = homeMe();
+    return MEAL_SLOTS.filter(function(sl){ return me && mealsCook(ws, day, sl[0]) === me; }).map(function(sl){ return sl[1]; });
+  }
   function mealsAny(ws){
     return MEAL_DAYS.some(function(day){
-      return !!mealsNote(ws, day) || mealsPeople(ws).some(function(p){ return MEAL_SLOTS.some(function(sl){ return !!mealsCell(ws, day, p.id, sl[0]); }); });
+      return !!mealsNote(ws, day) || MEAL_SLOTS.some(function(sl){ return !!mealsCook(ws, day, sl[0]); }) || mealsPeople(ws).some(function(p){ return MEAL_SLOTS.some(function(sl){ return !!mealsCell(ws, day, p.id, sl[0]); }); });
     });
   }
   function mealsWrite(ws, patch){
@@ -19966,7 +20012,10 @@
     var h = new Date().getHours(), slot = h < 10 ? MEAL_SLOTS[0] : h < 15 ? MEAL_SLOTS[1] : MEAL_SLOTS[2];
     var bits = mealsPeople(ws).map(function(p){ var v = mealsCell(ws, day, p.id, slot[0]); return v ? p.name + ': ' + v : ''; }).filter(Boolean);
     var meta = bits.length ? slot[1] + ' today' : (mealsAny(ws) ? 'Nothing for ' + slot[1].toLowerCase() + ' today' : 'Plan the week');
-    var b = pinCard('pin-meals', MEALS_ICON, 'Meals this week', meta, bits.join(' · '));
+    // the cook hears it first: "You're cooking dinner today"
+    var mine = mealsMyCooking();
+    if (mine.length) meta = 'You\u2019re cooking ' + mine.map(function(x){ return x.toLowerCase(); }).join(' and ') + ' today';
+    var b = pinCard('pin-meals' + (mine.length ? ' cooking' : ''), MEALS_ICON, 'Meals this week', meta, bits.join(' · '));
     b.id = 'hsMeals';
     b.addEventListener('click', function(){ openMealsSheet(0); });
     return b;
@@ -20065,8 +20114,47 @@
       });
       return el;
     }
+    // a meal's label, with who's cooking it under; Shaun and Abi tap it to choose
+    function slotLabel(ws, day, sl){
+      var c = mealsCook(ws, day, sl[0]), name = mealsCookName(c);
+      var editing = mealsUi.edit && mealsUi.edit.cook && mealsUi.edit.day === day && mealsUi.edit.slot === sl[0];
+      var el = document.createElement(admin ? 'button' : 'span');
+      if (admin) el.type = 'button';
+      el.className = 'mp-slot mp-slot-c' + (editing ? ' editing' : '');
+      el.innerHTML = '<span class="mp-slot-n"></span><span class="mp-cook' + (name ? '' : ' none') + '"></span>';
+      el.querySelector('.mp-slot-n').textContent = sl[1];
+      el.querySelector('.mp-cook').textContent = name || (admin ? '+ Cook' : '');
+      el.setAttribute('aria-label', MEAL_DAY_LABEL[day] + ' ' + sl[1].toLowerCase() + ': ' + (name ? 'cooking, ' + name : 'nobody cooking yet') + (admin ? '. Choose who' : ''));
+      if (admin) el.addEventListener('click', function(){ mealsUi.edit = { day: day, slot: sl[0], cook: true }; mealsUi.people = null; paint(); });
+      return el;
+    }
+    // choosing the cook: one tap on a name sets it
+    function cookEditorEl(ws){
+      var e = mealsUi.edit, cur = mealsCook(ws, e.day, e.slot);
+      var box = document.createElement('div'); box.className = 'mp-panel mp-edit mp-cook-edit';
+      box.innerHTML = '<p class="mp-panel-h"></p><div class="mp-also mp-cooks" role="radiogroup"></div>' +
+        '<div class="mp-panel-acts">' + (cur ? '<button type="button" class="btn-link mp-clear">Nobody</button>' : '') + '<button type="button" class="bk-btn mp-cancel">Cancel</button></div>';
+      box.querySelector('.mp-panel-h').textContent = MEAL_DAY_LABEL[e.day] + ' · ' + MEAL_SLOTS.filter(function(x){ return x[0] === e.slot; })[0][1] + ' · who\u2019s cooking?';
+      var opts = homeMeFirst(homeActiveMembers()).map(function(m){ return [m.uid, m.uid === homeMe() ? 'Me' : (m.displayName || 'Someone')]; })
+        .concat([['out', MEAL_COOK_OTHER.out], ['takeaway', MEAL_COOK_OTHER.takeaway]]);
+      var row = box.querySelector('.mp-cooks');
+      function set(v){
+        var day = {}; day[e.day] = { cooks: {} }; day[e.day].cooks[e.slot] = v;
+        mealsUi.edit = null; mealsWrite(ws, { days: day }); paint();
+      }
+      opts.forEach(function(o){
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'bk-filter-chip' + (o[0] === cur ? ' sel' : '');
+        c.setAttribute('role', 'radio'); c.setAttribute('aria-checked', String(o[0] === cur)); c.dataset.cook = o[0]; c.textContent = o[1];      // a name, as text
+        c.addEventListener('click', function(){ set(o[0]); });
+        row.appendChild(c);
+      });
+      var clr = box.querySelector('.mp-clear'); if (clr) clr.addEventListener('click', function(){ set(''); });
+      box.querySelector('.mp-cancel').addEventListener('click', function(){ mealsUi.edit = null; paint(); });
+      return box;
+    }
     // the editor: under the day it belongs to; "Same for…" writes it for the others too
     function editorEl(ws){
+      if (mealsUi.edit && mealsUi.edit.cook) return cookEditorEl(ws);
       var e = mealsUi.edit, people = mealsPeople(ws), isNote = e.slot === 'note';
       var who = isNote ? '' : ((people.filter(function(p){ return p.id === e.pid; })[0] || {}).name || '');
       var slotLabel = isNote ? 'Note' : MEAL_SLOTS.filter(function(x){ return x[0] === e.slot; })[0][1];
@@ -20131,11 +20219,11 @@
         if (past.indexOf(day) > -1 && !mealsUi.earlier) return;
         var sec = document.createElement('section'); sec.className = 'mp-day' + (mealsDate(ws, day) === today ? ' today' : '');
         sec.appendChild(dayHead(ws, day));
-        var g = document.createElement('div'); g.className = 'mp-g'; g.style.gridTemplateColumns = '62px repeat(' + people.length + ', minmax(0, 1fr))';
+        var g = document.createElement('div'); g.className = 'mp-g'; g.style.gridTemplateColumns = '72px repeat(' + people.length + ', minmax(0, 1fr))';
         g.appendChild(document.createElement('span'));
         people.forEach(function(p){ var n = document.createElement('span'); n.className = 'mp-who'; n.textContent = p.name; g.appendChild(n); });
         MEAL_SLOTS.forEach(function(sl){
-          var l = document.createElement('span'); l.className = 'mp-slot'; l.textContent = sl[1]; g.appendChild(l);
+          g.appendChild(slotLabel(ws, day, sl));
           people.forEach(function(p){ g.appendChild(cellBtn(ws, day, p.id, sl[0], MEAL_DAY_LABEL[day] + ' ' + sl[1].toLowerCase() + ', ' + p.name)); });
         });
         sec.appendChild(g);
@@ -20149,6 +20237,12 @@
       var g = document.createElement('div'); g.className = 'mp-grid';
       g.appendChild(document.createElement('span'));
       MEAL_DAYS.forEach(function(day){ var h = dayHead(ws, day); if (mealsDate(ws, day) === todayStr()) h.classList.add('today'); g.appendChild(h); });
+      // who's cooking, a band of its own above the people
+      var cw = document.createElement('div'); cw.className = 'mp-grid-who'; cw.textContent = 'Cooking'; g.appendChild(cw);
+      MEAL_SLOTS.forEach(function(sl){
+        var l = document.createElement('span'); l.className = 'mp-slot'; l.textContent = sl[1]; g.appendChild(l);
+        MEAL_DAYS.forEach(function(day){ var b = slotLabel(ws, day, sl); b.classList.add('mp-cook-cell'); g.appendChild(b); });
+      });
       people.forEach(function(p){
         var n = document.createElement('div'); n.className = 'mp-grid-who'; n.textContent = p.name; g.appendChild(n);
         MEAL_SLOTS.forEach(function(sl){
@@ -22246,6 +22340,7 @@
       if (!ogGet(id.slice(3))){ DEEP.home = id; startDeepLinkClock(); return; }
       openHomeOngoing(id.slice(3));
     }
+    else if (id === 'meals') openMealsSheet(0);      // the cook's morning message (2026-12-01)
     else if (homeReq(id)) openHomeDetail(id);
     deepLinkDone();
   }

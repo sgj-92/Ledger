@@ -60,6 +60,7 @@ const { createConnect } = require('./connect');
 const { createAssistant, ALLOWED_ORIGINS } = require('./assistant');
 const { createAccountable, diaryAdditions } = require('./accountable');
 const { createCoach } = require('./coach');
+const { createMealsCook } = require('./meals');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -439,6 +440,18 @@ exports.onNudgeTick = onSchedule({ schedule: 'every 10 minutes', timeZone: 'Etc/
     appLink: (params) => appLink(ev.appUrl, params)
   }).nudge();
   if (out.sent || out.errors.length) report('nudge tick', out);
+});
+// Who's cooking (meals.js, 2026-12-01): at 8 in the morning, in their own timezone, each
+// person cooking a meal that day at Home hears it once.
+exports.onMealsCookTick = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Etc/UTC', secrets: [VAPID_PRIVATE_KEY], maxInstances: 1 }, async () => {
+  const e = engine(), ev = common();
+  const out = await createMealsCook({
+    db,
+    claim: (id, info) => e.claimEvent(id, info),
+    send: (uid, payload) => e.sendPushToUser(uid, payload, { urgency: 'normal', ttl: 6 * 3600, vapidPublicKey: ev.vapidPublicKey }),
+    appLink: (params) => appLink(ev.appUrl, params)
+  }).run();
+  if (out.sent || out.errors.length) report('meals cook tick', out);
 });
 exports.onDailyWritten = onDocumentWritten(
   { document: 'ledger_home_daily/{uid}' },

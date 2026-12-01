@@ -31,7 +31,7 @@ const SYSTEM = [
   '- Standing lists (list: true in list_requests) are the Home\'s lists that never finish, such as Food shopping or the week\'s food plan. To put something on one, use propose_checklist_items with its id; never make a new request for it.',
   '- If the request is unclear (who, which day), ask one short question instead of guessing. Keep what you write short and plain, in British English, using their words.',
   '- Dates are YYYY-MM-DD in their time zone; "today" is the date given with the message. Never plan a day before today.',
-  '- The week\'s meals (get_meals, propose_meals, propose_meal_people): breakfast, lunch and dinner for each person the meals are for (names, not accounts), and a note a day, for this week or next (Monday to Sunday). Use "also" when the same meal is for others too.',
+  '- The week\'s meals (get_meals, propose_meals, propose_meal_people, propose_meal_cooks): breakfast, lunch and dinner for each person the meals are for (names, not accounts), a note a day, and who is cooking each meal (someone at Home, eating out or a takeaway), for this week or next (Monday to Sunday). Use "also" when the same meal is for others too. Making someone else the cook tells them, so it waits for an OK.',
   '- You can also tick, untick, rename or remove items on a list or checklist (propose_list_edit), mark a request done or remove it (propose_request_change), and pause, resume or end a recurring responsibility (list_recurring, propose_recurring_status).',
   '- You may read the schedule the owner has chosen to share (get_shared_schedule) to plan around it. You cannot see or change anything else of his.',
   '',
@@ -135,7 +135,7 @@ const TOOLS = [
   // ---- full access at Home (2026-12-01) ----
   {
     name: 'get_meals',
-    description: 'The week\'s meals (week: this or next): who they are for (id, name), and for each day (mon … sun) each person\'s breakfast, lunch and dinner, and the day\'s note.',
+    description: 'The week\'s meals (week: this or next): who they are for (id, name), and for each day (mon … sun) each person\'s breakfast, lunch and dinner, the day\'s note, and who is cooking each meal (a person id from home_people, "out", "takeaway", or null).',
     input_schema: { type: 'object', properties: { week: { type: 'string', enum: ['this', 'next'] } }, required: ['week'], additionalProperties: false }
   },
   {
@@ -151,6 +151,18 @@ const TOOLS = [
           text: { type: 'string' }, also: { type: 'array', items: { type: 'string' } }
         }, required: ['day', 'person', 'meal', 'text', 'also'], additionalProperties: false } }
       },
+      required: ['week', 'entries'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'propose_meal_cooks',
+    description: 'Set who is cooking meals in the week\'s planner. Each entry: day (mon … sun), meal (breakfast, lunch or dinner), cook (a person id from home_people, "out" for eating out, "takeaway", or "" for nobody). The cook is told on the morning.',
+    input_schema: {
+      type: 'object',
+      properties: { week: { type: 'string', enum: ['this', 'next'] }, entries: { type: 'array', items: { type: 'object', properties: {
+        day: { type: 'string', enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }, meal: { type: 'string', enum: ['breakfast', 'lunch', 'dinner'] }, cook: { type: 'string' }
+      }, required: ['day', 'meal', 'cook'], additionalProperties: false } } },
       required: ['week', 'entries'],
       additionalProperties: false
     }
@@ -332,7 +344,8 @@ function createHomeTools({ db }) {
       const w = await meals(me, ws);
       return { week: input.week, monday: ws, people: w.people, days: MEAL_DAYS.reduce((o, day) => {
         const x = (w.days || {})[day] || {}, ms = x.meals || {};
-        o[day] = { note: x.note || '', meals: w.people.map((p) => ({ person: p.id, breakfast: (ms[p.id] || {}).b || '', lunch: (ms[p.id] || {}).l || '', dinner: (ms[p.id] || {}).d || '' })) };
+        const ck = x.cooks || {};
+        o[day] = { note: x.note || '', cooking: { breakfast: ck.b || null, lunch: ck.l || null, dinner: ck.d || null }, meals: w.people.map((p) => ({ person: p.id, breakfast: (ms[p.id] || {}).b || '', lunch: (ms[p.id] || {}).l || '', dinner: (ms[p.id] || {}).d || '' })) };
         return o;
       }, {}) };
     }
@@ -421,6 +434,25 @@ function createHomeTools({ db }) {
       if (!sets.length) return { error: 'Nothing would change.' };
       if (changes.some((c) => c.kind === 'home_meals' && c.week === ws)) return { error: 'That week already has meals in this proposal; set them all in one call.' };
       return add({ kind: 'home_meals', week: ws, people: w.exists ? null : w.people, sets });
+    }
+    if (name === 'propose_meal_cooks') {
+      const ws = weekOf(input.week, ctx.today), w = await meals(me, ws), sets = [];
+      for (const e of (input.entries || []).slice(0, 21)) {
+        if (MEAL_DAYS.indexOf(e.day) === -1 || !SLOT[e.meal]) return { error: 'day must be mon … sun, meal breakfast, lunch or dinner' };
+        let cook = String(e.cook == null ? '' : e.cook);
+        if (cook && cook !== 'out' && cook !== 'takeaway') {
+          const p = await personIn(me, cook);
+          if (!p) return { error: 'Nobody at this Home has the id ' + cook + '. Use home_people (or "out", "takeaway", "").' };
+        }
+        const had = (((w.days[e.day] || {}).cooks) || {})[SLOT[e.meal]] || '';
+        if (had !== cook) sets.push({ day: e.day, slot: SLOT[e.meal], cook, before: had });
+      }
+      if (!sets.length) return { error: 'Nothing would change.' };
+      if (changes.some((c) => c.kind === 'home_meal_cooks' && c.week === ws)) return { error: 'That week already has cooks in this proposal; set them all in one call.' };
+      const names = {};
+      for (const x of sets) if (x.cook && x.cook !== 'out' && x.cook !== 'takeaway' && !names[x.cook]) { const p = await personIn(me, x.cook); names[x.cook] = p ? clip(p.displayName, 40) : 'someone'; }
+      return add({ kind: 'home_meal_cooks', week: ws, people: w.exists ? null : w.people, sets, names,
+        notifies: sets.some((x) => x.cook && x.cook !== 'out' && x.cook !== 'takeaway' && x.cook !== me.uid) });
     }
     if (name === 'propose_meal_people') {
       const cur = (await meals(me, weekOf('this', ctx.today))).people;

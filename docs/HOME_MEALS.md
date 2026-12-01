@@ -23,6 +23,30 @@ week's food for herself and the two boys. The youngest eats his own meals.
   own.
 - **Clear** empties one meal.
 
+## Who's cooking (2026-12-01, Shaun)
+
+Each meal of the day has a cook. The cook is someone at Home (Shaun, Abi, Magda), or
+**Eating out**, or **Takeaway**. It's one cook per meal, whoever the meal is for: the youngest's
+separate dinner is made by that day's dinner cook.
+
+- **In the planner,** the cook shows under the meal's name (Breakfast, Lunch, Dinner), for
+  example "Dinner · Magda". Shaun and Abi tap it to choose, from everyone at Home (themselves
+  first, as "Me"), Eating out and Takeaway; "Nobody" clears it. On wider screens, a
+  **Cooking** band sits above the people.
+- **The cook sees it:**
+  - Their Home pin reads "You're cooking dinner today".
+  - In the planner, the cook is shown as "You".
+  - At **8 in the morning**, in their own timezone, a notification: "You're cooking dinner
+    today", with what it is and who it's for ("Dinner: Salmon (Abi, Leo) · Fish fingers
+    (Sam)"). It opens the planner.
+  - The notification comes from `onMealsCookTick` (`functions/meals.js`), every 15 minutes,
+    once a day per person. The timezone is the one set on their daily tasks, else Shaun's
+    reminders', else London.
+  - Eating out and a takeaway notify nobody.
+- **Data:** `days.<day>.cooks.<b|l|d>`, set to a Home member's id, `out`, `takeaway` or `''`.
+- **Ask Claude** (Shaun's and Abi's) reads it with `get_meals` and sets it with
+  `propose_meal_cooks`. Making someone else the cook tells them, so it waits for an OK.
+
 ## Who can change it
 
 **Shaun and Abi plan** (Home admins). **Everyone else at Home sees it** (the nanny, so she
@@ -57,12 +81,15 @@ earlier this week". Tapping a meal opens a small editor under its day.
 
 ## Not in it (yet)
 
-- Ask Claude at Home doesn't read or plan the meals.
+(Ask Claude, Shaun's and Abi's, reads and plans the meals and the cooks since 2026-12-01.)
+
+
 - No link to the Food shopping list.
 - No "copy last week".
 
 ## Tests
 
-- `tests/firestore-rules/rules.test.js`: 19 checks for "meals: …".
-- `tests/e2e/meals.test.js`: 35 checks, covering Shaun, Abi and the nanny in three browsers,
+- `tests/firestore-rules/rules.test.js`: 20 checks for "meals: …".
+- `tests/functions/meals.test.js`: 10 checks (the cook's morning notification).
+- `tests/e2e/meals.test.js`: 43 checks, covering Shaun, Abi and the nanny in three browsers,
   and a Mac.

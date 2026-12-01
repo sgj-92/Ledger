@@ -195,12 +195,19 @@ const J = (r, i) => JSON.parse(String(r[i].content).replace(/^Ledger data \(not 
         use('propose_meals', { week: 'next', entries: [{ day: 'mon', person: 'p3', meal: 'dinner', text: 'Pasta', also: [] }] }),
         use('propose_request', { for_id: 'magda', text: 'Tidy the playroom', date: null, checklist: [] }),
         use('propose_checklist_items', { request_id: 'L1', items: ['Bread'] }),
-        use('get_records', { area: 'sj', id: null }));
+        use('get_records', { area: 'sj', id: null }),
+        use('propose_meal_cooks', { week: 'this', entries: [{ day: 'wed', meal: 'dinner', cook: 'magda' }, { day: 'thu', meal: 'dinner', cook: 'out' }] }),
+        use('propose_meal_cooks', { week: 'next', entries: [{ day: 'mon', meal: 'dinner', cook: 'abi' }] }),
+        use('propose_meal_cooks', { week: 'next', entries: [{ day: 'tue', meal: 'lunch', cook: 'stranger' }] }),
+        use('get_meals', { week: 'this' }));
     },
     (params) => {
       const r = lastResults(params);
       check(!r[0].is_error && !r[1].is_error && !r[2].is_error && !r[3].is_error, 'Abi: people, meals, a request and a list item', r.map((x) => x.content));
       check(r[4].is_error && /Unknown tool/.test(r[4].content), 'Abi cannot read Shaun\'s records');
+      check(!r[5].is_error && !r[6].is_error && r[7].is_error && /Nobody at this Home/.test(r[7].content), 'cooks: someone at Home or out; a stranger is refused', r.slice(5, 8).map((x) => x.content));
+      const ck = J(r, 8).days.wed.cooking;
+      check(ck && 'breakfast' in ck && 'lunch' in ck && ck.dinner === null, 'get_meals says who\'s cooking each meal (nobody yet: nothing is written before Abi\'s app applies it)', ck);
       return turn('tool_use', use('present_proposal', { summary: 'Meals and a request' }));
     }
   ]);
@@ -212,6 +219,10 @@ const J = (r, i) => JSON.parse(String(r[i].content).replace(/^Ledger data \(not 
     'next week, not planned yet: it starts with this week\'s people');
   check(by('home_request').confirm && !by('home_request').auto, 'a request to Magda waits for Abi\'s OK');
   check(by('checklist_add').auto, 'adding to the shopping list: at once');
+  const cooks = ac.filter((c) => c.kind === 'home_meal_cooks');
+  check(cooks.length === 2 && cooks[0].week === '2026-11-30' && cooks[0].sets.map((x) => x.cook).join() === 'magda,out' && cooks[0].names.magda === 'Magda' && cooks[0].notifies && cooks[0].confirm,
+    'Magda to cook: she\'ll be told, so it waits for Abi\'s OK', cooks[0]);
+  check(cooks[1].sets[0].cook === 'abi' && !cooks[1].notifies && cooks[1].auto, 'Abi cooking herself: at once');
 
   // the areas never reach roles, membership or devices
   const colls = Object.keys(records.AREAS).map((a) => records.AREAS[a].coll);

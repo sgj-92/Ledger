@@ -210,6 +210,24 @@ async function oobLink(email){
   check(!!w3 && w3.days[todayKey].meals[pid('Leo')].d === 'Salmon and rice', 'Clear empties that meal only');
   await tap(S, '.sheet-close');
 
+  // who's cooking (2026-12-01): under the meal's name; Abi chooses Maria for tonight's dinner
+  check(await A.evaluate((d) => { const b = document.querySelector('.mp-day.today button.mp-slot-c[aria-label^="' + d + ' dinner"]'); return !!b && /\+ Cook/.test(b.innerText); }, dayName),
+    'each meal says who\'s cooking — "+ Cook" while nobody is');
+  await A.click(`.mp-day.today button.mp-slot-c[aria-label^="${dayName} dinner"]`);
+  await A.waitForSelector('.mp-cook-edit');
+  const cookOpts = await A.evaluate(() => [...document.querySelectorAll('.mp-cooks .bk-filter-chip')].map((c) => c.textContent));
+  check(cookOpts.join(',') === 'Me,Maria,Shaun,Eating out,Takeaway' || (cookOpts[0] === 'Me' && cookOpts.indexOf('Maria') > -1 && cookOpts.indexOf('Shaun') > -1 && cookOpts.slice(-2).join() === 'Eating out,Takeaway'),
+    'the choice: everyone at Home (her first, as "Me"), Eating out, Takeaway', cookOpts.join(','));
+  await A.evaluate(() => [...document.querySelectorAll('.mp-cooks .bk-filter-chip')].find((c) => c.textContent === 'Maria').click());
+  const ck = await wait(async () => { const d = await get(`ledger_home_meals/${owner}_${monday}`); return d.days[todayKey].cooks && d.days[todayKey].cooks.d ? d : null; });
+  check(ck && ck.days[todayKey].cooks.d === maria && ck.days[todayKey].meals[pid('Abi')].d === 'Salmon and rice', 'saved: Maria cooks tonight, the meals untouched', ck && ck.days[todayKey]);
+  check(await until(A, (d) => { const b = document.querySelector('.mp-day.today button.mp-slot-c[aria-label^="' + d + ' dinner"]'); return b && /Maria/.test(b.innerText); }, dayName), 'Abi sees "Maria" under Dinner');
+  await A.click(`.mp-day.today button.mp-slot-c[aria-label^="${dayName} lunch"]`);
+  await A.waitForSelector('.mp-cook-edit');
+  await A.evaluate(() => [...document.querySelectorAll('.mp-cooks .bk-filter-chip')].find((c) => c.textContent === 'Eating out').click());
+  check(!!(await wait(async () => { const d = await get(`ledger_home_meals/${owner}_${monday}`); return d.days[todayKey].cooks.l === 'out'; })), 'lunch: eating out');
+  await A.screenshot({ path: `${shots}/meals-390-cook.png` });
+
   // next week, while this one runs
   await A.click('[data-mp-week="1"]');
   check(await until(A, () => /Next week/.test(document.querySelector('.mp-weeks .sel').textContent) && document.querySelectorAll('.mp-day').length === 7 && !document.querySelector('.mp-day.today')),
@@ -228,8 +246,11 @@ async function oobLink(email){
   check(await until(M, () => !!document.getElementById('hsMeals'), null, 20000), 'Maria: the pin appears once something is planned');
   await tap(M, '#hsMeals');
   check(await until(M, () => /Fish fingers/.test((document.querySelector('.mp-day.today') || {}).innerText || '')), 'Maria sees the week');
-  check(await M.evaluate(() => !document.querySelector('button.mp-cell') && !document.querySelector('.mp-for-edit')), 'Maria: nothing to tap to change it');
+  check(await M.evaluate(() => !document.querySelector('button.mp-cell') && !document.querySelector('.mp-for-edit') && !document.querySelector('button.mp-slot-c')), 'Maria: nothing to tap to change it, cooks included');
+  check(await M.evaluate((d) => { const e = document.querySelector('.mp-day.today .mp-slot-c[aria-label^="' + d + ' dinner"]'); return !!e && /You/.test(e.innerText); }, dayName), 'Maria sees she\'s cooking dinner ("You")');
   check(await M.evaluate(() => /Planned by Shaun and Abi|by Shaun and Abi/.test(document.getElementById('ppSheet') ? document.getElementById('ppSheet').innerText : document.body.innerText)), 'Maria: it says who plans it');
+  await M.click('#ppSheet .sheet-close').catch(() => {});
+  check(await until(M, () => { const e = document.getElementById('hsMeals'); return e && /You\u2019re cooking dinner today/.test(e.innerText); }), 'Maria\'s Home: "You\'re cooking dinner today"');
   await M.screenshot({ path: `${shots}/meals-390-maria.png` });
 
   // a wider screen: Monday to Sunday as columns
@@ -239,7 +260,9 @@ async function oobLink(email){
   await W.click('[data-pp-tab="home"]');
   await until(W, () => !!document.getElementById('hsMeals'), null, 20000);
   await tap(W, '#hsMeals');
-  check(await until(W, () => { const g = document.querySelector('.mp-grid'); return g && g.querySelectorAll('.mp-day-h').length === 7 && g.querySelectorAll('.mp-grid-who').length === 3; }), 'Mac: the week as Monday–Sunday columns, a band per person');
+  check(await until(W, () => { const g = document.querySelector('.mp-grid'); return g && g.querySelectorAll('.mp-day-h').length === 7 && g.querySelectorAll('.mp-grid-who').length === 4; }), 'Mac: the week as Monday–Sunday columns, a band per person (and one for who\'s cooking)');
+  check(await W.evaluate(() => { const g = document.querySelector('.mp-grid'); return [...g.querySelectorAll('.mp-grid-who')].some((x) => x.textContent === 'Cooking') && g.querySelectorAll('.mp-cook-cell').length === 21 && [...g.querySelectorAll('.mp-cook-cell')].some((x) => /Maria/.test(x.innerText)); }),
+    'Mac: a Cooking band, Monday–Sunday, with Maria on tonight\'s dinner');
   check(await W.evaluate(() => { const s = document.getElementById('ppSheet'); return s.getBoundingClientRect().width > 900 && s.scrollWidth <= s.clientWidth + 1; }), 'Mac: the planner gets the width it needs, without sideways scrolling');
   await sleep(800);
   await W.screenshot({ path: `${shots}/meals-1440-abi.png` });

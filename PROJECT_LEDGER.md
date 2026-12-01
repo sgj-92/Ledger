@@ -762,6 +762,18 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-01 — Who's cooking, in the week's meals (Shaun's answers)
+
+`docs/HOME_MEALS.md`.
+
+- **A cook for each meal of the day,** whoever it's for.
+- **Chosen from** people at Home, Eating out or Takeaway.
+- **Only Shaun and Abi set it.**
+- **The cook is told:**
+  - on their Home pin, "You're cooking dinner today";
+  - and with a notification at 8 in the morning, their time. Shaun chose "Also a
+    notification".
+
 ### 2026-12-01 — Ask Claude: full access (Shaun's answers: all recommendations, all four areas)
 
 Shaun: "I want Claude to have full access to be able to add, amend and delete any part of the
@@ -3077,6 +3089,12 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (deploy, then show Abi and Magda)
+**Who's cooking** (`docs/HOME_MEALS.md`). The app part is live. The 8am notification and
+Ask Claude's cook tool come with the deploy below.
+- Home → Meals → tap "+ Cook" under a meal → choose. Magda's Home then says "You're
+  cooking dinner today".
+
 Owner: Shaun (deploy, then try it)
 **Ask Claude, full access** (`docs/CLAUDE_ASSISTANT.md` §14). The app part is live, but it
 needs the server.
@@ -3427,6 +3445,10 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-01) — **Who's cooking** (decision above). Tests:
+  - server: `meals.test.js` 10 (new), `assistant-full.test.js` 53;
+  - rules: 828;
+  - e2e: `meals.test.js` 43, `assistant-full.test.js` 31.
 - (2026-12-01) — **Ask Claude, full access** (decision above). Live once functions are
   deployed.
   - **Tests:**
