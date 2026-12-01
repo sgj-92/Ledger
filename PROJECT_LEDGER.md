@@ -3399,6 +3399,19 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-01) — **Fix: Notifications switches ignored taps until the saved choices
+  loaded.**
+  - **Cause:** `wireNotificationsSheet` attached the switches' handlers only after
+    `loadNotifPrefs()` resolved. On a slow connection a tap did nothing. This was also the
+    intermittent Home H9 failure (noted 2026-11-18, seen again 2026-12-01).
+  - **Fix:** handlers attach at once, and each switch shows its default straight away.
+    A tap saves just that choice. The loaded value updates only a switch nobody has
+    tapped, so it never undoes a tap. The switches stay live, not disabled, because the
+    playbook asks for instant, optimistic responses.
+  - **Tests:** Home H9 now holds back the saved choices for 2 seconds and checks that taps
+    still work and are not undone. These checks fail on the old code (5 failures).
+    Home passes 5 runs in a row: 382 twice before the new checks, then 388 three times.
+    partner-sharing 209 and native-shell 90 also pass.
 - (2026-12-01) — **The week's meals at Home** (decision above). Live once the rules are
   deployed.
   - **Tests:**

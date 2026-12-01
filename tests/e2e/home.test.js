@@ -566,6 +566,27 @@ async function oobLink(email){
   await A.screenshot({ path: `${shots}/${tag}-H9-abi-notifications.png` });
   await A.click('#ppSheet .sheet-close');
   check((await all('ledger_notification_prefs')).find(p => p.id === abi).homeOversight === true, 'H9 saved as her own choice');
+  // a slow connection: her saved choices arrive late; a tap before then still counts, and is never undone
+  await A.evaluate(() => {
+    const proto = Object.getPrototypeOf(firebase.firestore().collection('ledger_notification_prefs').doc('x'));
+    const get = proto.get;
+    window.__restorePrefsGet = () => { proto.get = get; };
+    proto.get = function(){ const r = get.apply(this, arguments); return /^ledger_notification_prefs\//.test(this.path) ? r.then(d => new Promise(ok => setTimeout(() => ok(d), 2000))) : r; };
+  });
+  await A.click('#ppNotify'); await A.waitForSelector('#ntOversight');
+  await A.click('#ntOversight');
+  check(await A.evaluate(() => document.getElementById('ntOversight').getAttribute('aria-checked') === 'true'), 'H9 before her choices load, a tap still works');
+  await A.click('#ntOversight');
+  check(await A.evaluate(() => document.getElementById('ntOversight').getAttribute('aria-checked') === 'false'), 'H9 …and a second turns it off again');
+  await sleep(2600);
+  check(await A.evaluate(() => document.getElementById('ntOversight').getAttribute('aria-checked') === 'false'), 'H9 …and the late-loaded "on" doesn’t undo her tap');
+  check((await all('ledger_notification_prefs')).find(p => p.id === abi).homeOversight === false, 'H9 …saved as off');
+  await A.click('#ntOversight');
+  check(await until(A, () => document.getElementById('ntOversight').getAttribute('aria-checked') === 'true'), 'H9 she turns it back on');
+  await A.evaluate(() => window.__restorePrefsGet());
+  await A.click('#ppSheet .sheet-close');
+  await sleep(800);
+  check((await all('ledger_notification_prefs')).find(p => p.id === abi).homeOversight === true, 'H9 …saved as on');
   await M.click('#ppNotify'); await M.waitForSelector('#ntPartner');
   check(!(await M.$('#ntOversight')) && !(await M.$('#ntFocus')) && /Requests &/.test(await txt(M, '#ntPartner')), 'H9 Maria: requests & updates only (she follows nobody else\'s)');
   await M.click('#ppSheet .sheet-close');

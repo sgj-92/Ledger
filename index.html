@@ -26397,17 +26397,26 @@
     root.querySelector('#ntDisable').addEventListener('click', function(){
       disableThisDevice().then(function(){ paintState('off'); showPinToast('Notifications off for this device', false, CHECK_SVG); });
     });
+    // The switches answer a tap at once, even before the saved choices arrive: each starts
+    // at its default (what the sheet shows), a tap saves just that choice, and the loaded
+    // value is applied only to a switch nobody has touched — it never undoes a tap.
+    var prefSwitches = [['ntFocus', 'currentFocus'], ['ntPartner', 'partner'], ['ntOversight', 'homeOversight']].map(function(x){
+      var b = root.querySelector('#' + x[0]);
+      if (!b) return null;
+      var sw = { key: x[1], touched: false, on: x[1] !== 'homeOversight' };
+      sw.paint = function(){ b.classList.toggle('on', sw.on); b.setAttribute('aria-checked', sw.on ? 'true' : 'false'); };
+      sw.paint();
+      b.addEventListener('click', function(){
+        sw.touched = true; sw.on = !sw.on; sw.paint();
+        saveNotifPref(sw.key, sw.on).catch(function(){ sw.on = !sw.on; sw.paint(); showPinToast('Couldn’t save that — check your connection.', true); });
+      });
+      return sw;
+    }).filter(Boolean);
     loadNotifPrefs().then(function(p){
-      [['ntFocus', 'currentFocus'], ['ntPartner', 'partner'], ['ntOversight', 'homeOversight']].forEach(function(x){
-        var b = root.querySelector('#' + x[0]);
-        if (!b) return;
-        function paint(on){ b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
-        var on = x[1] === 'homeOversight' ? p[x[1]] === true : p[x[1]] !== false;
-        paint(on);
-        b.addEventListener('click', function(){
-          on = !on; paint(on);
-          saveNotifPref(x[1], on).catch(function(){ on = !on; paint(on); showPinToast('Couldn’t save that — check your connection.', true); });
-        });
+      prefSwitches.forEach(function(sw){
+        if (sw.touched) return;
+        sw.on = sw.key === 'homeOversight' ? p[sw.key] === true : p[sw.key] !== false;
+        sw.paint();
       });
     });
   }
