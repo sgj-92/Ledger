@@ -817,6 +817,27 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // The week's meals (2026-12-01, Abi): one record a week, {homeId}_{Monday}, with who the
+    // meals are for (names, not accounts) and each day's breakfast, lunch and dinner per
+    // person, plus a note. Everyone at Home sees it (the nanny, to know what to make); only
+    // an admin (Shaun, Abi) changes it. Read by id, so a week not yet planned reads as missing.
+    function mealsShape(d, wid) {
+      return d.keys().hasOnly(['homeId', 'weekStart', 'people', 'days', 'createdAt', 'updatedAt', 'updatedByUid'])
+          && d.homeId is string && d.weekStart is string && d.weekStart.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && wid == d.homeId + '_' + d.weekStart
+          && (!('people' in d) || (d.people is list && d.people.size() <= 8))
+          && (!('days' in d) || (d.days is map && d.days.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])))
+          && d.updatedByUid == request.auth.uid;
+    }
+    match /ledger_home_meals/{wid} {
+      allow read: if wid.matches('^[A-Za-z0-9]{1,128}_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && inHome(wid.split('_')[0]);
+      allow create: if homeAdmin(request.resource.data.homeId) && mealsShape(request.resource.data, wid);
+      allow update: if homeAdmin(resource.data.homeId) && request.resource.data.homeId == resource.data.homeId
+                    && request.resource.data.weekStart == resource.data.weekStart
+                    && mealsShape(request.resource.data, wid);
+      allow delete: if homeAdmin(resource.data.homeId);
+    }
+
     // A list sent in one go: a note to the server that these requests went out together, so
     // each person hears ONE notification for all they were sent. Written once by whoever
     // sent them; nobody reads it back. The server checks every id against the requests

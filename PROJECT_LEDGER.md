@@ -762,6 +762,22 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-01 — The week's meals at Home (Abi's ask; Shaun's answers: all four recommendations)
+
+`docs/HOME_MEALS.md`.
+
+- **A planner pinned at the top of Home.** It covers this week and next, side by side, so
+  next week can be planned while this one runs. A week that's over drops off by itself.
+- **Breakfast, lunch and dinner** per person per day, plus a note a day.
+- **A row each for Abi and the two boys.** These are names, not accounts. "Same for…"
+  writes a shared meal for others in one tap; the youngest's stays his own.
+- **Shaun and Abi plan; everyone at Home sees it** (the nanny, to know what to make). The
+  rules hold this.
+- **Layout:** on a phone, the days run down the page with the people across; on wider
+  screens, the week is Monday–Sunday columns.
+- **Data:** one record a week, `ledger_home_meals/<homeId>_<Monday>`. Each change merges
+  just that meal.
+
 ### 2026-11-25 — The coach: why, a focus block, follow-through and nudges (Shaun's answers: all four recommendations)
 
 Shaun: "It's easy for me to just ignore tasks or keep re-scheduling." `docs/COACH.md`.
@@ -3043,9 +3059,17 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (deploy, then show Abi)
+**The week's meals at Home** (`docs/HOME_MEALS.md`). The app part is live, but saving is
+refused until the new rule is deployed.
+1. Run Deploy Firebase → Everything. The same run also deploys the coach (below).
+2. Abi: Home → **Meals this week** → Change, and rename the boys. Then tap a meal to plan
+   it, and use "Same for…" for a shared dinner.
+
+**Also waiting on that deploy:**
 Owner: Shaun (deploy, then try it)
-**The coach** (`docs/COACH.md`). One deploy covers this and the food change below.
-1. Run Deploy Firebase → Everything. It adds `onActionCreatedWhy`, `onNudgeTick` and the
+**The coach** (`docs/COACH.md`).
+1. The same deploy adds `onActionCreatedWhy`, `onNudgeTick` and the
    focus block's push. The Anthropic key Ask Claude uses is enough; nothing new to set.
 2. Try it:
    - add an Action, and within a few seconds a "why it matters" line appears under it;
@@ -3054,12 +3078,10 @@ Owner: Shaun (deploy, then try it)
    - nudges come only if the day slips (11:00, 15:00, 18:00); switch them off in
      Settings → Reminders.
 
-**Also waiting on that deploy:**
-**Food from Ledger to aCcountable:**
-1. Run Deploy Firebase → Everything.
-   aCcountable's side is already live (2026-11-25). A day it couldn't take is retried every
-   half hour.
-2. Try it: Nutrition → Add food → "banana". It shows as "sending", then appears in
+**Before that**: Owner: Shaun (try it)
+**Food from Ledger to aCcountable**: deployed (Deploy Firebase run 37, 2026-11-25; the ledger
+said it was still waiting, which was wrong). A day aCcountable couldn't take is retried
+every half hour. Try it: Nutrition → Add food → "banana". It shows as "sending", then appears in
    aCcountable's diary with its calories.
 
 **Before that**: Owner: Shaun (try it)
@@ -3377,6 +3399,12 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-01) — **The week's meals at Home** (decision above). Live once the rules are
+  deployed.
+  - **Tests:**
+    - Rules: 827 (19 new).
+    - e2e: `tests/e2e/meals.test.js`, 35 checks, covering Shaun, Abi and the nanny at 390px,
+      and Abi on a Mac.
 - (2026-11-25) — **The coach** (decision above). Live once Firebase is deployed; the app
   parts are live on push.
   - **Tests:**
