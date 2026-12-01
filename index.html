@@ -11940,6 +11940,17 @@
       if ('category' in pt) lines.push(categoryLabel(b.category) + ' \u2192 ' + categoryLabel(pt.category));
       if ('isKeyTask' in pt) lines.push(pt.isKeyTask ? 'Make it a key task' : 'No longer a key task');
       if ('status' in pt && keys.length > 1) lines.push(pt.status === 'completed' ? 'Tick it off' : 'Reopen it');
+      // the rest of an Action (2026-12-01)
+      if ('why' in pt) lines.push('Why it matters: ' + (pt.why || 'cleared'));
+      if ('checklist' in pt) lines.push('Checklist: ' + ((pt.checklist || []).map(function(x){ return (x.done ? '\u2713 ' : '') + x.text; }).join(', ') || 'cleared'));
+      if ('remindAt' in pt) lines.push('Reminder: ' + (pt.remindAt || 'none'));
+      if ('execState' in pt) lines.push('State: ' + (EXEC_LABEL[pt.execState] || pt.execState) + (pt.statusContext ? ' \u00b7 ' + pt.statusContext : ''));
+      if ('sj' in pt && !('clientId' in pt) && !('teamId' in pt)) lines.push(pt.sj ? 'Mark as S&J' : 'Not S&J');
+      if ('clientId' in pt) lines.push('Client: ' + (pt.clientId ? sjName(pt.clientId) : 'none'));
+      if ('teamId' in pt) lines.push('With: ' + (pt.teamId ? sjName(pt.teamId) : 'nobody'));
+      if ('priorityId' in pt) lines.push('Goal: ' + (pt.priorityId ? ((goalById(pt.priorityId) || {}).title || 'a goal') : 'none'));
+      if ('matterId' in pt) lines.push('Matter: ' + (pt.matterId ? ((matterById(pt.matterId) || {}).title || 'a matter') : 'none'));
+      if ('conversationId' in pt) lines.push('Conversation: ' + (pt.conversationId ? ((conversations.find(function(v){ return v.id === pt.conversationId; }) || {}).title || 'a conversation') : 'none'));
     } else if (c.kind === 'action_delete'){
       var d0 = c.before || {};
       verb = 'Remove'; title = d0.title; danger = true;
@@ -11964,10 +11975,72 @@
     } else if (c.kind === 'checklist_add'){
       verb = 'Add to'; title = (c.before || {}).text;
       (c.items || []).forEach(function(t){ lines.push('\u2022 ' + t); });
+    } else if (/^record_/.test(c.kind)){
+      return acRecordView(c, day);
+    } else if (/^(home_meals|home_meal_people|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)){
+      return acHomeMoreView(c, day);
     } else if (/^(session_create|session_update|session_delete|steps_set|food_add|goal_value|day_note|intention|comms_log|person_spoke|life_context|goal_create|goal_update|outcome_add|outcome_result|review_draft|conv_state)$/.test(c.kind)){
       return acLedgerView(c, day);
     }
     return { verb: verb, title: title || '', lines: lines, danger: danger };
+  }
+
+  // full access (2026-12-01): any record, in words — what it is, and each field before → after
+  var AC_AREA_LABEL = { sj: 'S&J', conversations: 'Conversation', matters: 'Matter', people: 'Person', challenges: 'Challenge', plan: 'Plan', settings: 'Settings', reminders: 'Reminders' };
+  var AC_FIELD_LABEL = { name: 'Name', title: 'Title', kind: 'Kind', detail: 'Detail', notes: 'Notes', status: 'Status', category: 'Category', attentionState: 'State',
+    waitingOn: 'Waiting on', nextFollowUpAt: 'Follow up', summary: 'Summary', matterId: 'Matter', sjId: 'S&J', channel: 'Channel', participants: 'People',
+    area: 'Area', priorityId: 'Goal', everyDays: 'Every', note: 'Note', paused: 'Paused', startDate: 'Starts', endDate: 'Ends', restDay: 'Rest day',
+    trainingTypes: 'Training', trainingDetails: 'Training details', carbLevel: 'Nutrition Plan', fasting: 'Fasting', carbByAccountable: 'TBD by aCcountable',
+    meals: 'Food Plan', focusBlock: 'Focus block', actionOrder: 'Flow order', dayNotes: 'Day Notes', routines: 'Routines', targetWeightKg: 'Target weight',
+    weekStartsOn: 'Week starts', trainingTarget: 'Training target', sweepChannels: 'Sweep channels', items: 'Reminders', nudges: 'Nudges' };
+  function acValText(k, v, day){
+    if (k === 'nudges' && v == null) return 'on';          // never set means on
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'none';
+    if (typeof v === 'boolean') return v ? 'on' : 'off';
+    if (k === 'nextFollowUpAt' || k === 'startDate' || k === 'endDate') return day(v);
+    if (k === 'attentionState') return ATTENTION_LABEL[v] || v;
+    if (k === 'carbLevel') return CARB_LEVEL_LABEL[v] || v;
+    if (k === 'everyDays') return v + (v === 1 ? ' day' : ' days');
+    if (k === 'trainingTypes') return v.map(function(t){ return TYPE_LABEL[t] || t; }).join(', ');
+    if (k === 'meals') return v.join(', ');
+    if (k === 'focusBlock') return timeRangeLabel(v.time, v.durationMin);
+    if (k === 'actionOrder') return v.length + ' in order';
+    if (k === 'items') return v.length + (v.length === 1 ? ' reminder' : ' reminders');
+    if (k === 'routines') return Object.keys(v).map(function(sec){ return (ROUTINE_SECTION_LABEL[sec] || sec) + ': ' + (v[sec] || []).filter(function(x){ return x.enabled !== false; }).map(function(x){ return x.label; }).join(', '); }).join('; ');
+    if (k === 'participants') return v.map(function(x){ return x.name; }).join(', ');
+    if (k === 'matterId') return (matterById(v) || {}).title || 'a matter';
+    if (k === 'sjId') return sjName(v) || 'S&J';
+    if (k === 'priorityId') return (goalById(v) || {}).title || 'a goal';
+    if (typeof v === 'object') return Array.isArray(v) ? v.length + ' items' : 'changed';
+    return String(v).replace(/\n/g, '; ').slice(0, 160);
+  }
+  function acRecordView(c, day){
+    var lines = [], area = AC_AREA_LABEL[c.area] || c.area, a = c.after || {};
+    if (c.kind === 'record_create'){
+      Object.keys(a).forEach(function(k){ if (AC_FIELD_LABEL[k] && k !== 'title' && k !== 'name' && a[k] != null && a[k] !== '' && !(Array.isArray(a[k]) && !a[k].length) && k !== 'log' && k !== 'participants') lines.push(AC_FIELD_LABEL[k] + ': ' + acValText(k, a[k], day)); });
+      return { verb: 'Add', title: area + ' · ' + (a.title || a.name || ''), lines: lines, danger: false };
+    }
+    if (c.kind === 'record_delete') return { verb: 'Remove', title: area + ' · ' + (c.label || ''), lines: [], danger: true };
+    Object.keys(c.patch || {}).forEach(function(k){
+      lines.push((AC_FIELD_LABEL[k] || k) + ': ' + acValText(k, (c.before || {})[k], day) + ' → ' + acValText(k, c.patch[k], day));
+    });
+    return { verb: 'Change', title: area + (c.area === 'plan' ? ' · ' + day(c.id) : (c.area === 'settings' || c.area === 'reminders' ? '' : ' · ' + (c.label || ''))), lines: lines, danger: false };
+  }
+  function acHomeMoreView(c, day){
+    var lines = [], SL = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', note: 'Note' }, DN = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+    if (c.kind === 'home_meals'){
+      (c.sets || []).forEach(function(x){ lines.push(DN[x.day] + ' ' + SL[x.slot].toLowerCase() + (x.name ? ' · ' + x.name : '') + ': ' + (x.text || 'cleared')); });
+      return { verb: 'Meals', title: 'Week of ' + day(c.week), lines: lines, danger: false };
+    }
+    if (c.kind === 'home_meal_people') return { verb: 'Meals for', title: (c.people || []).map(function(p){ return p.name; }).join(', '), lines: ['Was: ' + (c.before || []).map(function(p){ return p.name; }).join(', ')], danger: false };
+    if (c.kind === 'checklist_edit'){
+      (c.edits || []).forEach(function(e){ lines.push(({ tick: 'Tick', untick: 'Untick', rename: 'Rename', remove: 'Remove' })[e.action] + ': ' + e.before.text + (e.action === 'rename' ? ' → ' + e.text : '')); });
+      return { verb: 'Change', title: c.title, lines: lines, danger: (c.edits || []).some(function(e){ return e.action === 'remove'; }) };
+    }
+    if (c.kind === 'home_request_done') return { verb: 'Mark done', title: (c.before || {}).text, lines: c.notifies ? ['They’ll be told'] : [], danger: false };
+    if (c.kind === 'home_request_remove') return { verb: 'Remove', title: (c.before || {}).text, lines: [], danger: true };
+    return { verb: c.kind === 'recurring_end' ? 'End' : (c.status === 'paused' ? 'Pause' : 'Resume'), title: (c.before || {}).text,
+      lines: c.kind === 'recurring_end' ? ['It stops for good'] : [], danger: c.kind === 'recurring_end' };
   }
 
   // phase 2 (2026-11-01): logs and the rest of Ledger, in words
@@ -12069,7 +12142,7 @@
     activeSheetRefresh = null;
     acState = { threadId: null, turns: [], busy: false, picked: {}, home: atHome };
     var html = '<div class="sheet-handle"></div>' +
-      sheetHead(UI_ICON.spark, atHome ? 'Plan with Claude' : 'Ask Claude', atHome ? 'Plan the week at Home. Nothing changes until you approve it.' : 'Log, plan and review. New logs save at once, with Undo; changes wait for you.', '') +
+      sheetHead(UI_ICON.spark, atHome ? 'Plan with Claude' : 'Ask Claude', atHome ? 'Plan the week at Home. Changes are made at once, with Undo; removals and anything for someone else wait for your OK.' : 'Add, change and log anything. Done at once, with Undo; removals wait for your OK.', '') +
       '<div class="ac-thread" id="acThread" aria-live="polite"></div>' +
       '<div class="ac-compose">' +
         '<div class="ac-pending" id="acPending" hidden><img id="acPendingImg" alt="The photo to send"><button type="button" class="ac-pending-x" id="acPendingX" aria-label="Remove the photo">' + CLOSE_SVG + '</button></div>' +
@@ -12140,13 +12213,14 @@
         if (res.body.reply) st.turns.push({ who: 'claude', text: res.body.reply });
         var prop = res.body.proposal;
         if (prop && prop.changes && prop.changes.length){
-          // logs that only add are saved now, with Undo (Shaun, 2026-11-01); the rest waits
-          var autos = st.home ? [] : prop.changes.filter(function(c){ return c.auto; });
+          // adds and changes are made now, with Undo (Shaun, 2026-12-01); the server marks what
+          // waits for an OK — removals, and anything that reaches someone else at Home
+          var autos = prop.changes.filter(function(c){ return c.auto; });
           var rest = prop.changes.filter(function(c){ return autos.indexOf(c) === -1; });
           st.applied = st.applied || {};
           st.applied[prop.id] = [];
           if (autos.length){
-            var lt = { who: 'proposal', auto: true, proposal: { id: prop.id, total: prop.changes.length, summary: autos.length === 1 ? '1 thing logged' : autos.length + ' things logged', changes: autos }, state: 'open' };
+            var lt = { who: 'proposal', auto: true, proposal: { id: prop.id, total: prop.changes.length, summary: rest.length ? (autos.length === 1 ? '1 change made' : autos.length + ' changes made') : prop.summary, changes: autos }, state: 'open' };
             st.turns.push(lt);
             // with changes to review below, the card's own Undo is enough: no toast over Apply
             acApply(lt, autos, rest.length > 0);
@@ -12156,7 +12230,7 @@
             st.turns.forEach(function(t){ if (t.who === 'proposal' && t.state === 'open' && !t.auto) t.state = 'replaced'; });
             st.picked = {};
             rest.forEach(function(c){ st.picked[c.n] = true; });
-            st.turns.push({ who: 'proposal', proposal: { id: prop.id, total: prop.changes.length, summary: autos.length ? (rest.length === 1 ? '1 change to review' : rest.length + ' changes to review') : prop.summary, changes: rest }, state: 'open' });
+            st.turns.push({ who: 'proposal', proposal: { id: prop.id, total: prop.changes.length, summary: autos.length ? (rest.length === 1 ? 'This one waits for you' : 'These ' + rest.length + ' wait for you') : prop.summary, changes: rest }, state: 'open' });
           }
         }
       }
@@ -12176,8 +12250,8 @@
       var hint = document.createElement('p');
       hint.className = 'ac-empty';
       hint.textContent = acState.home
-        ? 'Plan the week at Home: each person\u2019s daily tasks, tasks that repeat, requests and shopping lists. A photo of a list works too. You review every change before it happens.'
-        : 'Tell Claude what you did \u2014 training, weight, steps, what you ate, a goal\u2019s number, a call \u2014 and it\u2019s logged for the day you say, with Undo. Ask \u201cwhat\u2019s missing today?\u201d and fill the gaps. Plans and changes \u2014 Actions, goals, the week, Comms, Home \u2014 wait for your approval.';
+        ? 'Plan the week at Home: the meals, each person\u2019s daily tasks, tasks that repeat, requests and shopping lists. A photo of a list works too. Changes are made at once, with Undo; removals, and anything that reaches someone else, wait for your OK.'
+        : 'Tell Claude what you did, or what to change \u2014 Actions, the plan, goals, Comms, S&J, People, Home, routines, reminders \u2014 and it\u2019s done, with Undo. Ask \u201cwhat\u2019s missing today?\u201d and fill the gaps. Removals, and anything that reaches Abi or Magda, wait for your OK.';
       box.appendChild(hint);
     }
     acState.turns.forEach(function(t){
@@ -12217,18 +12291,17 @@
     var head = document.createElement('div');
     head.className = 'ac-prop-head';
     head.innerHTML = '<span class="ac-prop-k"></span><span class="ac-prop-sum"></span>';
-    head.firstChild.textContent = t.auto && t.state === 'applied' ? 'Logged'
-      : ({ applied: 'Applied', held: 'Not applied', undone: 'Undone', replaced: 'Replaced', cancelled: 'Cancelled' }[t.state] || 'Proposed');
+    head.firstChild.textContent = t.auto && t.state === 'applied' ? 'Done'
+      : ({ applied: 'Applied', held: 'Not applied', undone: 'Undone', replaced: 'Replaced', cancelled: 'Cancelled' }[t.state] || 'Needs your OK');
     if (t.auto) card.classList.add('is-log');
     head.lastChild.textContent = p.summary;
     card.appendChild(head);
     if (t.state === 'replaced' || t.state === 'cancelled') return card;
-    var removes = p.changes.filter(function(c){ return c.kind === 'action_delete' || c.kind === 'daily_repeat_remove' || c.kind === 'session_delete'; }).length;
+    var removes = p.changes.filter(function(c){ return acChangeView(c).danger; }).length;
     if (t.state === 'open' && (removes || p.changes.length > 10)){
       var warn = document.createElement('p');
       warn.className = 'ac-prop-warn';
-      warn.textContent = [removes ? 'Removes ' + removes + (acState.home ? (removes === 1 ? ' repeating task.' : ' repeating tasks.')
-        : p.changes.some(function(c){ return c.kind === 'session_delete'; }) ? (removes === 1 ? ' record.' : ' records.') : (removes === 1 ? ' Action.' : ' Actions.')) : '',
+      warn.textContent = [removes ? (removes === 1 ? 'Removes or ends 1 thing.' : 'Removes or ends ' + removes + ' things.') : '',
         p.changes.length > 10 ? 'Changes ' + p.changes.length + ' records.' : ''].filter(Boolean).join(' ');
       card.appendChild(warn);
     }
@@ -12310,7 +12383,7 @@
     var heldText = h ? (h === 1 ? '1 held back' : h + ' held back') : '';
     if (!n){ showPinToast('Nothing applied \u00b7 ' + heldText, true); return; }
     if (quiet) return;
-    showActionToast((n === 1 ? (t.auto ? '1 thing logged' : '1 change applied') : n + (t.auto ? ' things logged' : ' changes applied')) + (h ? ' \u00b7 ' + heldText : ''), 'Undo', function(){ acUndo(t); });
+    showActionToast((n === 1 ? (t.auto ? '1 change made' : '1 change applied') : n + (t.auto ? ' changes made' : ' changes applied')) + (h ? ' \u00b7 ' + heldText : ''), 'Undo', function(){ acUndo(t); });
   }
   function acApplyChange(c){
     var cur, i, k;
@@ -12327,7 +12400,8 @@
       var watch = c.kind === 'action_delete' ? ['title', 'date', 'status', 'time'] : Object.keys(c.patch || {});
       for (i = 0; i < watch.length; i++){
         k = watch[i];
-        if (acNorm(cur[k]) !== acNorm(c.before[k])) return { ok: false, why: 'it changed since Claude looked' };
+        // lists and objects (a checklist) by their content, not by identity
+        if (!acSame(acNorm(cur[k]), acNorm(c.before[k]))) return { ok: false, why: 'it changed since Claude looked' };
       }
       if (c.kind === 'action_delete'){
         deleteCommitment(c.id);
@@ -12357,9 +12431,110 @@
       savePlanForDate(c.id, Object.assign({}, plan, { meals: getPlanMeals(plan).concat(added) }));
       return { ok: true, undo: { kind: 'meals', date: c.id, ids: added.map(function(m){ return m.id; }) } };
     }
-    if (/^(daily_|home_request|checklist_add)/.test(c.kind)) return acApplyHome(c);
+    if (/^record_/.test(c.kind)) return acApplyRecord(c);
+    if (/^(daily_|home_|checklist_|recurring_)/.test(c.kind)) return acApplyHome(c);
     return acApplyLedger(c);
   }
+  // full access (2026-12-01): any record in an area Claude may change, through that area's own
+  // save function, onto the record as it stands — and only if what it replaces is unchanged
+  var AC_AREAS = {
+    sj: { list: function(){ return sjRecs; }, save: function(r){ return saveSJ(r); }, gone: function(){ sjLocalSave(); sjChanged(); } },
+    conversations: { list: function(){ return conversations; }, save: function(r){ return saveCommsRecord('ledger_conversations', r); }, gone: function(){ localSaveComms(); commsChanged(); } },
+    matters: { list: function(){ return matters; }, save: function(r){ return saveCommsRecord('ledger_matters', r); }, gone: function(){ localSaveComms(); commsChanged(); } },
+    people: { list: function(){ return people; }, save: function(r){ return savePerson(r); }, gone: function(){ peopleLocalSave(); commsChanged(); } },
+    challenges: { list: function(){ return challenges; }, save: function(r){ return saveChallenge(r); }, gone: function(){ localSaveChallenges(); challengesChanged(); } }
+  };
+  var AC_COLL = { sj: 'ledger_sj', conversations: 'ledger_conversations', matters: 'ledger_matters', people: 'ledger_people', challenges: 'ledger_challenges' };
+  function acEmpty(v){ return v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); }
+  function acSame(a, b){ return (acEmpty(a) && acEmpty(b)) || JSON.stringify(a) === JSON.stringify(b); }
+  function acUnchanged(cur, before){ return Object.keys(before || {}).every(function(k){ return acSame(cur[k], before[k]); }); }
+  // a day's Food Plan from Claude is its meals' words: keep each meal that stays (with its ticks), add the new
+  function acPlanMeals(plan, words){
+    var have = getPlanMeals(plan).slice();
+    return words.map(function(w){
+      var i = have.findIndex(function(m){ return (m.text || '') === w; });
+      if (i > -1) return have.splice(i, 1)[0];
+      return { id: uid(), text: w, completed: false, completedAt: null, nutritionEntryId: null };
+    });
+  }
+  function acApplyRecord(c){
+    var changed = { ok: false, why: 'it changed since Claude looked' }, A = AC_AREAS[c.area], cur, was = {};
+    if (c.area === 'plan'){
+      var plan = planBase(c.id), raw = getPlanForDate(c.id) || {};
+      if (!acUnchanged(raw, c.before)) return changed;
+      var patch = Object.assign({}, c.patch);
+      if (patch.meals) patch.meals = acPlanMeals(plan, patch.meals);
+      Object.keys(patch).forEach(function(k){ was[k] = raw[k] === undefined ? null : raw[k]; });
+      savePlanForDate(c.id, Object.assign({}, plan, patch));
+      renderAll();
+      return { ok: true, undo: { kind: 'plan_fields', date: c.id, fields: was, expect: patch } };
+    }
+    if (c.area === 'settings'){
+      Object.keys(c.patch).forEach(function(k){ was[k] = presets[k] === undefined ? null : presets[k]; });
+      presets = Object.assign({}, presets, c.patch);
+      savePresets();
+      if ('weekStartsOn' in c.patch) applyWeekPreference();
+      renderAll();
+      return { ok: true, undo: { kind: 'presets_fields', fields: was, expect: c.patch } };
+    }
+    if (c.area === 'reminders'){
+      var rc = { items: remindCfg.items || [], nudges: remindCfg.nudges !== false };
+      Object.keys(c.patch).forEach(function(k){ was[k] = rc[k]; });
+      if ('nudges' in c.patch) remindCfg.nudges = c.patch.nudges;
+      saveRemindCfg('items' in c.patch ? c.patch.items : remindCfg.items);
+      return { ok: true, undo: { kind: 'remind_fields', fields: was, expect: c.patch } };
+    }
+    if (!A) return { ok: false, why: 'Ledger doesn’t know this kind of record' };
+    cur = A.list().find(function(x){ return x.id === c.id; });
+    if (c.kind === 'record_create'){
+      if (cur) return { ok: false, why: 'it’s already there' };
+      A.save(Object.assign({ id: c.id }, c.after));
+      return { ok: true, undo: { kind: 'rec_remove', area: c.area, id: c.id } };
+    }
+    if (!cur) return { ok: false, why: 'it’s no longer there' };
+    if (c.kind === 'record_delete'){
+      acRemoveRecord(c.area, c.id);
+      return { ok: true, undo: { kind: 'rec_put', area: c.area, record: Object.assign({}, cur) } };
+    }
+    if (!acUnchanged(cur, c.before)) return changed;
+    Object.keys(c.patch).forEach(function(k){ was[k] = cur[k] === undefined ? null : cur[k]; });
+    A.save(Object.assign({}, cur, c.patch));
+    return { ok: true, undo: { kind: 'rec_fields', area: c.area, id: c.id, fields: was, expect: c.patch } };
+  }
+  function acRemoveRecord(area, id){
+    var A = AC_AREAS[area], arr = A.list(), i = arr.findIndex(function(x){ return x.id === id; });
+    if (i > -1) arr.splice(i, 1);
+    A.gone();
+    if (dbReady && dbRef) dbRef.collection(AC_COLL[area]).doc(id).delete().catch(function(e){ console.warn('remove failed', e && e.code); });
+  }
+  // Undo for the above: put back what was there — never over a later edit
+  function acUndoRecord(u){
+    var cur, A = AC_AREAS[u.area], same;
+    if (u.kind === 'plan_fields'){
+      var p = getPlanForDate(u.date) || {};
+      if (!acUnchanged(p, u.expect)) return false;
+      savePlanForDate(u.date, Object.assign({}, planBase(u.date), u.fields)); renderAll(); return true;
+    }
+    if (u.kind === 'presets_fields'){
+      presets = Object.assign({}, presets, u.fields); savePresets();
+      if ('weekStartsOn' in u.fields) applyWeekPreference();
+      renderAll(); return true;
+    }
+    if (u.kind === 'remind_fields'){
+      if ('nudges' in u.fields) remindCfg.nudges = u.fields.nudges;
+      saveRemindCfg('items' in u.fields ? u.fields.items : remindCfg.items); return true;
+    }
+    if (u.kind === 'rec_remove'){ if (A.list().some(function(x){ return x.id === u.id; })){ acRemoveRecord(u.area, u.id); return true; } return false; }
+    if (u.kind === 'rec_put'){ if (!A.list().some(function(x){ return x.id === u.record.id; })) A.save(Object.assign({}, u.record)); return true; }
+    if (u.kind === 'rec_fields'){
+      cur = A.list().find(function(x){ return x.id === u.id; });
+      same = cur && acUnchanged(cur, u.expect);
+      if (same) A.save(Object.assign({}, cur, u.fields));
+      return !!same;
+    }
+    return null;
+  }
+
   // phase 2 (2026-11-01): each change made through Ledger's own save functions, onto the
   // record as it stands, and only when what it replaces is still as Claude saw it
   function acApplyLedger(c){
@@ -12650,6 +12825,55 @@
       b2.commit().catch(fail('add those'));
       return { ok: true, undo: { kind: 'home_items', rid: r.id, ids: ids2 } };
     }
+    // full access at Home (2026-12-01)
+    if (c.kind === 'home_meals'){
+      if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi plan the meals' };
+      var days = {}, undoSets = [];
+      (c.sets || []).forEach(function(x){
+        days[x.day] = days[x.day] || {};
+        if (x.slot === 'note') days[x.day].note = x.text;
+        else { days[x.day].meals = days[x.day].meals || {}; days[x.day].meals[x.pid] = days[x.day].meals[x.pid] || {}; days[x.day].meals[x.pid][x.slot] = x.text; }
+        undoSets.push({ day: x.day, pid: x.pid, slot: x.slot, text: x.before || '' });
+      });
+      mealsWrite(c.week, c.people && !mealsDoc(c.week) ? { days: days, people: c.people } : { days: days });
+      return { ok: true, undo: { kind: 'meals_sets', week: c.week, sets: undoSets } };
+    }
+    if (c.kind === 'home_meal_people'){
+      if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi plan the meals' };
+      (c.weeks || []).forEach(function(ws, i){ if (!i || mealsDoc(ws)) mealsWrite(ws, { people: c.people }); });
+      return { ok: true, undo: { kind: 'meals_people', weeks: c.weeks, people: c.before } };
+    }
+    if (c.kind === 'checklist_edit'){
+      var lr = homeReq(c.requestId);
+      if (!lr || lr.deletedAt) return { ok: false, why: 'it\u2019s no longer there' };
+      if (!hrIsListEditor(lr)) return { ok: false, why: 'you can\u2019t change that list' };
+      var eb = dbRef.batch(), back = [];
+      (c.edits || []).forEach(function(e){
+        var ref = hrItemsRef(lr.id).doc(e.itemId);
+        if (e.action === 'remove'){ eb.delete(ref); back.push({ id: e.itemId, put: hrItemDoc(e.before.text, Date.now() / 1000, e.before.done) }); return; }
+        var up = { updatedByUid: me, updatedAt: now };
+        if (e.action === 'rename') up.text = e.text;
+        else { var dn = e.action === 'tick'; up.done = dn; up.doneByUid = dn ? me : null; up.doneAt = dn ? now : null; }
+        eb.update(ref, up);
+        back.push({ id: e.itemId, text: e.before.text, done: e.before.done });
+      });
+      eb.commit().catch(fail('change that list'));
+      return { ok: true, undo: { kind: 'list_back', rid: lr.id, items: back } };
+    }
+    if (c.kind === 'home_request_done' || c.kind === 'home_request_remove'){
+      var hq = homeReq(c.requestId);
+      if (!hq || hq.deletedAt) return { ok: false, why: 'it\u2019s no longer there' };
+      if (c.kind === 'home_request_remove') hrDelete(hq).catch(fail('remove it')); else hrFinish(hq, true);
+      return { ok: true, undo: { kind: 'none' } };
+    }
+    if (c.kind === 'recurring_status' || c.kind === 'recurring_end'){
+      var rt = rcTemplate(c.id);
+      if (!rt || rt.status === 'ended') return { ok: false, why: 'it\u2019s no longer running' };
+      if (!rcCanEdit(rt)) return { ok: false, why: 'you can\u2019t change that one' };
+      var prev = rt.status || 'active';
+      rcSetStatus(rt, c.status);
+      return { ok: true, undo: c.status === 'ended' ? { kind: 'none' } : { kind: 'recur_status', id: c.id, status: prev } };
+    }
     return { ok: false, why: 'Ledger doesn\u2019t know this kind of change' };
   }
   // Undo puts each record back as it was — newest first, and never over a later edit.
@@ -12664,7 +12888,7 @@
         if (!commitments.some(function(x){ return x.id === u.record.id; })){ commitments.push(u.record); saveCommitment(Object.assign({}, u.record)); }
       } else if (u.kind === 'restore'){
         cur = commitments.find(function(x){ return x.id === u.id; });
-        var same = cur && Object.keys(u.expect).every(function(k){ return acNorm(cur[k]) === acNorm(u.expect[k]); });
+        var same = cur && Object.keys(u.expect).every(function(k){ return acSame(acNorm(cur[k]), acNorm(u.expect[k])); });
         if (same) saveCommitment(Object.assign({}, cur, u.fields)); else kept++;
         var um = u.matterLog && matterById(u.matterLog.matterId);
         if (same && um) patchMatter(um.id, { log: (um.log || []).filter(function(l){ return l.at !== u.matterLog.at; }) });
@@ -12682,12 +12906,37 @@
       } else if (u.kind === 'meals'){
         var plan = getPlanForDate(u.date);
         if (plan) savePlanForDate(u.date, Object.assign({}, plan, { meals: getPlanMeals(plan).filter(function(m){ return u.ids.indexOf(m.id) === -1; }) }));
+      } else if (u.kind === 'meals_sets'){
+        var md = {};
+        u.sets.forEach(function(x){
+          md[x.day] = md[x.day] || {};
+          if (x.slot === 'note') md[x.day].note = x.text;
+          else { md[x.day].meals = md[x.day].meals || {}; md[x.day].meals[x.pid] = md[x.day].meals[x.pid] || {}; md[x.day].meals[x.pid][x.slot] = x.text; }
+        });
+        mealsWrite(u.week, { days: md });
+      } else if (u.kind === 'meals_people'){
+        u.weeks.forEach(function(ws){ if (mealsDoc(ws)) mealsWrite(ws, { people: u.people }); });
+      } else if (u.kind === 'list_back'){
+        var lb = dbRef.batch(), lnow = new Date().toISOString(), lme = homeMe();
+        u.items.forEach(function(x){
+          var iref = hrItemsRef(u.rid).doc(x.id);
+          if (x.put) lb.set(iref, x.put);
+          else lb.update(iref, { text: x.text, done: x.done, doneByUid: x.done ? lme : null, doneAt: x.done ? lnow : null, updatedByUid: lme, updatedAt: lnow });
+        });
+        lb.commit().catch(function(e){ console.warn('undo list', e && e.code); });
+      } else if (u.kind === 'recur_status'){
+        var ut = rcTemplate(u.id);
+        if (ut && ut.status !== 'ended') rcSetStatus(ut, u.status); else kept++;
+      } else if (u.kind === 'none'){
+        kept++;
+      } else if (/^(plan_fields|presets_fields|remind_fields|rec_)/.test(u.kind)){
+        if (acUndoRecord(u) === false) kept++;
       } else if (acUndoLedger(u) === false) kept++;
     });
     t.state = 'undone';
     acRecord(t.proposal.id, { status: 'undone', undoneAt: new Date().toISOString() });
     acRender();
-    showPinToast(kept ? 'Undone \u00b7 ' + kept + ' left as you changed them since' : 'Undone', false, CHECK_SVG);
+    showPinToast(kept ? 'Undone \u00b7 ' + kept + ' left as they are (changed since, or can\u2019t be undone)' : 'Undone', false, CHECK_SVG);
   }
 
   function fabTargetDate(){

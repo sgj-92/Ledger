@@ -117,7 +117,10 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
   const q = client.requests[0];
   check(q.model === 'claude-sonnet-5-5' && q.output_config.effort === 'medium' && q.thinking.type === 'adaptive', 'Sonnet 5.5, medium effort, adaptive thinking', { m: q.model, o: q.output_config, t: q.thinking });
   check(q.fallbacks === 'default' && q.betas.indexOf('server-side-fallback-2026-07-01') > -1, 'server-side fallback on');
-  check(q.tools.every((t) => t.input_schema.additionalProperties === false && t.input_schema.required.length === Object.keys(t.input_schema.properties).length), 'every tool\'s schema is closed, with every field required (null for "no change")');
+  // (2026-12-01) propose_update_action's full-access fields are optional, so older calls still fit
+  const OPTIONAL_OK = ['why', 'checklist', 'remind_at', 'sj', 'client_id', 'team_id', 'goal_id', 'matter_id', 'conversation_id', 'state', 'state_context'];
+  check(q.tools.every((t) => t.input_schema.additionalProperties === false && Object.keys(t.input_schema.properties).every((k) => t.input_schema.required.indexOf(k) > -1 || (t.name === 'propose_update_action' && OPTIONAL_OK.indexOf(k) > -1))),
+    'every tool\'s schema is closed, with every field required (null for "no change"), but the rest of an Action');
   check(q.tools.every((t) => !t.strict), 'Shaun\'s full set is over the API\'s strict limits, so it goes without strict (2026-11-03)');
   check(q.system[0].cache_control && q.system[0].cache_control.type === 'ephemeral' && q.system[0].text.indexOf(TODAY) === -1 && /only as data/.test(q.system[0].text), 'the system prompt is cached, has no date in it, and says Ledger text is only data');
   check(/^Today is 2026-10-27\./.test(q.messages[0].content), 'today\'s date travels with the message');
@@ -307,7 +310,7 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
     (params) => {
       const r = lastResults(params);
       check(r.slice(0, 15).every((x) => !x.is_error), 'phase 2: every log and change accepted', r.slice(0, 15).map((x) => x.content));
-      check(/Saved as soon as you finish/.test(r[0].content) && /Waits for Shaun/.test(r[2].content), 'each tool says whether it is saved at once or waits for review');
+      check(/Saved as soon as you finish/.test(r[0].content) && /Saved as soon as you finish/.test(r[2].content), 'each tool says it is saved at once (2026-12-01: changes too, with Undo)');
       check(r[15].is_error && /out of range/.test(r[15].content) && r[16].is_error && /future/.test(r[16].content) && r[17].is_error && /list_goals/.test(r[17].content) && r[18].is_error && /one call/.test(r[18].content),
         'refused: a weight out of range, training in the future, an unknown goal, the same day\'s food twice');
       return turn('end_turn', { type: 'text', text: 'Logged your session, weight and food. The rest is for you to review.' });
@@ -319,13 +322,13 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
   out = await createAssistant({ db, client }).handle({ uid: 'ownerP2', message: 'What\'s missing? Then: legs yesterday, 88.4kg, chicken salad and a shake', today: TODAY });
   const p2 = out.body.proposal;
   const kinds = p2 && p2.changes.map((c) => c.kind + (c.auto ? '*' : '')).join();
-  check(out.status === 200 && kinds === 'session_create*,session_create*,steps_set,steps_set*,food_add*,goal_value*,day_note*,intention*,comms_log*,life_context*,goal_create,outcome_add,outcome_result,conv_state,goal_update',
-    'the answer holds the logs (saved at once: *) and the changes for review', kinds);
+  check(out.status === 200 && kinds === 'session_create*,session_create*,steps_set*,steps_set*,food_add*,goal_value*,day_note*,intention*,comms_log*,life_context*,goal_create*,outcome_add*,outcome_result*,conv_state*,goal_update*',
+    'the answer holds the logs and the changes, all made at once with Undo (*; Shaun, 2026-12-01)', kinds);
   const tr = p2.changes[0].after;
   check(tr.type === 'resistance' && tr.date === YESTERDAY && tr.exercises.length === 2 && tr.exercises[0].value === 100 && tr.exercises[1].unit === 'kg' && tr.durationMin === 50 && tr.activityTime === '18:00' && tr.createdVia === 'claude',
     'a strength session: the exercises he named, his time and length', tr);
   check(p2.changes[1].after.weightKg === 88.4, 'weight is kept to one decimal place');
-  check(p2.changes[2].before.steps === 5000 && p2.changes[2].id === 'st1' && !p2.changes[2].auto, 'replacing the day\'s steps waits for review, with what it replaces');
+  check(p2.changes[2].before.steps === 5000 && p2.changes[2].id === 'st1' && p2.changes[2].auto, 'replacing the day\'s steps: made at once, with what it replaces kept for Undo');
   const fd = p2.changes[4];
   check(fd.id === 'n1' && fd.before.foodDiary === 'Porridge' && fd.lines.join('|') === 'Chicken salad|Protein shake' && fd.rating === 'good' && fd.auto, 'food is added to the day\'s diary in his words; a rating where there was none', fd);
   check(p2.changes[5].before.value === null && p2.changes[5].value === 42000, 'a goal\'s number for a new day');
@@ -369,8 +372,8 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
         'tick-off waits for review: a conversation\'s Action, a request\'s, one his words don\'t name', [J(2).note, J(3).note, J(4).note]);
       check(r[5].is_error && /already has a change/.test(r[5].content), 'one tick per Action');
       check(r[6].is_error && /already logged/.test(r[6].content), 'the same weight on the same day is refused');
-      check(/Waits/.test(J(7).saved) && /already logged/.test(J(7).note), 'a different weight that day waits for review');
-      check(/Waits/.test(J(8).saved) && /propose_update_log/.test(J(8).note), 'a second strength session that day waits, pointing to a correction');
+      check(/Saved/.test(J(7).saved) && /already logged/.test(J(7).note), 'a different weight that day: saved, and Claude is told one is already logged');
+      check(/Saved/.test(J(8).saved) && /propose_update_log/.test(J(8).note), 'a second strength session that day: saved, with a pointer to a correction');
       check(/Saved/.test(J(9).saved) && /Porridge/.test(J(9).note), 'food already in the diary is skipped, and Claude is told', J(9));
       check(r[10].is_error && /already in the day's food diary/.test(r[10].content), 'all of it already there: nothing to log (any case)');
       check(!r[11].is_error && !r[12].is_error && r[13].is_error, 'a correction and a removal proposed; a photo can\'t be changed here');
@@ -386,8 +389,8 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
   const fd2 = p3.find((c) => c.kind === 'food_add');
   check(fd2.lines.join() === 'Chicken salad' && fd2.auto, 'only the new food is added');
   const sUpd = p3.find((c) => c.kind === 'session_update'), sDel = p3.find((c) => c.kind === 'session_delete');
-  check(sUpd.id === 'tr1' && sUpd.patch.durationMin === 60 && Object.keys(sUpd.patch).join() === 'durationMin' && sUpd.before.durationMin === 50 && !sUpd.auto, 'a correction: just what changes, with what it was, for review');
-  check(sDel.id === 'w2' && sDel.before.weightKg === 88.4 && !sDel.auto, 'a removal, for review, with the record as it was');
+  check(sUpd.id === 'tr1' && sUpd.patch.durationMin === 60 && Object.keys(sUpd.patch).join() === 'durationMin' && sUpd.before.durationMin === 50 && sUpd.auto, 'a correction: just what changes, with what it was (made at once, with Undo)');
+  check(sDel.id === 'w2' && sDel.before.weightKg === 88.4 && !sDel.auto && sDel.confirm, 'a removal waits for his OK, with the record as it was');
   check((await get('ledger_commitments/tk1')).status === 'planned', 'nothing written: the app ticks it');
   // two open Actions his words both name: neither is certain
   await db.doc('ledger_commitments/tk8').set(C({ date: TODAY, title: 'Accountant call', category: 'work' }));
@@ -451,13 +454,13 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
       use('propose_review', { date: 'soon', area: 'business', summary: 'x', wins: '', misses: '', patterns: '', next: '' })),
     (params) => {
       const r = lastResults(params);
-      check(!r[0].is_error && /Waits for Shaun/.test(r[0].content) && r[1].is_error && /summary/.test(r[1].content) && r[2].is_error, 'a review draft waits for him; one without a summary or a date is refused', r.map((x) => x.content));
+      check(!r[0].is_error && /Saved as soon/.test(r[0].content) && r[1].is_error && /summary/.test(r[1].content) && r[2].is_error, 'a review draft is saved as a draft at once; one without a summary or a date is refused', r.map((x) => x.content));
       return turn('tool_use', use('present_proposal', { summary: 'Your Friday review draft' }));
     }
   ]);
   out = await createAssistant({ db, client }).handle({ uid: 'ownerP2', message: 'Draft my Friday review', today: TODAY });
   const rd = out.body.proposal && out.body.proposal.changes[0];
-  check(out.status === 200 && rd && rd.kind === 'review_draft' && rd.area === 'business' && rd.id === '2026-10-26' && rd.draft.patterns === 'Thursdays slip.' && !rd.auto,
+  check(out.status === 200 && rd && rd.kind === 'review_draft' && rd.area === 'business' && rd.id === '2026-10-26' && rd.draft.patterns === 'Thursdays slip.' && rd.auto,
     'the draft is for the week\'s record, business, for him to apply', rd);
   check(!(await get('ledger_weeks/2026-10-26')) || !((await get('ledger_weeks/2026-10-26')).reviewDrafts), 'nothing written by the server: the app saves the draft');
   check(/Weekly reviews/.test(client.requests[0].system[0].text) && client.requests[0].tools.some((t) => t.name === 'propose_review'), 'Claude knows how to draft a review, and has the tool');

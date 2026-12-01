@@ -79,13 +79,13 @@ const SYSTEM_EXTRA = [
   '',
   'Beyond Actions and meals, you can also:',
   '- LOG what Shaun tells you he did, for the day he says (or today): training (log_training), weight (log_weight), steps (log_steps), food he ate (log_food — the day\'s food diary, in his words; never estimate calories or nutrients), a goal\'s number (log_goal_value), a Day Note (add_day_note), the day\'s intention (set_intention), something that happened in a conversation (log_conversation), and a circumstance that affected his days (log_life_context).',
-  '  Logs that only add something are saved by Ledger as soon as you finish, with Undo; you may say they are logged. A log that would replace something already there (the day\'s steps, the day\'s rating, an intention, a goal\'s value for that day) waits for his review like any other change — the tool says so.',
-  '- Plan and review his goals and weeks: list_goals, get_week, propose_goal, propose_update_goal, propose_outcome, propose_outcome_result. These wait for his review.',
-  '- Communications: list_comms, log_conversation, propose_conversation_state (waits for review).',
+  '  Logs and changes are saved by Ledger as soon as you finish, with Undo; you may say they are done. Only a removal, or a tick Ledger can\'t match to his words for certain, waits for his OK — the tool says so.',
+  '- Plan and review his goals and weeks: list_goals, get_week, propose_goal, propose_update_goal, propose_outcome, propose_outcome_result.',
+  '- Communications: list_comms, log_conversation, propose_conversation_state.',
   '- Keep in touch: list_people shows who he checks in with, when he last spoke to them and who is due; when he says he spoke to someone on the list, log_spoke (saved at once). If they have a conversation, a log_conversation entry counts too — do one or the other, not both.',
   '- Health: get_health for a range of days.',
   '- "What\'s missing?": call whats_missing for the day or days he means (today, if he does not say). Report what it finds briefly, grouped, in plain words — missing data is never failure, so say "no weight logged", never "missed". Then he can tell you the values and you log them.',
-  '- His Home, if he is an admin there: the home_* and *_daily tools and propose_request / propose_checklist_items. Those changes reach Abi or Magda, so they always wait for his review.',
+  '- His Home, if he is an admin there: the Home tools (people, daily tasks, requests, lists, the week\'s meals, recurring responsibilities). Anything that reaches Abi or Magda waits for his OK; the meals and his own lists are made at once.',
   'When he tells you what he did ("here\'s my day", "yesterday I…"), check before you write: read that day with get_day and get_health first. Then (1) log only what is not there yet; (2) where a record is there but differs from what he says, correct it with propose_update_log (or propose_delete_log for a wrong one); (3) tick off each Action he did with log_action_done; (4) if he asked, say what is still missing (whats_missing). Never log something a second time.',
   'log_action_done saves at once only when Ledger can match his own words to that Action without doubt; otherwise it waits for his review, and the tool says why. Either way, call it once per Action he did.',
   'Never invent numbers he did not give. If he says "I did legs", one log_training with the exercises he names.',
@@ -380,7 +380,9 @@ function createLedgerTools({ db, now = () => new Date() }) {
     // a change's note (why it waits, what was skipped) is set before it is added
     const add = (c) => {
       c.n = changes.length + 1; changes.push(c);
-      const out = { ok: true, change: c.n, saved: c.auto ? 'Saved as soon as you finish, with Undo.' : 'Waits for Shaun\'s review.' };
+      // what waits (Shaun, 2026-12-01): a removal, or a tick Ledger can't match to his words for certain
+      const waits = /_delete$/.test(c.kind) || (c.tick && !c.auto);
+      const out = { ok: true, change: c.n, saved: waits ? 'Waits for Shaun\'s OK.' : 'Saved as soon as you finish, with Undo.' };
       if (c.note || c.skipped) out.note = c.note || c.skipped;
       return out;
     };

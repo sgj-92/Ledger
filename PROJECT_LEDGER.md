@@ -762,6 +762,24 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-01 — Ask Claude: full access (Shaun's answers: all recommendations, all four areas)
+
+Shaun: "I want Claude to have full access to be able to add, amend and delete any part of the
+app/sections." `docs/CLAUDE_ASSISTANT.md` §14.
+
+- **Adds and edits happen at once, with Undo; removals ask first.** So does anything that
+  reaches Abi or Magda. This supersedes the 2026-11-01 rule ("changes wait for review").
+  "Ledger recommends; Shaun decides" now holds through Undo and the OK on removals.
+- **Claude can now change:**
+  - S&J, conversations, matters, People and challenges;
+  - a day's plan: training, Nutrition Plan, Food Plan, focus block, Flow order;
+  - Settings: routines, targets, week start, sweep channels;
+  - reminders and nudges;
+  - the rest of an Action: why, checklist, reminder, S&J, links, state;
+  - at Home: meals, list items, requests done or removed, recurring paused or ended.
+- **Never:** sign-in, roles, Home membership, devices, or anyone else's private data.
+- **Abi's Claude at Home** gets the same, for Home only.
+
 ### 2026-12-01 — The week's meals at Home (Abi's ask; Shaun's answers: all four recommendations)
 
 `docs/HOME_MEALS.md`.
@@ -3059,6 +3077,16 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (deploy, then try it)
+**Ask Claude, full access** (`docs/CLAUDE_ASSISTANT.md` §14). The app part is live, but it
+needs the server.
+1. Run Deploy Firebase → Everything. The same run deploys the meals rule and the coach
+   (below).
+2. Try it: + → Ask Claude → "add Acme as an S&J client, make Kaz's detail 'Tuesdays', turn
+   the nudges off, and remove Tom from People". The first three are done at once (with
+   Undo); removing Tom waits for your OK.
+
+**Also waiting on that deploy:**
 Owner: Shaun (deploy, then show Abi)
 **The week's meals at Home** (`docs/HOME_MEALS.md`). The app part is live, but saving is
 refused until the new rule is deployed.
@@ -3399,6 +3427,16 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-01) — **Ask Claude, full access** (decision above). Live once functions are
+  deployed.
+  - **Tests:**
+    - Server: `assistant-full.test.js` 49 (new); `assistant.test.js` 111, updated for the rule.
+    - e2e: `assistant-full.test.js` 31 (new: the real server on the emulator, so the server
+      and the page agree); `assistant.test.js` 68.
+  - **Caught by the new e2e and fixed:**
+    - turning nudges off was held back;
+    - Undo skipped an Action;
+    - a changed checklist would have been held back.
 - (2026-12-01) — **The week's meals at Home** (decision above). Live once the rules are
   deployed.
   - **Tests:**

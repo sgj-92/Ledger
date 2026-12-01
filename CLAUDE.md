@@ -214,8 +214,9 @@ These are observed facts about this repo, useful before making changes.
   `onNudgeTick` (up to three nudges a day, only when the day is slipping). `recur.js` generates recurring Home responsibilities
   (`docs/HOME_RECURRENCE.md`); `daily.js` runs each person's daily tasks
   (`docs/HOME_DAILY.md`); `migrate.js` moves Partner Sharing into Home.
-  `assistant.js` is Ask Claude's server (with `assistant-home.js` for Home admins and
-  `assistant-more.js` for logging and the rest of Ledger; `docs/CLAUDE_ASSISTANT.md`).
+  `assistant.js` is Ask Claude's server (with `assistant-home.js` for Home admins,
+  `assistant-more.js` for logging and the rest of Ledger, and `assistant-records.js` for full
+  access to the remaining areas; `docs/CLAUDE_ASSISTANT.md`).
   It has its own `package.json`. Tests are in `tests/functions/` (the engine,
   on the Firestore emulator) and `tests/e2e/execution.run.js`, which starts
   the Auth, Firestore and Functions emulators.

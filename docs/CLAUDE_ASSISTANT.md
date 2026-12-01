@@ -448,3 +448,80 @@ Actions and Comms. Tests: functions assistant 98; e2e assistant 62.
 
 **Not yet:** settings and targets, and duplicates and merging (§5). The connector (§3) is
 phase 3.
+
+## 14. Full access (2026-12-01)
+
+Shaun: "I want Claude to have full access to be able to add, amend and delete any part of the
+app/sections."
+
+**His answers:**
+- **Who decides:** adds and edits happen at once, and deletes ask first. This supersedes
+  "changes wait for review" in §2, §6 and §13. Claude's adds and changes are made as soon as
+  the answer arrives, each with Undo. Two kinds still wait for an OK on the card:
+  - **removals** of any kind;
+  - **anything that reaches Abi or Magda:**
+    - a request to them;
+    - tasks on their daily list, or their repeating tasks;
+    - a request of theirs marked done;
+    - a responsibility ended.
+
+  A tick that Ledger can't match to his words for certain also still asks (§13).
+- **Areas:** all four (Today and planning; S&J, Comms and People; Home; Settings).
+- **Abi's Claude at Home:** full access to Home, under the same rule. It still never sees
+  his Ledger.
+
+**Server**
+- **`functions/assistant-records.js`:** `get_records` and `propose_record` (create, update or
+  delete one record) over these areas:
+  - `sj`, `conversations`, `matters`, `people`, `challenges`;
+  - `plan`, a day's plan: training, Nutrition Plan, Food Plan, focus block, Flow order and
+    Day Notes;
+  - `settings`: routines, target weight, week start, training target and sweep channels;
+  - `reminders`: the reminders, and the coach's nudges.
+
+  Each area names its fields and checks every value, and a field it doesn't name is refused.
+  No area reaches sign-in, roles, Home membership, devices, push records or Claude's own
+  records.
+- **`propose_update_action`** gains optional fields for the rest of an Action:
+  - why it matters;
+  - its checklist (an item that stays keeps its id and tick);
+  - a reminder;
+  - S&J client and team member;
+  - goal, matter or conversation (each must exist);
+  - its state (waiting, blocked) and what it's waiting on.
+- **Home** (`assistant-home.js`):
+  - `get_meals`, `propose_meals` and `propose_meal_people` (the week's meals,
+    `docs/HOME_MEALS.md`);
+  - `propose_list_edit` (tick, untick, rename or remove items);
+  - `propose_request_change` (done, or remove);
+  - `list_recurring` and `propose_recurring_status` (pause, resume or end).
+- **The rule:** `needsOk` in `assistant.js` marks each change `confirm` (waits) or `auto`
+  (made at once). The tools tell Claude which.
+
+**App** (`index.html`, "Ask Claude"):
+- **On arrival:** what's made at once shows as a **Done** card with Undo. What waits shows
+  as a **Needs your OK** card with Apply.
+- **New records** are made through each area's own save:
+  - `saveSJ`, `saveCommsRecord`, `savePerson`, `saveChallenge`;
+  - `savePlanForDate`, `savePresets`, `saveRemindCfg`;
+  - the meal planner's `mealsWrite`;
+  - Home's item, status and recurring writes.
+
+  Each is made on the record as it stands, and only if what it replaces is unchanged. Lists,
+  such as a checklist, are compared by content. Settings and reminders are his own and have
+  no such guard.
+- **A day's Food Plan** from Claude is its meals' words: a meal that stays keeps its tick.
+- **Undo** puts each one back, and never over a later edit. Three can't be undone:
+  a request removed, a request marked done, and a responsibility ended. That's why they wait.
+
+**Tests**
+- `tests/functions/assistant-full.test.js`: 49 checks.
+- `tests/functions/assistant.test.js`: 111, updated for the rule.
+- `tests/e2e/assistant-full.test.js`: 31 checks. Here the stand-in at the function's
+  address runs the real server against the emulator, with only Claude's turns scripted. It
+  covers:
+  - every new kind made through the page, under the real rules;
+  - a removal on OK;
+  - Undo of all of it;
+  - Abi's meals at once, and her request to Magda waiting.
+- `tests/e2e/assistant.test.js`: 68.

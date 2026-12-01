@@ -208,7 +208,7 @@ const until = async (fn, t) => { const end = Date.now() + (t || 10000); while (D
   check(card.you === 'Tidy my day please' && card.reply === 'Here\'s what I\'d do.', 'his message and Claude\'s reply, as text');
   check(card.rows.length === 4 && /^Move Sort my visa/.test(card.rows[0]) && /Book the plumber/.test(card.rows[1]) && /^Remove/.test(card.rows[2]) && /Add meals.*Salmon/.test(card.rows[3]),
     'each change in words: Move, Add, Remove, Add meals', JSON.stringify(card.rows));
-  check(card.warn === 'Removes 1 Action.' && card.apply === 'Apply', 'a removal is called out; Apply covers everything ticked', JSON.stringify(card));
+  check(card.warn === 'Removes or ends 1 thing.' && card.apply === 'Apply', 'a removal is called out; Apply covers everything ticked', JSON.stringify(card));
   await p.screenshot({ path: `${shots}/assistant-proposal.png` });
   check((await get('ledger_commitments/k2')).date === YESTERDAY && !!(await get('ledger_commitments/k3')), 'nothing has changed yet');
 
@@ -269,9 +269,9 @@ const until = async (fn, t) => { const end = Date.now() + (t || 10000); while (D
     rows: [...document.querySelectorAll('.ac-prop.is-log .ac-change')].map(r => r.innerText.replace(/\n/g, ' / ')),
     review: [...document.querySelectorAll('.ac-prop:last-of-type .ac-change')].map(r => r.innerText.replace(/\n/g, ' / ')),
     sum: document.querySelector('.ac-prop:last-of-type .ac-prop-sum').textContent }));
-  check(logCard.k === 'Logged' && logCard.rows.length === 8 && /Spoke/.test(logCard.rows[7]) && /Clem/.test(logCard.rows[7]) && /Strength/.test(logCard.rows[0]) && /Squat 5×5 · 100 kg/.test(logCard.rows[0]) && /88.4 kg/.test(logCard.rows[1]) &&
+  check(logCard.k === 'Done' && logCard.rows.length === 8 && /Spoke/.test(logCard.rows[7]) && /Clem/.test(logCard.rows[7]) && /Strength/.test(logCard.rows[0]) && /Squat 5×5 · 100 kg/.test(logCard.rows[0]) && /88.4 kg/.test(logCard.rows[1]) &&
     /Chicken salad/.test(logCard.rows[2]) && /£42,000/.test(logCard.rows[3]) && /Call: Spoke about VAT/.test(logCard.rows[4]), 'the Logged card says what was saved, in words', JSON.stringify(logCard));
-  check(logCard.review.length === 3 && /5,000 → 9,500/.test(logCard.review[0]) && /Open → Done/.test(logCard.review[1]) && /New goal Five new retainers/.test(logCard.review[2]) && logCard.sum === '3 changes to review',
+  check(logCard.review.length === 3 && /5,000 → 9,500/.test(logCard.review[0]) && /Open → Done/.test(logCard.review[1]) && /New goal Five new retainers/.test(logCard.review[2]) && logCard.sum === 'These 3 wait for you',
     'the review card holds the rest: steps replaced, a result, a new goal', JSON.stringify(logCard.review));
   await p.screenshot({ path: `${shots}/assistant-logged.png` });
   await p.click('.ac-prop:last-of-type [data-ac="apply"]');
