@@ -3709,6 +3709,11 @@
   }
   .bk-check svg { width: 12px; height: 12px; display: block; }
   .bk-check.done { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+  /* a 44pt target around the 22px circle */
+  .bk-check { position: relative; }
+  .bk-check::before { content: ''; position: absolute; inset: -11px; }
+  .bk-check:active { transform: scale(0.92); }
+  .bk-row.is-done .bk-title { text-decoration: line-through; color: var(--text-3); }
 
   .bk-foot {
     display: flex; align-items: center; gap: 15px; margin-top: var(--sp-6);
@@ -15403,6 +15408,8 @@
     opts = opts || {};
     var moved = !!opts.moved;
     var compact = !!opts.compact;
+    // ticked off from the Backlog (2026-12-03, Shaun): it stays, done, until the sheet moves on
+    var done = c.status === 'completed';
     // the shelf names the state; the reason behind it belongs to the full Backlog
     var state = compact ? backlogStateLabel(c).split(' · ')[0] : backlogStateLabel(c);
     var addLabel = opts.addLabel || 'Add to today';
@@ -15413,9 +15420,11 @@
     // on the compact shelf the age says how long it has waited; the full Backlog keeps both
     if (!opts.hideDate && !(compact && actionAgeLabel(c))) metaBits.push(addedLabel(actionOriginalDate(c)));
     var metaHtml = metaBits.filter(function(x){ return !!x; }).join(' · ');
-    return '<div class="bk-row' + (moved ? ' moved' : '') + '" data-bk-row="' + c.id + '">' +
+    return '<div class="bk-row' + (moved ? ' moved' : '') + (done ? ' is-done' : '') + '" data-bk-row="' + c.id + '">' +
       (opts.check
-        ? '<button type="button" class="bk-check' + (moved ? ' done' : '') + '" data-bk-open="' + c.id + '" aria-label="Open action">' + CHECK_SVG + '</button>'
+        // the circle ticks it off, as on Today; tapping it again reopens it
+        ? '<button type="button" class="bk-check' + (moved || done ? ' done' : '') + '"' + (moved ? ' data-bk-open="' + c.id + '" aria-label="Open action"'
+            : ' data-bk-done="' + c.id + '" role="checkbox" aria-checked="' + done + '" aria-label="' + (done ? 'Done \u2014 tap to reopen' : 'Mark done') + '"') + '>' + CHECK_SVG + '</button>'
         : capsuleHtml(actionCapColor(c), actionCapIcon(c))) +
       '<button type="button" class="bk-body" data-bk-open="' + c.id + '">' +
         (opts.kicker ? '<span class="bk-kicker">' + categoryLabel(c.category) + '</span>' : '') +
@@ -15427,7 +15436,7 @@
           '</span>') +
       '</button>' +
       '<span class="bk-actions">' +
-        (moved
+        (done ? '<span class="bk-btn moved">' + CHECK_SVG + 'Done</span>' : moved
           ? '<span class="bk-btn moved"' + (compact ? ' aria-label="Added to today" title="Added to today"' : '') + '>' +
               CHECK_SVG + (compact ? '' : (opts.addLabel ? opts.addLabel.replace(/^Add to/, 'Added to') : 'Added to today')) +
             '</span>'
@@ -15436,7 +15445,7 @@
               (opts.pick ? STAR_SVG : BK_PLUS_SVG) + (compact ? '' : (opts.longLabels ? addLabel : 'Add today')) +
             '</button>') +
         // choosing a key task is one decision, so picking a day stays out of the way
-        (opts.pick ? '' :
+        (opts.pick || done ? '' :
           '<button type="button" class="bk-btn" data-bk-day="' + c.id + '"' +
             (compact ? ' aria-label="' + dayLabel + '" title="' + dayLabel + '"' : '') + '>' +
             UI_ICON.calendar + (compact ? '' : dayLabel) +
@@ -15466,6 +15475,22 @@
         if (!c) return;
         moveActionToDate(c, targetDate || todayStr());
         if (onChange) onChange(c.id);
+      });
+    });
+    root.querySelectorAll('[data-bk-done]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.stopPropagation();
+        var c = commitments.find(function(x){ return x.id === el.dataset.bkDone; });
+        if (!c) return;
+        var was = c.status === 'completed';
+        el.classList.toggle('done', !was);              // at once, before the record confirms
+        toggleCommitmentQuickStatus(c);
+        if (onChange) onChange(c.id, 'done');
+        if (!was) showActionToast('Done \u00b7 ' + clipText(c.title, 36), 'Undo', function(){
+          var cur = commitments.find(function(x){ return x.id === c.id; });
+          if (cur && cur.status === 'completed') toggleCommitmentQuickStatus(cur);
+          if (onChange) onChange(c.id, 'done');
+        });
       });
     });
     root.querySelectorAll('[data-bk-day]').forEach(function(el){
@@ -15522,6 +15547,7 @@
   var bkFilterOpen = false;
   var bkCollapsed = {};       // group key -> collapsed
   var bkJustMoved = {};       // id -> true, so a moved row confirms itself before it leaves
+  var bkJustDone = {};        // id -> true, a row ticked off here: it stays, done, until the sheet reopens
 
   // opts.targetDate: opened from Plan — "Add" moves the item onto that day instead of today.
   // opts.onClose: where to return. (Also used directly as a click handler, hence the guard.)
@@ -15533,7 +15559,7 @@
     var target = opts.targetDate || null;
     var targetLabel = target ? (target === todayStr() ? 'today' : shortDayLabel(target)) : null;
     editingId = null;
-    bkJustMoved = {};
+    bkJustMoved = {}; bkJustDone = {};
 
     function groupsFor(items){
       var order = [], map = {};
@@ -15568,7 +15594,7 @@
     function build(){
       var all = backlogActions();
       // a row that was just moved stays put for one render so the confirmation is visible
-      var visible = all.concat(Object.keys(bkJustMoved)
+      var visible = all.concat(Object.keys(bkJustMoved).concat(Object.keys(bkJustDone))
         .map(function(id){ return commitments.find(function(c){ return c.id === id; }); })
         .filter(function(c){ return c && !all.some(function(a){ return a.id === c.id; }); }))
         .sort(function(a, b){   // keep a just-moved row where it already sat
@@ -15682,7 +15708,7 @@
           });
         });
       } else {
-        wireBacklogRows(sheetEl, function(id){ bkJustMoved[id] = true; render(); }, target);
+        wireBacklogRows(sheetEl, function(id, how){ if (how === 'done') bkJustDone[id] = true; else bkJustMoved[id] = true; render(); }, target);
       }
     }
 

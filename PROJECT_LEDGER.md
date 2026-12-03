@@ -3445,6 +3445,16 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-03) — **Tick off from the Backlog** (Shaun, with a screenshot: "allow the empty
+  circle to be tickable").
+  - In the Backlog sheet, a row's circle now marks the Action done. It uses the same
+    completion code as Today, so pins, the focus and linked conversations follow.
+  - The Action stays on its first day, so Following through counts it as done.
+  - The row stays on screen, struck through with "Done", until the sheet reopens. Tapping
+    the circle again reopens it, and the toast offers Undo.
+  - The circle's touch target is 44pt.
+  - Checked in a headless browser (local build, light theme): tick, toast Undo,
+    tick-and-reopen, and the done Action gone after reopening.
 - (2026-12-01) — **Who's cooking** (decision above). Tests:
   - server: `meals.test.js` 10 (new), `assistant-full.test.js` 53;
   - rules: 828;
