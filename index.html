@@ -8686,7 +8686,7 @@
     if (type === 'cardio'){ details.cardioType = raw.cardioType; details.distance = raw.distance; details.distanceUnit = raw.distanceUnit; }
     if (type === 'yoga'){ details.focus = raw.focus; }
     if (type === 'hiit'){ details.outline = raw.outline; }
-    if (type === 'resistance'){ details.exercises = raw.exercises; }
+    if (type === 'resistance'){ details.exercises = raw.exercises; details.className = raw.className || null; }
     if (later){
       details.inProgress = true;
       details.startedAt = details.startedAt || new Date().toISOString();
@@ -9406,6 +9406,7 @@
       return parts.join(' · ') || 'Session logged';
     }
     if (s.type === 'resistance'){
+      if (s.className) return 'Class: ' + s.className + (s.bodyweight ? ' · ' + s.bodyweight + 'kg' : '');
       var n = (s.exercises||[]).length;
       return n ? n + ' exercise' + (n===1?'':'s') + (s.bodyweight ? ' · ' + s.bodyweight + 'kg' : '') : 'Session logged';
     }
@@ -12079,6 +12080,7 @@
           a.type === 'cardio' ? [a.cardioType, a.distance ? a.distance + ' ' + (a.distanceUnit || 'km') : ''].filter(Boolean).join(' ') : '',
           a.type === 'padel' ? ({ match: 'Match', tournament: 'Tournament', social: 'Social', training: 'Training' })[a.padelType] || '' : '',
           a.focus || ''].filter(Boolean).join(' \u00b7 '));
+        if (a.className) lines.push('Class: ' + a.className);
         (a.exercises || []).forEach(function(e){
           lines.push(e.name + (exSummary(e) ? ' ' + exSummary(e) : ''));
         });
@@ -16279,6 +16281,7 @@
         if (det.focus) L.push('  - Focus: ' + det.focus);
         if (det.cardioType) L.push('  - Type: ' + det.cardioType);
         if (det.distance) L.push('  - Distance: ' + det.distance + ' ' + (det.distanceUnit || 'km'));
+        if (det.className) L.push('  - Class: ' + det.className);
         if (det.exercises && det.exercises.length) L.push('  - Exercises: ' + det.exercises.map(function(e){ return e.name; }).join(', '));
         if (det.durationMin) L.push('  - Planned duration: ' + det.durationMin + ' min');
         if (det.outline){
@@ -30253,7 +30256,8 @@
       if (ol) bits.push(ol.replace(/:\s*$/, ''));   // "5 rounds:" reads as "5 rounds"
     }
     if (t === 'cardio' && details.cardioType) bits.push(details.cardioType);
-    if (t === 'resistance' && details.exercises && details.exercises.length) bits.push(details.exercises.length + ' exercise' + (details.exercises.length===1?'':'s'));
+    if (t === 'resistance' && details.className) bits.push(details.className);
+    else if (t === 'resistance' && details.exercises && details.exercises.length) bits.push(details.exercises.length + ' exercise' + (details.exercises.length===1?'':'s'));
     if (details.venue) bits.push(details.venue);
     return bits.join(' · ');
   }
@@ -30494,7 +30498,8 @@
         // "5 rounds:" introduces what follows, so it runs straight on rather than taking a separator
         if (det.outline) more.push(det.outline.split('\n').map(function(x){ return x.trim(); }).filter(function(x){ return !!x; })
           .reduce(function(acc, x){ return !acc ? x : acc + (/:$/.test(acc) ? ' ' : ' \u00b7 ') + x; }, ''));
-        if (det.exercises && det.exercises.length) more.push(det.exercises.map(function(x){ return x.name; }).filter(function(x){ return !!x; }).join(' \u00b7 '));
+        if (det.className) more.push('Class: ' + det.className);
+        else if (det.exercises && det.exercises.length) more.push(det.exercises.map(function(x){ return x.name; }).filter(function(x){ return !!x; }).join(' \u00b7 '));
         if (det.notes) more.push(det.notes);
         more = more.filter(function(x){ return !!x; });
         if (!more.length) return;
@@ -31467,7 +31472,8 @@
       if (det.outline) bits.push('outline');
       if (det.cardioType) bits.push(det.cardioType);
       if (det.distance) bits.push(det.distance + ' ' + (det.distanceUnit || 'km'));
-      if (det.exercises && det.exercises.length) bits.push(det.exercises.length + ' exercise' + (det.exercises.length===1?'':'s'));
+      if (det.className) bits.push(det.className);
+      else if (det.exercises && det.exercises.length) bits.push(det.exercises.length + ' exercise' + (det.exercises.length===1?'':'s'));
       if (det.durationMin) bits.push(det.durationMin + ' min');
       if (det.notes) bits.push('notes');
       return bits.join(', ');
@@ -34638,8 +34644,16 @@
     }
 
     if (type === 'resistance'){
-      html += '<div class="field"><label>Exercises</label><div id="exerciseRows"></div>' +
+      // a class instead of the exercises (2026-12-07, Shaun): just its name, nothing to list
+      var classMode = !!(d.className && String(d.className).trim());
+      html += '<div class="field"><label>What you did</label><div class="seg-toggle ex-mode" id="exModeToggle" role="radiogroup" aria-label="What you did">' +
+          '<button type="button" role="radio" data-v="exercises" class="' + (classMode ? '' : 'sel') + '" aria-checked="' + !classMode + '">Exercises</button>' +
+          '<button type="button" role="radio" data-v="class" class="' + (classMode ? 'sel' : '') + '" aria-checked="' + classMode + '">A class</button>' +
+        '</div></div>';
+      html += '<div class="field" id="exercisesBlock"' + (classMode ? ' hidden' : '') + '><label>Exercises</label><div id="exerciseRows"></div>' +
         '<button type="button" class="add-exercise-btn" id="addExerciseBtn">+ Add exercise</button></div>';
+      html += '<div class="field" id="classBlock"' + (classMode ? '' : ' hidden') + '><label for="f_className">Class</label>' +
+        '<input type="text" id="f_className" maxlength="80" autocomplete="off" placeholder="e.g. Body Pump, Spin, Circuits"></div>';
       html += fieldText('f_venue', 'Location', d.venue, 'e.g. Purley gym');
       html += planHide(mode, fieldNum('f_bodyweight', 'Bodyweight (kg)', d.bodyweight, 'xx.x'));
       html += fieldNum('f_durationMin', 'Duration (min)', d.durationMin, '60');
@@ -35398,6 +35412,17 @@
     }
 
     if (type === 'resistance'){
+      var cn = document.getElementById('f_className');
+      if (cn) cn.value = d.className || '';                         // user text, as a value
+      document.querySelectorAll('#exModeToggle button').forEach(function(b){
+        b.addEventListener('click', function(){
+          var isClass = b.dataset.v === 'class';
+          document.querySelectorAll('#exModeToggle button').forEach(function(x){ var on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-checked', String(on)); });
+          document.getElementById('exercisesBlock').hidden = isClass;
+          document.getElementById('classBlock').hidden = !isClass;
+          if (isClass) cn.focus();
+        });
+      });
       var rowsWrap = document.getElementById('exerciseRows');
 
       // An exercise is its name; sets, reps and weight are there when wanted, never asked
@@ -35664,6 +35689,10 @@
           if (list.length === 1 && list[0].reps == null && list[0].value == null) list = [];
           return Object.assign(exSetFields(list), { name: same || name, unit: e.unit || 'kg' });
         });
+        // a class: its name, and no exercises (it was the class, not a list)
+        var asClass = !!document.querySelector('#exModeToggle button.sel[data-v="class"]');
+        out.className = asClass ? (clipText(document.getElementById('f_className').value.replace(/\s+/g, ' ').trim(), 80) || 'Class') : null;
+        if (asClass) finalExercises = [];
         out.exercises = finalExercises;
         out.bodyweight = numOrNull('f_bodyweight');
         out.durationMin = numOrNull('f_durationMin');

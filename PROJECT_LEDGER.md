@@ -3445,6 +3445,18 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-07) — **Strength: "A class"** (Shaun: "allow me to just note that I attended a
+  class instead of list all the exercises").
+  - The Strength sheet has a "What you did" switch: Exercises or A class. A class is its
+    name (Body Pump, Spin), with no exercises to list.
+  - It works when planning and when logging. It's saved as `className`, on the session or
+    on the day's planned training.
+  - It shows as "Class: Body Pump" on Today, in Flow and in the history.
+  - Ask Claude's `log_training` takes `class_name`, and Claude's training log reads "Class:
+    Body Pump".
+  - Checked in a headless browser: switching, saving and reopening in Class mode. Server
+    tests: assistant 111, assistant-full 53.
+  - **Live once functions are deployed:** Claude's `class_name`.
 - (2026-12-03) — **Tick off from the Backlog** (Shaun, with a screenshot: "allow the empty
   circle to be tickable").
   - In the Backlog sheet, a row's circle now marks the Action done. It uses the same

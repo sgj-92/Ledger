@@ -119,6 +119,7 @@ const TOOLS = [
       padel_type: nullable('string', { enum: PADEL_TYPES }),
       cardio_type: Object.assign(nullable('string'), { description: 'e.g. Run, Cycle, Swim' }),
       distance: nullable('number'), distance_unit: nullable('string', { enum: ['km', 'mi', 'm'] }),
+      class_name: Object.assign(nullable('string'), { description: 'strength: a class he went to (e.g. Body Pump) instead of listing exercises' }),
       exercises: { anyOf: [{ type: 'array', items: obj({ name: { type: 'string' }, sets: nullable('integer'), reps: nullable('integer'), value: nullable('number'), unit: nullable('string', { enum: ['kg', 'lb', 'reps', 'sec', 'm'] }) }) }, { type: 'null' }] },
       focus: Object.assign(nullable('string'), { description: 'mobility focus, e.g. hips' }),
       outline: Object.assign(nullable('string'), { description: 'HIIT outline' })
@@ -403,7 +404,8 @@ function createLedgerTools({ db, now = () => new Date() }) {
         if (input.distance != null && input.distance > 0) { r.distance = input.distance; r.distanceUnit = input.distance_unit || 'km'; }
       }
       if (input.type === 'resistance') {
-        r.exercises = (input.exercises || []).map((e) => ({ name: clip(e.name, 60), sets: e.sets || null, reps: e.reps || null, value: e.value != null ? e.value : null, unit: e.unit || 'kg' })).filter((e) => e.name).slice(0, 30);
+        if (input.class_name) r.className = clip(input.class_name, 80);
+        r.exercises = input.class_name ? [] : (input.exercises || []).map((e) => ({ name: clip(e.name, 60), sets: e.sets || null, reps: e.reps || null, value: e.value != null ? e.value : null, unit: e.unit || 'kg' })).filter((e) => e.name).slice(0, 30);
         r.bodyweight = null;
       }
       if (input.type === 'yoga') r.focus = clip(input.focus, 80);
