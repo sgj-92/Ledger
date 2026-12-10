@@ -762,6 +762,26 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-10 — Ledger Native: an Expo prototype of Today, beside Ledger (Shaun's answers)
+
+Shaun: "I'm ready to look at converting the app into a native one." `docs/NATIVE_EXPO.md`.
+
+- **This adds to the 2026-10-23 decision ("Capacitor, not React Native"); it does not reverse
+  it.** The conflict was raised first. Shaun chose a prototype next to Ledger, not a
+  conversion. Ledger and its Capacitor apps stay as they are.
+- **A separate app, "Ledger Native"** (`luxe.sgj.ledger.native`), on the same account, data
+  and rules.
+- **The first slice is Today:**
+  - Actions: the why line, tick off, the Action sheet;
+  - Morning Prime;
+  - the focus block and the focus timer.
+- **In this repo, `app/`.** iPhone first, as a proper build (TestFlight or Xcode), with the
+  native Firebase SDK (React Native Firebase).
+- **Ledger does what it does best.** Linked completions (sweep, conversation, matter) and the
+  Prime steps with their own records open in Ledger, so there's one implementation of each.
+- **Writes are field-level and in Ledger's shapes,** so nothing on a record is lost. No rule
+  changes.
+
 ### 2026-12-01 — Who's cooking, in the week's meals (Shaun's answers)
 
 `docs/HOME_MEALS.md`.
@@ -3089,6 +3109,15 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (on the Mac, then use it for a few days)
+**Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md` §5). The code is in `app/`.
+1. In Firebase, add an iOS app `luxe.sgj.ledger.native`, then put its
+   `GoogleService-Info.plist` in `app/`.
+2. `cd app && npm install && npx expo run:ios --device`. This is free, with no EAS build. Or
+   use TestFlight with `eas build --local` and `eas submit`.
+3. Sign in with your Ledger email and password. Then tell Claude what feels better or worse
+   than Ledger.
+
 Owner: Shaun (deploy, then show Abi and Magda)
 **Who's cooking** (`docs/HOME_MEALS.md`). The app part is live. The 8am notification and
 Ask Claude's cook tool come with the deploy below.
@@ -3445,6 +3474,17 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-10) — **Ledger Native, the Expo prototype of Today** (decision above). Code in `app/`.
+  - Expo SDK 58, React Native Firebase 27 and Expo Router.
+  - Today's rules are ported into `app/src/core`: ordering, tick off, moves, the why line,
+    the focus record and timer, the focus block, and Morning Prime's routines and
+    completion.
+  - Unit tests: 34. Typecheck clean. `expo prebuild` for iOS runs, with the bundle ID and
+    dynamic frameworks.
+  - The screens were checked as a browser preview with made-up data, at 390px: Today, the
+    Action sheet, Add, Morning Prime, key tasks, the focus block, focus, sign-in. The
+    preview also drove tick, Undo, add and a Prime tick.
+  - **Not yet run on an iPhone:** that's Shaun's first build (Current Task).
 - (2026-12-07) — **Strength: "A class"** (Shaun: "allow me to just note that I attended a
   class instead of list all the exercises").
   - The Strength sheet has a "What you did" switch: Exercises or A class. A class is its

@@ -18,6 +18,7 @@ timezone: Europe/London
 
 exclude:
   - native
+  - app
   - buildInfo.js
   - tests
   - scripts

@@ -1,0 +1,12 @@
+# EAS builds read this instead of .gitignore. The same, except GoogleService-Info.plist is
+# included: it's configuration for this bundle ID (not a secret) and the build needs it.
+node_modules/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.ipa
+*.apk
+*.aab
+*debug.log

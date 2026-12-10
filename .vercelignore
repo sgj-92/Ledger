@@ -6,6 +6,8 @@
 
 # the iOS and Android projects: built on a Mac, never served
 native/
+# Ledger Native, the Expo prototype (docs/NATIVE_EXPO.md): built on a Mac or EAS, never served
+app/
 
 # tests, the Cloud Functions and Firebase's config: deployed to Firebase by hand
 tests/

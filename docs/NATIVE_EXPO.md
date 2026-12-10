@@ -1,0 +1,123 @@
+# Ledger Native: the Expo prototype
+
+`app/` in this repository. Started 2026-12-10.
+
+## 1. What it is, and why it sits beside Ledger
+
+Shaun wanted to see what Ledger feels like as a true native app.
+
+- **Ledger Native is a second app on the iPhone,** next to Ledger. It has its own bundle ID,
+  `luxe.sgj.ledger.native`, so neither one replaces the other.
+- **It uses the same account and the same data,** read and written under the same Firestore
+  rules. A tick in one shows in the other at once.
+- **Ledger itself is untouched:** the web app, and the Capacitor apps in `native/` with their
+  widgets.
+- **This adds to the 2026-10-23 decision; it does not reverse it.**
+  - That decision was "Capacitor, not React Native", and "the web app remains the product".
+  - That is still true. Ledger Native is a prototype for one slice: a way to feel the
+    difference before deciding anything bigger.
+
+## 2. The slice: Today
+
+| Here, natively | What it does |
+| --- | --- |
+| **Today's Actions** | In the day's order: roadblocks first, then open, then done. Each shows its "why it matters" line, key task, time and kind. |
+| **Tick off** | The 44pt circle. A haptic, then a toast with Undo. |
+| **The Action sheet** | What, why it matters (with "Suggested by Claude"), the day (Today, Tomorrow, In 2 days, Next week), key task, focus on it with a timer, and Mark done. |
+| **Add to today** | A title and its kind. Claude's why line follows from the server, as for any new Action. |
+| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, choosing key tasks and the focus block happen here. Save completes it only when every step is resolved. |
+| **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
+| **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
+
+**Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
+
+- Completing an Action that belongs to the Comms sweep, a conversation or a matter. Ledger
+  does more than tick for these: it marks channels replied, asks what happens next, or logs
+  the movement. There is one implementation of that, and it stays in Ledger.
+- The Morning Prime steps that have their own records: meals, the plan review, the Comms
+  sweep, the weigh-in and the body photo.
+- "Later" for a Prime step, and skipping the whole of Prime for the day.
+- Everything outside Today.
+
+## 3. The data contract
+
+Ledger Native writes the same records as Ledger, in the same shapes. The pure logic is ported
+from `index.html` into `app/src/core/` and unit-tested.
+
+- **Actions** (`ledger_commitments`):
+  - a change writes only the fields that changed (`updateDoc`), so every other field stays;
+  - done and reopen set `execState` as Ledger does;
+  - a move adds to `moveCount`, and ends the key-task place on the old day;
+  - each change records its facts in `ledger_action_updates` (completed, status, moved), in
+    the same batch.
+- **Completing an Action:**
+  - removes its pins;
+  - clears the focus if the focus was on that Action.
+- **The plan** (`ledger_plans/<date>`):
+  - `morningPrime` and `focusBlock` are each written as a whole field, built on the stored
+    value;
+  - the plan's other fields are never touched;
+  - a day with no plan yet starts from Ledger's base record.
+- **Not loaded before the role check:** no owner data is read until `ledger_users/<uid>`
+  says `owner`. Anyone else sees "Ledger Native is the owner's Today" and can sign out.
+- **What it reads:**
+  - the day's Actions, plan and sessions (for the weigh-in and the photo);
+  - `ledger_meta/presets` (the routines) and `ledger_meta/currentFocus`.
+- **Rules:** no changes.
+
+## 4. How it's built
+
+- **Expo SDK 58** with React Native 0.88, TypeScript and Expo Router (`app/src/app/`).
+- **React Native Firebase 27:** the native Auth and Firestore SDKs, with offline
+  persistence. Firebase's Apple SDK comes by Swift Package Manager, so iOS uses dynamic
+  frameworks (`expo-build-properties`).
+- **Sign-in is email and password,** the same account as Ledger. The password goes to
+  Firebase and is never stored by the app.
+- **`ios/` is generated** by `expo prebuild` and is not committed (Continuous Native
+  Generation). The app's config is `app/app.config.ts`.
+- **The design preview** (`npm run preview`) builds the screens for a browser with made-up
+  data. For web, Metro swaps in `src/data/firebase.web.ts` and `notify.web.ts`. They never
+  reach the iPhone app and never touch Firebase. It exists to review the screens, and its
+  screenshots are how this session checked the layout.
+- **Tests:** `npm test` runs the core's unit tests; `npm run typecheck` checks the types.
+
+## 5. Getting it onto the iPhone (Shaun, on the Mac)
+
+The Firebase file is configuration, not a secret. It's kept out of git, like `native/`'s.
+
+1. **Register the new app in Firebase:**
+   - Console → Project settings → Your apps → Add app → iOS;
+   - bundle ID `luxe.sgj.ledger.native`, nickname "Ledger Native";
+   - download `GoogleService-Info.plist` into `app/`;
+   - if the project's iOS API key is restricted to bundle IDs (Google Cloud → Credentials),
+     add `luxe.sgj.ledger.native` to it.
+2. **Install:**
+   ```
+   cd ~/Ledger && git pull && cd app && npm install
+   ```
+3. **Either, free and quickest: build from Xcode to the phone plugged in**
+   - run `npx expo run:ios --device`;
+   - in Xcode's Signing & Capabilities, choose your team the first time;
+   - this needs no EAS account and uses no build quota.
+4. **Or, TestFlight:**
+   - sign in and link the project: `npx eas-cli@latest login`, then `npx eas-cli init`;
+   - put the project ID `eas init` prints into `app.config.ts` (`extra.eas.projectId`), or
+     tell Claude Code and it will;
+   - build: `npx eas-cli build --platform ios --profile production --local` builds on the
+     Mac and uses no EAS build quota. Leave out `--local` to build in EAS's cloud, which
+     uses the quota;
+   - send it to TestFlight: `npx eas-cli submit --platform ios`. On the first run it
+     offers to create the App Store Connect record ("Ledger Native") and the App ID;
+   - EAS reads `app/.easignore`, not `.gitignore`, so the plist is included in the build.
+5. **Open Ledger Native** and sign in with your Ledger email and password. Allow
+   notifications when you first set a focus timer.
+
+## 6. What next could look like
+
+Nothing beyond this slice is agreed. If the prototype earns it, the obvious next questions are:
+
+- Does it replace the Capacitor app for Today, or stay a second app?
+- Do the widgets move to it? They share a Keychain group with `native/` today.
+- Which tab comes next?
+
+Those are Shaun's calls, after using it.

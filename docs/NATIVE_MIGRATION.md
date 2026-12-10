@@ -7,6 +7,9 @@ Status: audit 2026-10-23.
 
 Both were verified by Shaun on his iPhone on 2026-10-26 and merged into `main`.
 
+Since 2026-12-10, a separate Expo prototype of Today, "Ledger Native", sits beside these apps
+in `app/` (`docs/NATIVE_EXPO.md`). It adds to this plan and changes nothing in it.
+
 Shaun approved:
 - Capacitor;
 - `native/` in this repository;

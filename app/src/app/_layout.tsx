@@ -1,0 +1,26 @@
+import React from 'react';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StoreProvider } from '../data/store';
+import { C } from '../ui/theme';
+
+// Today is the one screen; everything else is a sheet over it, as in the web app
+export default function Layout() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <StatusBar style="light" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="action/[id]" options={{ presentation: 'formSheet', sheetGrabberVisible: false, sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="add" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="prime" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="keys" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="focus-block" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />
+        </Stack>
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}

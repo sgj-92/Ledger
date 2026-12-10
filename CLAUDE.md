@@ -227,6 +227,11 @@ These are observed facts about this repo, useful before making changes.
   `docs/NATIVE_MIGRATION.md`). The page's native hooks live in `index.html` (the "native
   apps" block), are guarded by `window.Capacitor` and must stay inert on the web —
   `tests/e2e/native-shell.test.js` checks both sides.
+- `app/` (since 2026-12-10): **Ledger Native**, an Expo prototype of Today, a second iPhone
+  app (`luxe.sgj.ledger.native`) on the same account and data (`docs/NATIVE_EXPO.md`).
+  TypeScript, unlike the rest of the repo; its own `package.json`. `src/core/` ports Today's
+  rules from `index.html`: a change to those rules in `index.html` should be made there too.
+  `npm test` and `npm run typecheck` in `app/`. Excluded from Vercel and Pages.
 - Other root files: `sw.js` (service worker), `manifest.json`, `fonts/`
   (self-hosted woff2 subsets), `hero-mountain.webp`, app icons, `vendor/pdfjs/` (pdf.js for
   PDFs on Actions, loaded only when one is opened).
