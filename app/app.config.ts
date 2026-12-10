@@ -4,8 +4,8 @@ import { ExpoConfig } from 'expo/config';
 // account and data. Its own bundle ID, so the two never replace each other on the phone.
 //
 // GoogleService-Info.plist is configuration (like the web config in index.html), kept out of
-// git like native/'s copy: on a Mac it sits beside this file; on EAS it comes from the file
-// environment variable GOOGLE_SERVICES_PLIST.
+// git like native/'s copy: on a Mac it sits beside this file; on EAS cloud builds it comes from
+// the project's file environment variable GOOGLE_SERVICES_PLIST (docs/NATIVE_EXPO.md §5).
 const config: ExpoConfig = {
   name: 'Ledger Native',
   slug: 'ledger-native',
