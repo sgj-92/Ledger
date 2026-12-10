@@ -34,9 +34,10 @@ const config: ExpoConfig = {
     ['expo-notifications', { enableRemoteNotifications: false }],
   ],
   experiments: { typedRoutes: false },
+  owner: 'sgj-92',
   extra: {
-    // filled by `eas init` on Shaun's Mac; nothing secret
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    // the EAS project (expo.dev/accounts/sgj-92/projects/ledger-native); not a secret
+    eas: { projectId: 'd2d2a88d-6712-4410-b7f7-e4297bbc5ee1' },
   },
 };
 
