@@ -95,11 +95,12 @@ The Firebase file is configuration, not a secret. It's kept out of git, like `na
    ```
    cd ~/Ledger && git pull && cd app && npm install
    ```
-3. **Either, free and quickest: build from Xcode to the phone plugged in**
+3. **Either, free: build from Xcode to the phone plugged in**
+   - this needs **Xcode 27** (Expo SDK 58's Swift won't compile on 26.x);
    - run `npx expo run:ios --device`;
    - in Xcode's Signing & Capabilities, choose your team the first time;
    - this needs no EAS account and uses no build quota.
-4. **Or, TestFlight:**
+4. **Or, TestFlight (how it's built today, 2026-12-10):**
    - sign in and link the project: `npx eas-cli@latest login`, then `npx eas-cli init`;
    - put the project ID `eas init` prints into `app.config.ts` (`extra.eas.projectId`), or
      tell Claude Code and it will;

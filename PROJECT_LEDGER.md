@@ -3110,13 +3110,11 @@ wider exposure — see Open Questions.
 ## Current Task
 
 Owner: Shaun (on the Mac, then use it for a few days)
-**Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md` §5). The code is in `app/`.
-1. In Firebase, add an iOS app `luxe.sgj.ledger.native`, then put its
-   `GoogleService-Info.plist` in `app/`.
-2. `cd app && npm install && npx expo run:ios --device`. This is free, with no EAS build. Or
-   use TestFlight with `eas build --local` and `eas submit`.
-3. Sign in with your Ledger email and password. Then tell Claude what feels better or worse
-   than Ledger.
+**Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
+TestFlight, built on EAS (project `sgj-92/ledger-native`), and he's signed in (2026-12-10).
+Use it for a few days, then tell Claude what feels better or worse than Ledger. A new build:
+`cd app && npx eas-cli build --platform ios --profile production`, then
+`npx eas-cli submit --platform ios --latest`.
 
 Owner: Shaun (deploy, then show Abi and Magda)
 **Who's cooking** (`docs/HOME_MEALS.md`). The app part is live. The 8am notification and
@@ -3484,7 +3482,11 @@ minutes before", recurring/accountability).
   - The screens were checked as a browser preview with made-up data, at 390px: Today, the
     Action sheet, Add, Morning Prime, key tasks, the focus block, focus, sign-in. The
     preview also drove tick, Undo, add and a Prime tick.
-  - **Not yet run on an iPhone:** that's Shaun's first build (Current Task).
+  - **On Shaun's iPhone (TestFlight), signed in, 2026-12-10.** Getting there:
+    - local builds need Xcode 27 (SDK 58), and the Mac has 26.3, so it's built on EAS;
+    - push was turned off: the focus alert is local, so no Push capability is needed;
+    - the plist reaches EAS as the file variable `GOOGLE_SERVICES_PLIST`.
+  - App Store Connect named it "Ledger Native (af838c)", because the name was taken.
 - (2026-12-07) — **Strength: "A class"** (Shaun: "allow me to just note that I attended a
   class instead of list all the exercises").
   - The Strength sheet has a "What you did" switch: Exercises or A class. A class is its
