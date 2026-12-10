@@ -111,7 +111,7 @@ The Firebase file is configuration, not a secret. It's kept out of git, like `na
    - send it to TestFlight: `npx eas-cli submit --platform ios`. On the first run it
      offers to create the App Store Connect record ("Ledger Native") and the App ID;
    - EAS uploads only what git tracks, so the plist reaches cloud builds as the file
-     environment variable `GOOGLE_SERVICES_PLIST` (set once, below; `app.config.ts` reads it).
+     environment variable `GOOGLE_SERVICES_PLIST` (set once, above; `app.config.ts` reads it).
 5. **Open Ledger Native** and sign in with your Ledger email and password. Allow
    notifications when you first set a focus timer.
 
