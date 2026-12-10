@@ -29,8 +29,9 @@ const config: ExpoConfig = {
     '@react-native-firebase/auth',
     // Firebase's Apple SDK is Swift Package Manager only: dynamic frameworks (RN Firebase)
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
-    // the focus timer's end, as a notification scheduled on the phone (no push)
-    'expo-notifications',
+    // the focus timer's end, as a notification scheduled on the phone. Local only: no push,
+    // so no Push Notifications capability (aps-environment) is asked of the App ID
+    ['expo-notifications', { enableRemoteNotifications: false }],
   ],
   experiments: { typedRoutes: false },
   extra: {
