@@ -56,7 +56,7 @@ jobs:
         run: npx --yes "$FIREBASE_TOOLS" emulators:exec --only firestore --project demo-ledger --config ../../firebase.json "node rules.test.js"
       - name: Functions tests
         working-directory: functions
-        run: npx --yes "$FIREBASE_TOOLS" emulators:exec --only firestore --project demo-ledger --config ../firebase.json "node ../tests/functions/home.test.js && node ../tests/functions/recur.test.js && node ../tests/functions/push.test.js && node ../tests/functions/assistant.test.js && node ../tests/functions/assistant-full.test.js && node ../tests/functions/daily.test.js && node ../tests/functions/remind.test.js && node ../tests/functions/connect.test.js && node ../tests/functions/accountable.test.js && node ../tests/functions/coach.test.js && node ../tests/functions/meals.test.js"
+        run: npx --yes "$FIREBASE_TOOLS" emulators:exec --only firestore --project demo-ledger --config ../firebase.json "node ../tests/functions/home.test.js && node ../tests/functions/recur.test.js && node ../tests/functions/push.test.js && node ../tests/functions/assistant.test.js && node ../tests/functions/assistant-full.test.js && node ../tests/functions/daily.test.js && node ../tests/functions/remind.test.js && node ../tests/functions/connect.test.js && node ../tests/functions/accountable.test.js && node ../tests/functions/coach.test.js && node ../tests/functions/meals.test.js && node ../tests/functions/calendar.test.js"
 
   deploy:
     name: Deploy
@@ -82,6 +82,7 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           FUNCTIONS_REGION: ${{ vars.FUNCTIONS_REGION }}
           MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           ACCOUNTABLE_SYNC_URL: ${{ vars.ACCOUNTABLE_SYNC_URL }}
         run: |
           for k in VAPID_PUBLIC_KEY VAPID_SUBJECT FUNCTIONS_REGION; do
@@ -91,7 +92,7 @@ jobs:
           # (a terminal's trailing "%", a quote) and is named rather than deployed
           trim() { printf '%s' "$1" | tr -d '[:space:]'; }
           VAPID_PUBLIC_KEY=$(trim "$VAPID_PUBLIC_KEY"); VAPID_SUBJECT=$(trim "$VAPID_SUBJECT")
-          FUNCTIONS_REGION=$(trim "$FUNCTIONS_REGION"); APP_URL=$(trim "$APP_URL"); MS_CLIENT_ID=$(trim "$MS_CLIENT_ID")
+          FUNCTIONS_REGION=$(trim "$FUNCTIONS_REGION"); APP_URL=$(trim "$APP_URL"); MS_CLIENT_ID=$(trim "$MS_CLIENT_ID"); GOOGLE_CLIENT_ID=$(trim "$GOOGLE_CLIENT_ID")
           ACCOUNTABLE_SYNC_URL=$(trim "$ACCOUNTABLE_SYNC_URL")
           bad() { echo "::error::The variable $1 is \"$2\", which doesn't look right — $3 (Settings → Environments → firebase)"; exit 1; }
           [[ "$FUNCTIONS_REGION" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || bad FUNCTIONS_REGION "$FUNCTIONS_REGION" "a region looks like us-central1 or europe-west2"
@@ -100,6 +101,8 @@ jobs:
           [ -z "$APP_URL" ] || [[ "$APP_URL" =~ ^https://[^%]+$ ]] || bad APP_URL "$APP_URL" "it should be https://ledger.sgj.luxe/ (or left out)"
           # optional: Microsoft 365 for the Comms sweep (docs/MICROSOFT_365.md); not a secret
           [ -z "$MS_CLIENT_ID" ] || [[ "$MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || bad MS_CLIENT_ID "$MS_CLIENT_ID" "it's the Application (client) ID, like 11111111-2222-3333-4444-555555555555"
+          # optional: Google Calendar for the two-way calendar (docs/CALENDAR.md); not a secret
+          [ -z "$GOOGLE_CLIENT_ID" ] || [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || bad GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" "it's the OAuth client ID, like 123456-abc.apps.googleusercontent.com"
           # optional: where Ledger sends its side of the aCcountable sync (docs/ACCOUNTABLE_SYNC.md)
           [ -z "$ACCOUNTABLE_SYNC_URL" ] || [[ "$ACCOUNTABLE_SYNC_URL" =~ ^https://[^%\ ]+$ ]] || bad ACCOUNTABLE_SYNC_URL "$ACCOUNTABLE_SYNC_URL" "it should be aCcountable's https://…/functions/v1/ledger-sync (or left out)"
           {
@@ -110,6 +113,7 @@ jobs:
             # to a param's default without one ("not-set" means Outlook & Teams isn't set up)
             echo "APP_URL=${APP_URL:-https://ledger.sgj.luxe/}"
             echo "MS_CLIENT_ID=${MS_CLIENT_ID:-not-set}"
+            echo "GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-not-set}"
             echo "ACCOUNTABLE_SYNC_URL=${ACCOUNTABLE_SYNC_URL:-https://lubouzocrluaojfjaqjy.supabase.co/functions/v1/ledger-sync}"
           } > functions/.env
       - name: Sign in to Google (keyless)

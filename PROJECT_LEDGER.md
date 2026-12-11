@@ -3152,6 +3152,16 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (set up, then deploy)
+**The two-way calendar** (`docs/CALENDAR.md` §4). The app part is live.
+1. **First, or the next deploy stops:** create the Secret Manager secret
+   `GOOGLE_CLIENT_SECRET` (any value, such as `not-set`, until Google is ready).
+2. Google Cloud: enable the Calendar API, set up the consent screen (In production) and a web
+   OAuth client with the `googleCallback` redirect. Then put the client ID in GitHub's
+   `GOOGLE_CLIENT_ID` variable, and the secret in Secret Manager.
+3. Run Deploy Firebase → Everything. This also deploys full access, the cook tool and class.
+4. In Settings → Calendars, choose **Connect Google Calendar** and **Allow calendar**.
+
 Owner: Shaun (once Xcode Cloud's build is in TestFlight)
 **The Lock Screen** (`docs/NATIVE_MIGRATION.md` §12g). Update Ledger from TestFlight, then:
 - long-press the Lock Screen → Customise → Lock Screen → add **Ledger → Intention**;
@@ -3505,6 +3515,17 @@ minutes before", recurring/accountability).
 ---
 
 ## Recently Completed
+
+- (2026-12-11) — **The two-way calendar** (`docs/CALENDAR.md`; decision 2026-12-11).
+  - Google and Outlook events show in Today's Flow (in their places, all-day ones as chips)
+    and on Plan's day rows. An event opens read only, with a link to it.
+  - Actions with a time, the focus block and timed training go to a "Ledger" calendar in
+    each account. A move, rename or delete there comes back to Ledger.
+  - Settings → Calendars: the accounts, which calendars show, and Sync now.
+  - Ledger → calendars at once; calendars → Ledger every five minutes. Instant webhooks
+    are a later step.
+  - Tests: calendar (server) 39, connect 30, rules 835, e2e calendar 19.
+  - **Live once Shaun sets up Google and deploys** (Current Task).
 
 - (2026-12-11) — **Reset Sprint: rename or remove a thing** (decision above). Checked in a
   headless browser (11 checks: rename, Escape, tick, remove, Undo, the focus following).

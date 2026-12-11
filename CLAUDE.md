@@ -212,7 +212,10 @@ These are observed facts about this repo, useful before making changes.
   triggers (`accountable.js`: the two-way sync with aCcountable, `docs/ACCOUNTABLE_SYNC.md`), and the coach
   (`coach.js`, `docs/COACH.md`): `onActionCreatedWhy` (Claude's "why it matters" line on a new Action) and
   `onNudgeTick` (up to three nudges a day, only when the day is slipping), and `onMealsCookTick` (`meals.js`: an 8am
-  notification to whoever is cooking that day at Home, `docs/HOME_MEALS.md`). `recur.js` generates recurring Home responsibilities
+  notification to whoever is cooking that day at Home, `docs/HOME_MEALS.md`), and the two-way calendar (`calendar.js`,
+  `docs/CALENDAR.md`): `googleCallback`, `onCalendarTick` (every five minutes), `onActionForCalendar`,
+  `onPlanForCalendar` and `onCalendarPrefsWritten`; Google and Microsoft events into `ledger_calendar_days`, and
+  Ledger's timed things out to a "Ledger" calendar in each account. `recur.js` generates recurring Home responsibilities
   (`docs/HOME_RECURRENCE.md`); `daily.js` runs each person's daily tasks
   (`docs/HOME_DAILY.md`); `migrate.js` moves Partner Sharing into Home.
   `assistant.js` is Ask Claude's server (with `assistant-home.js` for Home admins,

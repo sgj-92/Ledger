@@ -57,6 +57,7 @@ const { createRecurrer } = require('./recur');
 const { createDaily } = require('./daily');
 const { createReminders } = require('./remind');
 const { createConnect } = require('./connect');
+const { createCalendar } = require('./calendar');
 const { createAssistant, ALLOWED_ORIGINS } = require('./assistant');
 const { createAccountable, diaryAdditions } = require('./accountable');
 const { createCoach } = require('./coach');
@@ -84,6 +85,11 @@ const MS_CLIENT_ID = defineString('MS_CLIENT_ID', { default: 'not-set' });
 // Ledger's changes go. Not a secret, the URL; every message is signed.
 const ACCOUNTABLE_SYNC_SECRET = defineSecret('ACCOUNTABLE_SYNC_SECRET');
 const ACCOUNTABLE_SYNC_URL = defineString('ACCOUNTABLE_SYNC_URL', { default: 'https://lubouzocrluaojfjaqjy.supabase.co/functions/v1/ledger-sync' });
+
+// The two-way calendar (calendar.js, docs/CALENDAR.md): Google's OAuth client. The id isn't a
+// secret ('not-set' until it's set up); the client secret lives in Secret Manager only.
+const GOOGLE_CLIENT_ID = defineString('GOOGLE_CLIENT_ID', { default: 'not-set' });
+const GOOGLE_CLIENT_SECRET = defineSecret('GOOGLE_CLIENT_SECRET');
 
 setGlobalOptions({ region: FUNCTIONS_REGION, maxInstances: 5 });
 
@@ -282,7 +288,16 @@ function connector() {
   return createConnect({ db, fetch: (u, i) => fetch(u, i), clientId: MS_CLIENT_ID.value(), redirectUri: msRedirectUri(),
     appUrl: APP_URL.value(), log: (...a) => logger.warn(...a) });
 }
-exports.connections = onRequest({ cors: ALLOWED_ORIGINS, timeoutSeconds: 60, maxInstances: 3 }, async (req, res) => {
+// ---- the two-way calendar (calendar.js) ----
+function googleRedirectUri() {
+  return 'https://' + FUNCTIONS_REGION.value() + '-' + (process.env.GCLOUD_PROJECT || 'ledger-6aec3') + '.cloudfunctions.net/googleCallback';
+}
+function calendar() {
+  return createCalendar({ db, fetch: (u, i) => fetch(u, i), appUrl: APP_URL.value(), msClientId: MS_CLIENT_ID.value(),
+    google: { clientId: GOOGLE_CLIENT_ID.value(), clientSecret: GOOGLE_CLIENT_SECRET.value(), redirectUri: googleRedirectUri() },
+    log: (...a) => logger.warn(...a) });
+}
+exports.connections = onRequest({ cors: ALLOWED_ORIGINS, timeoutSeconds: 120, maxInstances: 3, secrets: [GOOGLE_CLIENT_SECRET] }, async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   const m = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
   let uid = null;
@@ -292,7 +307,11 @@ exports.connections = onRequest({ cors: ALLOWED_ORIGINS, timeoutSeconds: 60, max
   const c = connector();
   try {
     const out = action === 'start' ? await c.start(uid) : action === 'pull' ? await c.pull(uid)
-      : action === 'disconnect' ? await c.disconnect(uid) : { status: 400, body: { error: 'Unknown action' } };
+      : action === 'disconnect' ? await c.disconnect(uid)
+      : action === 'google_start' ? await calendar().googleStart(uid)
+      : action === 'google_disconnect' ? await calendar().googleDisconnect(uid)
+      : action === 'calendar_sync' ? await calendar().sync({ uid })
+      : { status: 400, body: { error: 'Unknown action' } };
     res.status(out.status).json(out.body);
   } catch (e) {
     logger.error('connections failed', action, e && e.message);
@@ -302,6 +321,36 @@ exports.connections = onRequest({ cors: ALLOWED_ORIGINS, timeoutSeconds: 60, max
 exports.msCallback = onRequest({ timeoutSeconds: 60, maxInstances: 2 }, async (req, res) => {
   const out = await connector().callback(req.query || {}).catch(() => ({ redirect: APP_URL.value() + '?connected=failed' }));
   res.redirect(302, out.redirect);
+});
+// where Google sends him back after signing in: the tokens stay here
+exports.googleCallback = onRequest({ timeoutSeconds: 60, maxInstances: 2, secrets: [GOOGLE_CLIENT_SECRET] }, async (req, res) => {
+  const out = await calendar().googleCallback(req.query || {}).catch(() => ({ redirect: APP_URL.value() + '?connected=failed' }));
+  res.redirect(302, out.redirect);
+});
+// calendars → Ledger every five minutes (and Ledger's things out, if a trigger was missed)
+exports.onCalendarTick = onSchedule({ schedule: 'every 5 minutes', timeZone: 'Etc/UTC', secrets: [GOOGLE_CLIENT_SECRET], maxInstances: 1, timeoutSeconds: 300 }, async () => {
+  const out = await calendar().sync();
+  if (out.errors && out.errors.length) logger.warn('calendar sync', out);
+});
+// Ledger → calendars at once: only when what a calendar shows of it changed
+const CAL_ACTION_FIELDS = ['date', 'time', 'durationMin', 'title', 'status', 'category'];
+exports.onActionForCalendar = onDocumentWritten({ document: 'ledger_commitments/{id}', secrets: [GOOGLE_CLIENT_SECRET], maxInstances: 3 }, async (event) => {
+  const before = event.data && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after.exists ? event.data.after.data() : null;
+  if (before && after && CAL_ACTION_FIELDS.every((k) => JSON.stringify(before[k]) === JSON.stringify(after[k]))) return;
+  if (!before && after && !after.time) return;
+  await calendar().pushAction(event.params.id, after);
+});
+const CAL_PLAN_FIELDS = ['focusBlock', 'trainingTypes', 'trainingDetails', 'restDay'];
+exports.onPlanForCalendar = onDocumentWritten({ document: 'ledger_plans/{date}', secrets: [GOOGLE_CLIENT_SECRET], maxInstances: 3 }, async (event) => {
+  const before = event.data && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after.exists ? event.data.after.data() : null;
+  if (before && after && CAL_PLAN_FIELDS.every((k) => JSON.stringify(before[k]) === JSON.stringify(after[k]))) return;
+  await calendar().pushPlan(event.params.date, after);
+});
+// a calendar shown or hidden in Settings: sync at once
+exports.onCalendarPrefsWritten = onDocumentWritten({ document: 'ledger_meta/calendarPrefs', secrets: [GOOGLE_CLIENT_SECRET], maxInstances: 1 }, async () => {
+  await calendar().sync();
 });
 
 // "ledger: …" in Teams (connect.js capture, 2026-11-25; docs/MICROSOFT_365.md): every two

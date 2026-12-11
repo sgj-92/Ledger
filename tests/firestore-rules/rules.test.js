@@ -462,6 +462,14 @@ async function check(name, fn){
   await check('owner: cannot read the nudges record', () => assertFails(owner.doc('ledger_nudges/2026-11-25').get()));
   await check('owner: cannot write the nudges record', () => assertFails(owner.doc('ledger_nudges/2026-11-25').set({ morning: { body: 'x' } })));
   await check('partner: cannot read the nudges record', () => assertFails(partner.doc('ledger_nudges/2026-11-25').get()));
+  // the two-way calendar (2026-12-11): the owner reads the days; only the server writes them
+  await check('owner: can read a calendar day', () => assertSucceeds(owner.doc('ledger_calendar_days/2026-12-11').get()));
+  await check('owner: can list calendar days', () => assertSucceeds(owner.collection('ledger_calendar_days').where('date', '>=', '2026-12-04').get()));
+  await check('owner: cannot write a calendar day', () => assertFails(owner.doc('ledger_calendar_days/2026-12-11').set({ date: '2026-12-11', events: [] })));
+  await check('partner: cannot read a calendar day', () => assertFails(partner.doc('ledger_calendar_days/2026-12-11').get()));
+  await check('owner: cannot read the calendar bookkeeping', () => assertFails(owner.doc('ledger_sync/cal_google_a_x').get()));
+  await check('owner: can choose which calendars show', () => assertSucceeds(owner.doc('ledger_meta/calendarPrefs').set({ hidden: { 'google:family': true } })));
+  await check('partner: cannot read the calendar settings', () => assertFails(partner.doc('ledger_meta/calendars').get()));
   await check('owner: can read whether Microsoft 365 is connected', () => assertSucceeds(owner.doc('ledger_meta/connections').get()));
   await check('owner: cannot write the sender\'s log', () => assertFails(owner.doc('ledger_push_events/e2').set({ x: 1 })));
   await check('partner: cannot read the sender\'s log', () => assertFails(partner.doc('ledger_push_events/e1').get()));

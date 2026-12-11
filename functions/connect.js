@@ -20,7 +20,11 @@ const crypto = require('crypto');
 
 const AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-const SCOPES = 'offline_access User.Read Mail.Read Chat.Read';
+// Calendars.ReadWrite since 2026-12-11 (the two-way calendar, calendar.js). A connection made
+// before then keeps the scopes it was granted (LEGACY_SCOPES) until he connects again.
+const SCOPES = 'offline_access User.Read Mail.Read Chat.Read Calendars.ReadWrite';
+const LEGACY_SCOPES = 'offline_access User.Read Mail.Read Chat.Read';
+const grantedScopes = (c) => (c && c.scopes) || LEGACY_SCOPES;
 const CONN = 'ledger_connections';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const FIRST_DAYS = 2, MAX_DAYS = 7;
@@ -94,7 +98,7 @@ function createConnect(deps) {
       const me = await graph(t.access_token, '/me?$select=id,displayName,mail,userPrincipalName');
       const account = String(me.mail || me.userPrincipalName || me.displayName || 'Microsoft 365').slice(0, 120);
       const now = clock().toISOString();
-      await db.collection(CONN).doc('microsoft').set({ uid: st.uid, refreshToken: t.refresh_token, msUserId: me.id || null, account, connectedAt: now, lastPullAt: null });
+      await db.collection(CONN).doc('microsoft').set({ uid: st.uid, refreshToken: t.refresh_token, msUserId: me.id || null, account, connectedAt: now, lastPullAt: null, scopes: SCOPES });
       await meta({ connected: true, account, connectedAt: now, lastPullAt: null });
       return back('microsoft');
     } catch (e) {
@@ -119,7 +123,7 @@ function createConnect(deps) {
     const c = snap.data() || {};
     let t;
     try {
-      t = await form(AUTH + '/token', { client_id: clientId, grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: SCOPES });
+      t = await form(AUTH + '/token', { client_id: clientId, grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: grantedScopes(c) });
     } catch (e) {
       if (e.code === 'invalid_grant') {          // revoked or expired: sign in again
         await ref.delete();
@@ -195,7 +199,7 @@ function createConnect(deps) {
     if (!c.msUserId || !c.uid) return { skipped: 'no account id' };
     let t;
     try {
-      t = await form(AUTH + '/token', { client_id: clientId, grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: SCOPES });
+      t = await form(AUTH + '/token', { client_id: clientId, grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: grantedScopes(c) });
     } catch (e) {
       if (e.code === 'invalid_grant') {
         await ref.delete();
@@ -323,4 +327,4 @@ function chatLabel(ch, me, msgs) {
   return names.length ? cleanLine(names.slice(0, 3).join(', ')).slice(0, 60) : '';
 }
 
-module.exports = { createConnect, SCOPES, NOT_PEOPLE, ledgerCommand, htmlText, dateFromText };
+module.exports = { createConnect, SCOPES, LEGACY_SCOPES, NOT_PEOPLE, ledgerCommand, htmlText, dateFromText };

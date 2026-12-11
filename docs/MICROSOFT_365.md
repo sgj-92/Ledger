@@ -33,6 +33,10 @@ cleanly and asks him to connect again.
 
 **WhatsApp, Instagram and LinkedIn** can't be read by any app; they stay manual.
 
+**The calendar** (2026-12-11): new sign-ins also ask for `Calendars.ReadWrite`, for the
+two-way calendar (`docs/CALENDAR.md`). A connection made earlier keeps its own scopes for the
+sweep until Shaun chooses Allow calendar.
+
 **Gmail** isn't included. A personal Gmail connection like this lasts only 7 days unless
 the app passes Google's security review, so it's left for later.
 

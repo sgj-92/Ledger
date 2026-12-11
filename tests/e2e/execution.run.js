@@ -23,11 +23,13 @@ fs.writeFileSync(envFile, [
   'APP_URL=' + APP_URL,
   'FUNCTIONS_REGION=us-central1',
   'MS_CLIENT_ID=not-set',
+  // the two-way calendar: not set up here, so it does nothing (functions/calendar.js)
+  'GOOGLE_CLIENT_ID=not-set',
   // the aCcountable sync: somewhere that never answers (no secret is set, so nothing is sent)
   'ACCOUNTABLE_SYNC_URL=https://accountable.invalid/functions/v1/ledger-sync'
 ].join('\n') + '\n');
 // the aCcountable sync's shared secret, for this run only (execution.test.js signs with it)
-fs.writeFileSync(secretFile, 'VAPID_PRIVATE_KEY=' + keys.privateKey + '\nACCOUNTABLE_SYNC_SECRET=e2e-only-shared-secret-0123456789abcdef\n');
+fs.writeFileSync(secretFile, 'VAPID_PRIVATE_KEY=' + keys.privateKey + '\nACCOUNTABLE_SYNC_SECRET=e2e-only-shared-secret-0123456789abcdef\nGOOGLE_CLIENT_SECRET=not-set\n');
 
 const bin = process.env.FIREBASE_BIN || path.join(__dirname, 'node_modules/.bin/firebase');
 let status = 1;

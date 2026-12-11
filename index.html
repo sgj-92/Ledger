@@ -4658,6 +4658,35 @@
   .fb-check svg { width: 18px; height: 18px; display: block; }
   .fb-list .fp-row[aria-checked="true"] .fb-check { display: block; }
   .fb-list .fp-row[aria-checked="true"] .fp-title { color: var(--gold); }
+  /* the calendar's events on the line (2026-12-11): quieter than Ledger's own, read only */
+  .tl-event { display: grid; grid-template-columns: 40px 40px minmax(0, 1fr) auto auto; column-gap: 12px; align-items: center; position: relative; min-height: 48px; padding: 4px 0; }
+  .tl-ev-mark { position: relative; z-index: 1; width: 10px; height: 10px; margin-top: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ev, var(--weight)); }
+  .tl-ev-body { grid-column: 3 / -1; min-width: 0; display: flex; flex-direction: column; gap: 1px; align-self: start; margin-top: 3px; padding: 6px 10px; text-align: left; cursor: pointer;
+    border: none; border-left: 3px solid var(--ev, var(--weight)); border-radius: 0 var(--r-sm, 8px) var(--r-sm, 8px) 0; background: var(--surface-2); font-family: var(--sans); }
+  .tl-ev-body .tl-title { font-size: 14px; }
+  .tl-allday { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px 92px; }
+  .tl-allday-chip { max-width: 100%; min-height: 32px; padding: 5px 10px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-2);
+    font-family: var(--sans); font-size: 12.5px; cursor: pointer; border-left: 3px solid var(--ev, var(--weight)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pday-cal { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12px; color: var(--text-3); overflow: hidden; }
+  .pday-cal svg { width: 12px; height: 12px; flex-shrink: 0; }
+  .pday-cal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pdp-cal { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .pdp-cal-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px 10px; text-align: left; cursor: pointer;
+    border: none; border-left: 3px solid var(--ev, var(--weight)); border-radius: 0 var(--r-sm, 8px) var(--r-sm, 8px) 0; background: var(--surface-2); font-family: var(--sans); }
+  .pdp-cal-when { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .pdp-cal-title { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pdp-cal-cal { font-size: 11.5px; color: var(--text-3); }
+  .set-row.static.cal-kv { display: flex; align-items: center; gap: 12px; }
+  .cal-kv .set-row-label { flex-shrink: 0; }
+  .cal-kv .set-row-val { flex: 1; min-width: 0; text-align: right; color: var(--text-2); overflow-wrap: anywhere; }
+  .cal-kv .btn-link { flex-shrink: 0; width: auto; margin: 0; padding: 0 0 0 4px; }
+  a#calEvOpen { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .cal-pick { display: flex; align-items: center; gap: 10px; }
+  .cal-pick .set-row-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cal-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--weight); }
+  .set-row.static.cal-sync-row { display: flex; align-items: center; gap: 12px; }
+  .cal-sync-row .set-row-label { flex: 1; color: var(--text-2); }
+  .set-note.warn { color: var(--danger); }
   .tl-block { min-height: 44px; margin: 2px 0; }
   .tl-block .tl-time { align-self: center; padding-top: 0; color: var(--gold); font-weight: 500; }
   .tl-block .tl-rail::before { top: 0; bottom: 0; background: rgba(var(--gold-rgb),0.55); }
@@ -8307,6 +8336,15 @@
       dbRef.collection('ledger_meta').doc('connections').onSnapshot(function(doc){
         msConn = doc.exists ? ((doc.data() || {}).microsoft || null) : null;
       }, function(err){ console.error('connections snapshot error', err); });
+      // the two-way calendar (2026-12-11): what's connected, and the days' events
+      dbRef.collection('ledger_meta').doc('calendars').onSnapshot(function(doc){
+        calMeta = doc.exists ? (doc.data() || {}) : null;
+        if (activeSheetRefresh === calSheetRefresh && calSheetRefresh) calSheetRefresh();
+      }, function(err){ console.error('calendars snapshot error', err); });
+      dbRef.collection('ledger_meta').doc('calendarPrefs').onSnapshot(function(doc){
+        calPrefs = doc.exists ? (doc.data() || {}) : {};
+      }, function(err){ console.error('calendar prefs snapshot error', err); });
+      calListen();
       // reminders (2026-11-11): the daily ones and the timezone they're meant in
       dbRef.collection('ledger_meta').doc('reminders').onSnapshot(function(doc){
         remindCfg = doc.exists ? (doc.data() || {}) : { tz: null, items: [] };
@@ -10749,6 +10787,32 @@
       nowAt = behind + 1;
     }
     var parts = [], prevEnd = null;
+    // the calendar's events (2026-12-11): all-day ones above the line, timed ones on it in
+    // their places; read only, and never part of the Flow's order
+    var calEvs = calEventsFor(dateStr), calTimed = calEvs.filter(function(e){ return !e.allDay; }), calAllDay = calEvs.filter(function(e){ return e.allDay; });
+    var ci = 0, nowPlaced = false;
+    if (isToday && nowAt === -1 && calTimed.length) nowAt = shown.length;     // only events have times: now sits among them
+    function calRowHtml(e){
+      var idx = calEvs.indexOf(e);
+      return '<div class="tl-event"><span class="tl-time">' + (e.cont ? '' : e.start) + '</span>' +
+        '<span class="tl-rail"><span class="tl-ev-mark"' + (e.color ? ' style="--ev:' + e.color + '"' : '') + '></span></span>' +
+        '<button type="button" class="tl-ev-body" data-cal-ev="' + idx + '">' +
+          '<span class="tl-when" data-cal-when="' + idx + '"></span><span class="tl-title" data-cal-title="' + idx + '"></span>' +
+          '<span class="tl-meta" data-cal-meta="' + idx + '"></span></button></div>';
+    }
+    function pushNow(){ if (!nowPlaced){ nowPlaced = true; parts.push(nowHtml()); } }
+    function pushCalUntil(minute){
+      while (ci < calTimed.length && (minute == null || timeToMin(calTimed[ci].start) <= minute)){
+        var e = calTimed[ci++], st = timeToMin(e.start);
+        if (isToday && nowAt > -1 && !nowPlaced && st > nowMin) pushNow();
+        if (prevEnd != null && st - prevEnd >= 30){
+          parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
+            '<span class="tl-gap-text">' + fmtDuration(st - prevEnd) + ' free</span></div>');
+        }
+        parts.push(calRowHtml(e));
+        prevEnd = Math.max(prevEnd || 0, st + calDur(e));
+      }
+    }
     // the focus block (2026-11-25): a protected band on the line, before the first timed item at or after its start
     var fbF = focusBlockOf(dateStr), fbDone = !fbF || (isToday && focusBlockPhase(fbF, dateStr) === 'after');
     function fbHtml(){
@@ -10758,22 +10822,28 @@
     }
     shown.forEach(function(it, i){
       var t = itemTime(it);
+      if (t) pushCalUntil(timeToMin(t));
       if (!fbDone && t && timeToMin(t) >= timeToMin(fbF.time)) parts.push(fbHtml());
-      if (i === nowAt) parts.push(nowHtml());
+      if (i === nowAt) pushNow();
       if (t){
         var start = timeToMin(t);
         if (prevEnd != null && start - prevEnd >= 30){
           parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
             '<span class="tl-gap-text">' + fmtDuration(start - prevEnd) + ' free</span></div>');
         }
-        prevEnd = itemDur(it) ? start + itemDur(it) : null;
+        prevEnd = itemDur(it) ? Math.max(start + itemDur(it), prevEnd && prevEnd > start ? prevEnd : 0) : null;
       } else {
         prevEnd = null;
       }
       parts.push(rowHtml(it));
     });
-    if (nowAt === shown.length) parts.push(nowHtml());
+    if (nowAt === shown.length && (!calTimed.length || ci >= calTimed.length || timeToMin(calTimed[ci].start) > nowMin)) pushNow();
+    pushCalUntil(null);
+    if (isToday && nowAt === shown.length) pushNow();
     if (!fbDone) parts.push(fbHtml());
+    var allDayHtml = calAllDay.length ? '<div class="tl-allday" aria-label="All day">' + calAllDay.map(function(e){
+      return '<button type="button" class="tl-allday-chip" data-cal-ev="' + calEvs.indexOf(e) + '"' + (e.color ? ' style="--ev:' + e.color + '"' : '') + '><span data-cal-title="' + calEvs.indexOf(e) + '"></span></button>';
+    }).join('') + '</div>' : '';
 
     var wd = isToday ? windDownState(dateStr) : null;
     var wdReady = !!(wd && wd.total && !wd.completedAt && new Date().getHours() >= windDownHour());
@@ -10793,7 +10863,8 @@
           '</div>' : '') +
       (selecting ? '<p class="flow-sel-hint">Tap to choose. Hold one to drag them together, or tap After this on an event.</p>' : '') +
       '<p class="flow-intention" id="flowIntention" hidden></p>' +
-      (shown.length
+      allDayHtml +
+      (shown.length || calTimed.length
         ? '<div class="tl-list sort-list" id="flowList">' + parts.join('') + '</div>'
         : items.length
           ? '<div class="flow-empty"><p>Everything here is done.</p></div>'
@@ -10827,6 +10898,17 @@
         '<button type="button" class="sec-link" id="flowCtxOverview">Open Overview' + UI_ICON.arrowRight + '</button></div>' +
     '</aside>';
     wrap.innerHTML = main + ctx;
+    // the calendar's text is from outside Ledger: written as text
+    calEvs.forEach(function(e, i){
+      wrap.querySelectorAll('[data-cal-title="' + i + '"]').forEach(function(el){ el.textContent = e.allDay ? e.title : e.title; });
+      var w = wrap.querySelector('[data-cal-when="' + i + '"]');
+      if (w) w.textContent = calWhen(e) + (calDur(e) ? ' \u00b7 ' + fmtDuration(calDur(e)) : '');
+      var m = wrap.querySelector('[data-cal-meta="' + i + '"]');
+      if (m) m.textContent = [e.cal, e.location].filter(Boolean).join(' \u00b7 ');
+    });
+    wrap.querySelectorAll('[data-cal-ev]').forEach(function(b){
+      b.addEventListener('click', function(){ var e = calEvs[Number(b.dataset.calEv)]; if (e) openCalEventSheet(e, dateStr); });
+    });
     var fbBand = document.getElementById('flowFocusBlock');
     if (fbBand){
       var fbA = focusBlockAction(fbF);
@@ -13674,6 +13756,185 @@
       });
     });
   }
+  // ---- The two-way calendar (2026-12-11; functions/calendar.js, docs/CALENDAR.md) ----
+  // Shaun's Google and Outlook calendars, read by the server into ledger_calendar_days, show
+  // in Today's Flow and in Plan. They're read only here: an event opens a sheet that says
+  // where it's from and links to it. Ledger's own timed things go to a "Ledger" calendar in
+  // each account, on the server; this page never talks to Google or Microsoft itself.
+  // Event text is from outside Ledger: it's written with textContent, and a link is used
+  // only when it's https.
+  var calMeta = null, calPrefs = {}, calDays = {}, calDaysStop = null, calDaysFrom = '';
+  var calSheetRefresh = null, calSyncOnStart = false;
+  function calListen(){
+    if (!dbReady || !dbRef || authRole !== 'owner') return;
+    if (calSyncOnStart){ calSyncOnStart = false; setTimeout(function(){ connectionsCall({ action: 'calendar_sync' }); }, 800); }
+    var from = fmtDate(addDays(todayStr(), -7)), to = fmtDate(addDays(todayStr(), 60));
+    if (calDaysStop && calDaysFrom === from) return;
+    if (calDaysStop) calDaysStop();
+    calDaysFrom = from;
+    calDaysStop = dbRef.collection('ledger_calendar_days').where('date', '>=', from).where('date', '<=', to).onSnapshot(function(snap){
+      var next = {};
+      snap.forEach(function(d){ var x = d.data() || {}; next[d.id] = Array.isArray(x.events) ? x.events : []; });
+      calDays = next;
+      calChanged();
+    }, function(err){ console.warn('calendar days unavailable', err && err.code); });
+  }
+  setInterval(calListen, 3600000);                // a new day moves the window
+  function calChanged(){
+    if (currentView === 'log' && todayMode === 'flow') renderFlow();
+    if (currentView === 'plan') renderPlan();
+  }
+  // the day's events, as far as the page trusts them: a title, and times that are times
+  function calEventsFor(dateStr){
+    return (calDays[dateStr] || []).filter(function(e){ return e && typeof e.title === 'string'; }).map(function(e){
+      var allDay = !!e.allDay || !hhmm(e.start);
+      return { id: String(e.id || ''), src: e.src === 'microsoft' ? 'microsoft' : 'google', cal: String(e.cal || ''), title: e.title.slice(0, 200),
+        allDay: allDay, start: allDay ? null : e.start, end: allDay ? null : (hhmm(e.end) || (e.end === '24:00' ? '24:00' : null)),
+        location: e.location ? String(e.location).slice(0, 160) : '', cont: !!e.cont,
+        link: /^https:\/\/[^\s"'<>]+$/.test(e.link || '') ? e.link : null,
+        color: /^#[0-9a-fA-F]{3,8}$/.test(e.color || '') ? e.color : null };
+    }).sort(function(a, b){                       // all-day first, then by start, whatever order they came in
+      if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+      return String(a.start || '').localeCompare(String(b.start || '')) || a.title.localeCompare(b.title);
+    });
+  }
+  function calSrcName(src){ return src === 'microsoft' ? 'Outlook' : 'Google Calendar'; }
+  function calWhen(e){
+    if (e.allDay) return 'All day';
+    return e.start + (e.end ? '–' + (e.end === '24:00' ? 'midnight' : e.end) : '');
+  }
+  function calDur(e){ return e.allDay || !e.end ? 0 : Math.max(0, (e.end === '24:00' ? 1440 : timeToMin(e.end)) - timeToMin(e.start)); }
+  function calSummary(){
+    var m = calMeta || {}, on = [];
+    if (m.google && m.google.connected) on.push('Google');
+    if (m.microsoft && m.microsoft.calendar) on.push('Outlook');
+    return on.length ? on.join(' · ') : 'Not connected';
+  }
+
+  // an event, read only: when, which calendar, where, and a way to it
+  function openCalEventSheet(e, dateStr){
+    editingId = null; activeSheetRefresh = null;
+    sheetEl.innerHTML = '<div class="sheet-handle"></div>' +
+      sheetHead(UI_ICON.calendar, '<span id="calEvTitle"></span>', '<span id="calEvSub"></span>', '') +
+      '<div class="set-card cal-ev-card">' +
+        '<div class="set-row static cal-kv"><span class="set-row-label">When</span><span class="set-row-val" id="calEvWhen"></span></div>' +
+        '<div class="set-row static cal-kv"><span class="set-row-label">Calendar</span><span class="set-row-val" id="calEvCal"></span></div>' +
+        (e.location ? '<div class="set-row static cal-kv"><span class="set-row-label">Where</span><span class="set-row-val" id="calEvWhere"></span></div>' : '') +
+      '</div>' +
+      '<p class="set-note">From your calendar, so it changes there. Ledger shows it beside your day.</p>' +
+      '<div class="sheet-actionbar">' +
+        (e.link ? '<a class="btn-primary" id="calEvOpen" target="_blank" rel="noopener noreferrer"></a>' : '') +
+        '<button type="button" class="btn-secondary" id="calEvClose">Close</button>' +
+      '</div>';
+    document.getElementById('calEvTitle').textContent = e.title;
+    document.getElementById('calEvSub').textContent = relativeDayLabel(dateStr) + ' · ' + calWhen(e);
+    document.getElementById('calEvWhen').textContent = calWhen(e) + (calDur(e) ? ' · ' + fmtDuration(calDur(e)) : '');
+    document.getElementById('calEvCal').textContent = (e.cal ? e.cal + ' · ' : '') + calSrcName(e.src);
+    var where = document.getElementById('calEvWhere'); if (where) where.textContent = e.location;
+    var open = document.getElementById('calEvOpen');
+    if (open){ open.href = e.link; open.textContent = 'Open in ' + calSrcName(e.src); }
+    backdrop.classList.add('open');
+    document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
+    document.getElementById('calEvClose').addEventListener('click', closeSheet);
+  }
+
+  // Settings → Calendars: the accounts, which calendars show, and Sync now
+  function openCalendarsSheet(back){
+    editingId = null;
+    var busy = '';
+    function draw(){
+      var m = calMeta || {}, g = m.google || {}, ms = m.microsoft || {};
+      var hidden = (calPrefs && calPrefs.hidden) || {};
+      function calList(prov, list){
+        if (!list || !list.length) return '';
+        return '<div class="set-group"><span class="set-group-label">' + (prov === 'google' ? 'Google calendars' : 'Outlook calendars') + '</span><div class="set-card">' +
+          list.map(function(c, i){
+            var on = !hidden[prov + ':' + c.id];
+            return '<button type="button" class="set-row cal-pick' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-cal-pick="' + prov + '|' + i + '">' +
+              '<span class="cal-dot"' + (/^#[0-9a-fA-F]{3,8}$/.test(c.color || '') ? ' style="background:' + c.color + '"' : '') + '></span>' +
+              '<span class="set-row-label" data-cal-name="' + prov + '|' + i + '"></span>' +
+              '<span class="ls-switch" aria-hidden="true"></span></button>';
+          }).join('') + '</div></div>';
+      }
+      var synced = m.lastSyncAt ? 'Synced ' + mpTimeLabel(m.lastSyncAt) + (m.lastSyncAt.slice(0, 10) !== new Date().toISOString().slice(0, 10) ? ' · ' + shortDayLabel(fmtDate(new Date(m.lastSyncAt))) : '') : 'Not synced yet';
+      sheetEl.innerHTML = '<div class="sheet-handle"></div>' +
+        sheetHead(UI_ICON.calendar, 'Calendars', 'Your Google and Outlook events in Today’s Flow and in Plan, and Ledger’s timed things in your calendars.', '') +
+        '<div class="set-group"><span class="set-group-label">Accounts</span><div class="set-card">' +
+          (g.connected
+            ? '<div class="set-row static cal-kv"><span class="set-row-label">Google</span><span class="set-row-val" id="calGAcc"></span><button type="button" class="btn-link" id="calGOff">Disconnect</button></div>'
+            : settingsRow('calGOn', 'Google Calendar', busy === 'google' ? 'Opening Google…' : 'Connect')) +
+          (ms.calendar
+            ? '<div class="set-row static cal-kv"><span class="set-row-label">Outlook</span><span class="set-row-val" id="calMsAcc"></span></div>'
+            : settingsRow('calMsOn', 'Outlook calendar', busy === 'microsoft' ? 'Opening Microsoft…' : (msConnected() ? 'Allow calendar' : 'Connect'))) +
+        '</div>' +
+        (g.expired ? '<p class="set-note warn">Google stopped letting Ledger in. Connect it again.</p>' : '') +
+        (msConnected() && !ms.calendar ? '<p class="set-note">Microsoft 365 is connected for the Comms sweep. Allow calendar signs in once more, so Ledger can also use your Outlook calendar.</p>' : '') +
+        '</div>' +
+        calList('google', g.connected && g.calendars) + calList('microsoft', ms.calendar && ms.calendars) +
+        ((g.connected || ms.calendar)
+          ? '<div class="set-group"><div class="set-card"><div class="set-row static cal-sync-row"><span class="set-row-label" id="calSyncText"></span>' +
+              '<button type="button" class="bk-btn" id="calSync"' + (busy === 'sync' ? ' disabled' : '') + '>' + (busy === 'sync' ? 'Syncing…' : 'Sync now') + '</button></div></div>' +
+              (m.lastError ? '<p class="set-note warn" id="calSyncErr"></p>' : '') + '</div>'
+          : '') +
+        '<p class="set-note">Ledger’s Actions with a time, your focus block and training with a time go to a calendar called “Ledger” in each account. ' +
+          'Move one there and Ledger follows; delete it there and the Action keeps going, without a time. Your other calendars are only read. ' +
+          'Changes in Ledger reach your calendars at once; changes there reach Ledger within five minutes, or now with Sync now.</p>' +
+        '<div class="sheet-actionbar"><button type="button" class="btn-quiet" id="calBack">' + (back ? 'Back to settings' : 'Close') + '</button></div>';
+      // names from outside Ledger, as text
+      var ga = document.getElementById('calGAcc'); if (ga) ga.textContent = g.account || '';
+      var ma = document.getElementById('calMsAcc'); if (ma) ma.textContent = ms.account || '';
+      document.getElementById('calSyncText') && (document.getElementById('calSyncText').textContent = synced);
+      var se = document.getElementById('calSyncErr'); if (se) se.textContent = 'Last sync: ' + String(m.lastError).slice(0, 200);
+      var lists = { google: g.calendars || [], microsoft: ms.calendars || [] };
+      sheetEl.querySelectorAll('[data-cal-name]').forEach(function(el){
+        var k = el.dataset.calName.split('|'), c = lists[k[0]][Number(k[1])];
+        el.textContent = c ? c.name + (c.readOnly ? ' · read only' : '') : '';
+      });
+      sheetEl.querySelectorAll('[data-cal-pick]').forEach(function(b){
+        b.addEventListener('click', function(){
+          var k = b.dataset.calPick.split('|'), c = lists[k[0]][Number(k[1])];
+          if (!c) return;
+          var next = Object.assign({}, (calPrefs && calPrefs.hidden) || {}), key = k[0] + ':' + c.id;
+          if (next[key]) delete next[key]; else next[key] = true;
+          calPrefs = Object.assign({}, calPrefs, { hidden: next });
+          draw();
+          dbRef.collection('ledger_meta').doc('calendarPrefs').set({ hidden: next }).catch(function(){ showPinToast('Couldn’t save that. Try again.', true); });
+        });
+      });
+      document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
+      document.getElementById('calBack').addEventListener('click', function(){ if (back) openSettingsSheet(); else closeSheet(); });
+      var gOn = document.getElementById('calGOn');
+      if (gOn) gOn.addEventListener('click', function(){
+        busy = 'google'; draw();
+        connectionsCall({ action: 'google_start' }).then(function(res){
+          if (res.ok && res.body.url && /^https:\/\/accounts\.google\.com\//.test(res.body.url)) location.href = res.body.url;
+          else { busy = ''; draw(); showPinToast(res.body.error || 'Couldn’t start the sign-in.', true); }
+        });
+      });
+      var gOff = document.getElementById('calGOff');
+      if (gOff) gOff.addEventListener('click', function(){
+        connectionsCall({ action: 'google_disconnect' }).then(function(res){
+          showPinToast(res.ok ? 'Google Calendar disconnected' : (res.body.error || 'Couldn’t disconnect.'), !res.ok, res.ok ? CHECK_SVG : null);
+        });
+      });
+      var msOn = document.getElementById('calMsOn');
+      if (msOn) msOn.addEventListener('click', function(){ busy = 'microsoft'; draw(); msConnect(); });
+      var sync = document.getElementById('calSync');
+      if (sync) sync.addEventListener('click', function(){
+        busy = 'sync'; draw();
+        connectionsCall({ action: 'calendar_sync' }).then(function(res){
+          busy = ''; if (activeSheetRefresh === calSheetRefresh) draw();
+          var errs = (res.body && res.body.errors) || [];
+          showPinToast(!res.ok ? (res.body.error || 'Couldn’t sync.') : errs.length ? 'Synced, but ' + errs.length + ' account' + (errs.length === 1 ? '' : 's') + ' didn’t answer' : 'Calendars synced', !res.ok || errs.length > 0, res.ok && !errs.length ? CHECK_SVG : null);
+        });
+      });
+    }
+    calSheetRefresh = draw;
+    activeSheetRefresh = draw;
+    draw();
+    backdrop.classList.add('open');
+  }
+
   function msPullButton(dateStr){
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'dpa-add-btn quiet sw-ms-pull';
@@ -27178,6 +27439,8 @@
         settingsRow('setClaudeUrl', 'Claude conversation', claudeUrl() ? 'Set' : 'Not set') +
         // aCcountable (2026-11-23): set up on the servers; here, only whether it's talking
         (LOCAL_ONLY ? '' : '<div class="set-row static set-acc"><span class="set-row-label">aCcountable</span><span class="set-row-val" id="setAccSync"></span></div>') +
+        // the two-way calendar (2026-12-11): Google and Outlook
+        (LOCAL_ONLY ? '' : settingsRow('setCalendars', 'Calendars', calSummary())) +
         // the iPhone app's Home Screen widgets: when they were last given today, and a tap
         // to send it again
         (nativeWidgetOn() ? settingsRow('setWidget', 'Home Screen widgets', '<span id="setWidgetStatus"></span>') : '') +
@@ -27278,6 +27541,8 @@
     if (ntBtn) ntBtn.addEventListener('click', openNotificationsSheet);
     document.getElementById('setReminders').addEventListener('click', function(){ openRemindersSheet(true); });
     document.getElementById('setClaudeUrl').addEventListener('click', function(){ openClaudeUrlSheet(true); });
+    var calRow = document.getElementById('setCalendars');
+    if (calRow) calRow.addEventListener('click', function(){ openCalendarsSheet(true); });
     var widgetRow = document.getElementById('setWidget');
     if (widgetRow){
       var paintWidget = function(){ var el = document.getElementById('setWidgetStatus'); if (el) el.textContent = widgetStatusText(); };
@@ -30914,6 +31179,8 @@
           '<div class="pday-title' + (sum.title === 'Nothing planned' ? ' muted' : '') + '">' +
             (isToday && sum.title === 'Nothing planned' ? 'An open day' : sum.title) + '</div>' +
           (sum.sub ? '<div class="pday-sub">' + sum.sub + '</div>' : '') +
+          // the calendar's day (2026-12-11): the first event, and how many more
+          (calEventsFor(dateStr).length ? '<div class="pday-cal">' + UI_ICON.calendar + '<span data-pcal="' + dateStr + '"></span></div>' : '') +
         '</div>' +
         // quiet marks: priorities the day supports, and a known constraint
         ((sum.priorities || sum.constraint)
@@ -30956,6 +31223,11 @@
       }
 
       row.innerHTML = html;
+      var pcal = row.querySelector('[data-pcal]');
+      if (pcal){
+        var evs = calEventsFor(dateStr), first = evs.filter(function(e){ return !e.allDay; })[0] || evs[0];
+        pcal.textContent = (first.allDay ? 'All day' : first.start) + ' ' + first.title + (evs.length > 1 ? ' \u00b7 +' + (evs.length - 1) + ' more' : '');   // outside text, as text
+      }
       row.addEventListener('click', function(ds, p){
         return function(e){
           planSelectedDate = ds;
@@ -31017,6 +31289,7 @@
       head('Direction') +
       '<textarea class="pdp-input pdp-intention" data-role="pane-intention" rows="1" maxlength="' + MP_INTENTION_MAX + '" placeholder="Intention for the day" aria-label="Intention"></textarea>' +
       '<div class="pdp-support" data-role="pane-support"></div>' +
+      (calEventsFor(dateStr).length ? head('Calendar', '<span class="sec-value">' + calEventsFor(dateStr).length + '</span>') + '<div class="pdp-cal" data-role="pane-cal"></div>' : '') +
       head('Actions', '<span class="sec-value" data-role="pane-count"></span>') +
       '<div data-role="pane-actions"></div>' +
       '<div class="today-plan-widget" data-role="pane-widget"></div>' +
@@ -31027,6 +31300,18 @@
       '<textarea class="pdp-input pdp-notes" data-role="pane-notes" rows="4" placeholder="Anything worth remembering about this day" aria-label="Day notes"></textarea>';
 
     renderDaySupport(pane.querySelector('[data-role="pane-support"]'), dateStr, plannedTrainingTypes(plan));
+    var paneCal = pane.querySelector('[data-role="pane-cal"]');
+    if (paneCal) calEventsFor(dateStr).forEach(function(e){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pdp-cal-row';
+      var t = document.createElement('span'); t.className = 'pdp-cal-when'; t.textContent = e.allDay ? 'All day' : e.start;
+      var n = document.createElement('span'); n.className = 'pdp-cal-title'; n.textContent = e.title;
+      var c = document.createElement('span'); c.className = 'pdp-cal-cal'; c.textContent = e.cal || calSrcName(e.src);
+      if (e.color) b.style.setProperty('--ev', e.color);
+      b.appendChild(t); b.appendChild(n); b.appendChild(c);
+      b.addEventListener('click', function(){ openCalEventSheet(e, dateStr); });
+      paneCal.appendChild(b);
+    });
     var acts = dayActions(dateStr);
     var keyN = acts.filter(function(c){ return c.isKeyTask; }).length;
     pane.querySelector('[data-role="pane-count"]').textContent = acts.length ? acts.length + (keyN ? ' \u00b7 ' + keyN + ' key' : '') : '';
@@ -36034,8 +36319,10 @@
     var v = deepLinkParams.get('connected');
     if (!v) return;
     try { history.replaceState(null, '', window.location.pathname); } catch(e){}
-    var say = v === 'microsoft' ? 'Outlook & Teams connected' : v === 'cancelled' ? 'Connecting was cancelled' : 'Couldn\u2019t connect Outlook & Teams. Try again.';
-    setTimeout(function(){ showPinToast(say, v !== 'microsoft' && v !== 'cancelled', v === 'microsoft' ? CHECK_SVG : null); }, 2500);
+    var ok = v === 'microsoft' || v === 'google';
+    if (ok) calSyncOnStart = true;          // the calendar picks the new account up at once
+    var say = v === 'microsoft' ? 'Microsoft 365 connected' : v === 'google' ? 'Google Calendar connected' : v === 'cancelled' ? 'Connecting was cancelled' : 'Couldn\u2019t connect. Try again.';
+    setTimeout(function(){ showPinToast(say, !ok && v !== 'cancelled', ok ? CHECK_SVG : null); }, 2500);
   })();
   var DEEP = { action: deepLinkParams.get('openAction'), request: deepLinkParams.get('request'), view: deepLinkParams.get('view'), sprint: deepLinkParams.get('sprint'), home: deepLinkParams.get('home'), open: deepLinkParams.get('open') };
   var deepLinkHandled = !(DEEP.action || DEEP.request || DEEP.view || DEEP.sprint || DEEP.home || DEEP.open);

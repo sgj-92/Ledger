@@ -219,7 +219,9 @@ Today is the centre of the product. Everything else supports it.
 
 - Not a multi-user or team product.
 - Not a general task manager competing with Todoist.
-- Not a calendar replacement.
+- Not a calendar replacement. It shows Google and Outlook beside the day and writes its own
+  timed things to a "Ledger" calendar in each (2026-12-11, `docs/CALENDAR.md`), but events
+  are still made and changed in those calendars.
 - Not an email client, a messaging app or a CRM — Communications tracks who
   has the ball, not the messages themselves. S&J's client pages (2026-11-18) gather
   what Ledger already holds about a client; there is no pipeline, billing or contact

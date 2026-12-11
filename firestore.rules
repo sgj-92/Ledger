@@ -225,6 +225,13 @@ service cloud.firestore {
     match /ledger_sync/{docId=**} {
       allow read, write: if false;
     }
+    // The two-way calendar (functions/calendar.js, 2026-12-11): the events of the calendars
+    // Shaun shows, by day. The owner reads them; only the server writes. Its bookkeeping (what
+    // went to each Ledger calendar) is in ledger_sync, and the tokens in ledger_connections.
+    match /ledger_calendar_days/{date} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
 
     // ---- Home: Shaun, Abi and the people who help at home ----
     // A separate shared namespace. Nothing here reads or reaches a private Ledger
