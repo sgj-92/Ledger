@@ -3159,7 +3159,7 @@ Owner: Shaun (set up, then deploy)
 2. Google Cloud: enable the Calendar API, set up the consent screen (In production) and a web
    OAuth client with the `googleCallback` redirect. Then put the client ID in GitHub's
    `GOOGLE_CLIENT_ID` variable, and the secret in Secret Manager.
-3. Run Deploy Firebase → Everything. This also deploys full access, the cook tool and class.
+3. Run Deploy Firebase → Everything (run 40 came before the calendar, so it isn't deployed yet).
 4. In Settings → Calendars, choose **Connect Google Calendar** and **Allow calendar**.
 
 Owner: Shaun (once Xcode Cloud's build is in TestFlight)
@@ -3179,14 +3179,12 @@ Use it for a few days, then tell Claude what feels better or worse than Ledger. 
 `cd app && npx eas-cli build --platform ios --profile production`, then
 `npx eas-cli submit --platform ios --latest`.
 
-Owner: Shaun (one deploy, then try them)
-**Waiting on Deploy Firebase → Everything:** three server changes since run 39 (2026-12-01):
+Owner: Shaun (try them)
+**Deployed in run 40 (2026-12-11, from 78b089a):**
 - **Ask Claude, full access** (`docs/CLAUDE_ASSISTANT.md` §14). Try: + → Ask Claude → "add
-  Acme as an S&J client, turn the nudges off, and remove Tom from People". The first two
-  happen at once (with Undo); removing Tom waits for your OK.
-- **Who's cooking:** the 8am notification and Ask Claude's cook tool (`docs/HOME_MEALS.md`).
-  The "+ Cook" part is already live.
-- **Strength "A class"** for Ask Claude's training log (`class_name`).
+  Acme as an S&J client, turn the nudges off, and remove Tom from People".
+- **Who's cooking:** the 8am notification and Ask Claude's cook tool.
+- **Strength "A class"** in Ask Claude's training log.
 
 **Deployed, to try** (the ledger said these were waiting, which was wrong):
 - **The coach** (run 38, 2026-11-26; `docs/COACH.md`): why lines on new Actions, the focus
