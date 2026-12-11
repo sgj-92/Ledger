@@ -3142,6 +3142,16 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (once Xcode Cloud's build is in TestFlight)
+**The Lock Screen** (`docs/NATIVE_MIGRATION.md` §12g). Update Ledger from TestFlight, then:
+- long-press the Lock Screen → Customise → Lock Screen → add **Ledger → Intention**;
+- set a focus with no timer: it stays on the Lock Screen until it's done or cleared.
+
+Owner: Shaun (two things, once)
+**Ledger Native ships itself** (`docs/NATIVE_EXPO.md` §6):
+- add an Expo access token as the Ledger repo's GitHub secret `EXPO_TOKEN`;
+- send Claude the app's Apple ID (App Store Connect → Ledger Native → App Information).
+
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
 TestFlight, built on EAS (project `sgj-92/ledger-native`), and he's signed in (2026-12-10).
@@ -3485,6 +3495,15 @@ minutes before", recurring/accountability).
 ---
 
 ## Recently Completed
+
+- (2026-12-11) — **The Lock Screen, in Ledger's iPhone app** (`docs/NATIVE_MIGRATION.md` §12g).
+  - An **Intention** widget for the Lock Screen: rectangular, and inline above the clock.
+  - The **focus pinned** as a Live Activity with no timer, showing "on it for …". It ends
+    when the focus is done or cleared, and is pinned again when Ledger comes back (iOS ends
+    Live Activities after about eight hours).
+  - Tests: native-shell 93. The Swift is checked by Xcode Cloud's build.
+- (2026-12-11) — **Ledger Native: over-the-air updates** (`docs/NATIVE_EXPO.md` §6). The
+  workflow's first run passed; it waits for the `EXPO_TOKEN` secret.
 
 - (2026-12-11) — **Catch-up: Skip all days** (decision above). Checked in a headless
   browser:

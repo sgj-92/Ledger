@@ -7,6 +7,7 @@ struct LedgerWidgetBundle: WidgetBundle {
         TodayWidget()
         FocusWidget()
         FlowWidget()
-        FocusLiveActivity()     // the focus timer on the Lock Screen and in the Dynamic Island
+        IntentionWidget()       // the day's intention on the Lock Screen (2026-12-11)
+        FocusLiveActivity()     // the focus on the Lock Screen and in the Dynamic Island
     }
 }

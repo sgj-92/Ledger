@@ -743,6 +743,33 @@ at a preview with `LEDGER_APP_URL`.
 - **Not verified:** the Swift compiles, and how the Live Activity looks. Both are checked
   by the Xcode Cloud build and on Shaun's iPhone.
 
+## 12g. The Lock Screen: the intention, and the focus pinned with no timer (2026-12-11)
+
+Shaun: "my quote/intention on my lock screen", and "a permanent pin for what the current
+focus is, even if there is no timer".
+
+- **The intention widget** (`IntentionWidget`, in `FocusWidget.swift`, so the Xcode project
+  needs no new file):
+  - Lock Screen sizes only: rectangular ("TODAY", then the line) and inline (the line in
+    quotes, above the clock);
+  - it reads `intention` from the snapshot, the saved line and never a draft;
+  - on a day with none, it says "Set today's intention"; at midnight it moves to the new day;
+  - a tap opens Morning Prime (`?open=prime`).
+- **The focus, pinned:**
+  - with no timer, the Live Activity still shows the focus, with "ON IT FOR" and the time
+    since it was set (`ContentState.endsAt` is now optional);
+  - a timer counts down as before; when it ends or stops, the focus stays pinned;
+  - it ends when the focus is done or cleared.
+- **iOS ends a Live Activity after about eight hours.** The page pins the focus again each
+  time Ledger comes back to the front.
+- **Android is unchanged:** its countdown notification still ends with the timer.
+- **Older app builds** refuse a call with no end time, which is harmless.
+- **Still only from the open app:** a focus set on the Mac reaches the Lock Screen the next
+  time Ledger opens on the phone. Starting it from the server is a separate piece of work.
+- **Checked:** `tests/e2e/native-shell.test.js` checks the calls (93 pass). **Not
+  verified:** the Swift compiles and how it looks; both are checked by the Xcode Cloud
+  build and on Shaun's iPhone.
+
 ## 12e. Android: widgets, the focus countdown and keep-awake, as built (2026-11-03)
 
 Shaun: "build out the android app and have similar features such as widgets". Android now

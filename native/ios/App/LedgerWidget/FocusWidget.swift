@@ -226,7 +226,7 @@ private struct FocusOpenLedger: View {
     }
 }
 
-// ---- the focus timer's Live Activity (2026-10-29) ----
+// ---- the focus timer's Live Activity (2026-10-29; a pinned focus with no timer, 2026-12-11) ----
 // The time left on the Lock Screen and in the Dynamic Island while a focus timer runs,
 // counting down with Ledger closed. The app starts, updates and ends it (LedgerWidget's
 // `focusActivity`); the system ticks the countdown itself. Past endsAt it's stale, and
@@ -238,12 +238,16 @@ private let islandText = Color(hex: 0xF0E9DD)
 private let islandText2 = Color(hex: 0xA89B88)
 private let timeUpColor = Color.ledger(0xC66A54, 0xA4452E)
 
+// A focus pinned with no timer (2026-12-11) has no end: it's never "up", and shows how long
+// it has been the focus instead of a countdown.
 private func focusTimeUp(_ state: FocusActivityAttributes.ContentState, stale: Bool) -> Bool {
-    stale || state.endsAt <= Date()
+    guard let end = state.endsAt else { return false }
+    return stale || end <= Date()
 }
 // a closed range never runs backwards: start is never after the end
-private func focusRange(_ state: FocusActivityAttributes.ContentState) -> ClosedRange<Date> {
-    min(state.startedAt, state.endsAt)...state.endsAt
+private func focusRange(_ state: FocusActivityAttributes.ContentState) -> ClosedRange<Date>? {
+    guard let end = state.endsAt else { return nil }
+    return min(state.startedAt, end)...end
 }
 
 struct FocusLiveActivity: Widget {
@@ -281,8 +285,8 @@ struct FocusLiveActivity: Widget {
                                 .foregroundStyle(islandText2)
                                 .lineLimit(1)
                         }
-                        if !up {
-                            ProgressView(timerInterval: focusRange(context.state), countsDown: true,
+                        if !up, let range = focusRange(context.state) {
+                            ProgressView(timerInterval: range, countsDown: true,
                                          label: { EmptyView() }, currentValueLabel: { EmptyView() })
                                 .tint(islandGold)
                         }
@@ -296,7 +300,7 @@ struct FocusLiveActivity: Widget {
             } compactTrailing: {
                 FocusCountdown(state: context.state, up: up, size: 14, color: islandGold, upColor: islandText2, compact: true)
             } minimal: {
-                Image(systemName: up ? "bell.fill" : "timer")
+                Image(systemName: up ? "bell.fill" : (context.state.endsAt == nil ? "scope" : "timer"))
                     .foregroundStyle(islandGold)
             }
             .widgetURL(openTodayURL)
@@ -318,10 +322,24 @@ private struct FocusCountdown: View {
             Text(compact ? "Up" : "Time's up")
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(upColor)
-        } else {
+        } else if state.endsAt == nil {
+            // pinned, no timer: "Now", and in the expanded island how long it's been the focus
+            if compact {
+                Text("Now")
+                    .font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(color)
+            } else {
+                Text(state.startedAt, style: .timer)
+                    .font(.system(size: size, weight: .semibold))
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(upColor)
+                    .frame(width: 100, alignment: .trailing)
+            }
+        } else if let end = state.endsAt, let range = focusRange(state) {
             // a timer's text takes all the width it's offered: give it what it needs
-            let long = state.endsAt.timeIntervalSince(Date()) >= 3600
-            Text(timerInterval: focusRange(state), countsDown: true)
+            let long = end.timeIntervalSince(Date()) >= 3600
+            Text(timerInterval: range, countsDown: true)
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
@@ -360,9 +378,23 @@ private struct FocusActivityLockScreen: View {
                     Text("Time's up")
                         .font(.system(size: 22, design: .serif))
                         .foregroundStyle(timeUpColor)
-                } else {
-                    let long = state.endsAt.timeIntervalSince(Date()) >= 3600
-                    Text(timerInterval: focusRange(state), countsDown: true)
+                } else if state.endsAt == nil {
+                    // pinned, no timer: how long it has been the focus, quietly
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("ON IT FOR")
+                            .font(.system(size: 9, weight: .semibold))
+                            .tracking(1.2)
+                            .foregroundStyle(Palette.text2)
+                        Text(state.startedAt, style: .timer)
+                            .font(.system(size: 22, design: .serif))
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(Palette.text2)
+                            .frame(width: 100, alignment: .trailing)
+                    }
+                } else if let end = state.endsAt, let range = focusRange(state) {
+                    let long = end.timeIntervalSince(Date()) >= 3600
+                    Text(timerInterval: range, countsDown: true)
                         .font(.system(size: 34, weight: .regular, design: .serif))
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
@@ -370,13 +402,93 @@ private struct FocusActivityLockScreen: View {
                         .frame(width: long ? 140 : 100, alignment: .trailing)
                 }
             }
-            if !up {
-                ProgressView(timerInterval: focusRange(state), countsDown: true,
+            if !up, let range = focusRange(state) {
+                ProgressView(timerInterval: range, countsDown: true,
                              label: { EmptyView() }, currentValueLabel: { EmptyView() })
                     .tint(Palette.gold)
             }
         }
         .padding(16)
+    }
+}
+
+// ---- the day's intention on the Lock Screen (2026-12-11) ----
+// Shaun: "my quote/intention on my lock screen". The one line from Morning Prime, read from
+// the snapshot the app shares (`intention`). Nothing for a day that isn't today: at midnight it
+// asks for the new day's instead. A tap opens Morning Prime.
+
+struct IntentionEntry: TimelineEntry {
+    let date: Date
+    let intention: String?
+}
+
+struct IntentionProvider: TimelineProvider {
+    func placeholder(in context: Context) -> IntentionEntry {
+        IntentionEntry(date: Date(), intention: "Calm, then decisive.")
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (IntentionEntry) -> Void) {
+        let e = entry(Date())
+        completion(context.isPreview && e.intention == nil ? placeholder(in: context) : e)
+    }
+
+    // now, and again at midnight, when today's line becomes yesterday's
+    func getTimeline(in context: Context, completion: @escaping (Timeline<IntentionEntry>) -> Void) {
+        let now = Date()
+        var entries = [entry(now)]
+        if let midnight = Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
+            entries.append(entry(midnight))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+
+    private func entry(_ date: Date) -> IntentionEntry {
+        guard let snap = LedgerShared.read(), snap.date == LedgerShared.localDate(date) else {
+            return IntentionEntry(date: date, intention: nil)
+        }
+        let text = (snap.intention ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return IntentionEntry(date: date, intention: text.isEmpty ? nil : text)
+    }
+}
+
+struct IntentionWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "LedgerIntention", provider: IntentionProvider()) { entry in
+            IntentionWidgetView(entry: entry)
+                .containerBackground(Color.clear, for: .widget)
+                .widgetURL(URL(string: "\(LedgerShared.appScheme)://open?open=prime"))
+        }
+        .configurationDisplayName("Intention")
+        .description("Today's one-line intention, on the Lock Screen.")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+    }
+}
+
+private struct IntentionWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: IntentionEntry
+
+    var body: some View {
+        if family == .accessoryInline {
+            if let line = entry.intention {
+                Text("\u{201C}\(line)\u{201D}")
+            } else {
+                Text("Set today's intention")
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("TODAY")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.2)
+                    .widgetAccentable()
+                Text(entry.intention ?? "Set today's intention in Morning Prime")
+                    .font(.system(size: 15, design: .serif))
+                    .italic(entry.intention != nil)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

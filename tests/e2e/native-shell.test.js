@@ -321,7 +321,19 @@ function fakeBridgeWhenAsked(){
     setAt: new Date().toISOString(), updatedAt: new Date().toISOString(), sourceDeviceId: 'mac', status: 'active' });
   check(await until(I, n => window.__nat.calls.filter(c => /^LocalNotifications\.cancel/.test(c)).length > n, cancels, 12000), 'Focus timer: stopped → the alert is cancelled');
   check(await until(I, () => { const b = document.getElementById('nowTimer'); return !!b && !b.classList.contains('on'); }), 'Focus timer: …and the card shows a plain clock to set one');
-  check(await until(I, () => window.__nat.calls.includes('LedgerWidget.endFocusActivity')), 'Live Activity: stopping the timer ends it');
+  // since 2026-12-11 the focus stays pinned with no timer: no end time, still its title
+  const pinned = c => /^LedgerWidget\.focusActivity /.test(c) && /Call the plumber/.test(c) && !/"endsAt"/.test(c);
+  check(await until(I, () => window.__nat.calls.some(c => /^LedgerWidget\.focusActivity /.test(c) && /Call the plumber/.test(c) && !/"endsAt"/.test(c))) && (await calls(I)).filter(c => /^LedgerWidget\.focusActivity /.test(c)).slice(-1).every(pinned),
+    'Live Activity: stopping the timer keeps the focus pinned, with no countdown', (await calls(I)).filter(c => /^LedgerWidget\.focusActivity /.test(c)).slice(-1)[0]);
+  check(await until(A, () => window.__nat.calls.includes('LedgerWidget.endFocusActivity')), 'Android: stopping the timer ends its countdown, as before');
+  // the day's intention reaches the Lock Screen widget through the snapshot
+  const intFrom = await I.evaluate(() => (window.__nat.snapshots || []).length);
+  await put('ledger_plans/' + TODAY, { restDay: false, trainingTypes: [], meals: [], morningPrime: { intention: 'Calm, then decisive.' } });
+  check(await until(I, n => { const a = window.__nat.snapshots || []; return a.length > n && a[a.length - 1].intention === 'Calm, then decisive.'; }, intFrom, 12000),
+    'Lock Screen: the day\'s intention is in the widget\'s snapshot');
+  // clearing the focus takes it off the Lock Screen
+  await put('ledger_meta/currentFocus', { ownerUid: owner, status: 'cleared', clearedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), sourceDeviceId: 'mac' });
+  check(await until(I, () => window.__nat.calls.includes('LedgerWidget.endFocusActivity')), 'Live Activity: clearing the focus ends it');
   // its links open Ledger at the right place — and only Ledger's own links
   const openLink = (p, url) => p.evaluate(u => (window.__nat.listeners['App.appUrlOpen'] || []).forEach(cb => cb({ url: u })), url);
   await I.click('.tab-btn[data-view="plan"]');

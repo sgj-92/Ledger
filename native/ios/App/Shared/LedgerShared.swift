@@ -104,6 +104,7 @@ struct TodaySnapshot: Codable, Equatable {
     let focus: Focus?            // the Current Focus, if one is set and still live
     var flow: [FlowItem]? = nil  // today's Flow, done steps included (version 4)
     var left: Int? = nil         // Actions still to do (2026-11-09); older snapshots: total - done
+    var intention: String? = nil // the day's one-line intention, for the Lock Screen (2026-12-11)
 
     /// What the widgets show as "4 left".
     var leftCount: Int { left ?? max(0, total - done) }
@@ -116,13 +117,17 @@ import ActivityKit
 /// Lock Screen and in the Dynamic Island, counting down with Ledger closed. The web app
 /// starts, updates and ends it through LedgerWidget (`focusActivity`, `endFocusActivity`);
 /// the system draws the countdown itself, so nothing needs to run while it ticks.
+/// Since 2026-12-11 it also pins a focus with no timer ("a permanent pin for what the current
+/// focus is"): endsAt is then nil, and the views show the focus and since when, with no
+/// countdown. iOS ends any Live Activity after about eight hours; the app starts it again
+/// the next time it opens.
 @available(iOS 16.1, *)
 struct FocusActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
         var title: String        // what Shaun is focusing on now
         var context: String?     // "Strength · 2 of 4", "Work · Key task"
-        var startedAt: Date      // when this timer's run began (for the progress bar)
-        var endsAt: Date         // when time's up
+        var startedAt: Date      // when this timer's run began, or when the focus was set
+        var endsAt: Date?        // when time's up; nil for a focus with no timer
     }
 }
 #endif

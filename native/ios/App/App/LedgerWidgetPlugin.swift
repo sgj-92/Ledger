@@ -56,23 +56,26 @@ public class LedgerWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Start the countdown, or update the one already showing (a new length, +5 min, the
-    /// next exercise). There is only ever one. Resolves { shown: false } where the phone
-    /// can't show one (before iOS 16.2, or Live Activities turned off for Ledger).
+    /// next exercise). There is only ever one. Without an end time it pins the focus with no
+    /// countdown (2026-12-11). Resolves { shown: false } where the phone can't show one
+    /// (before iOS 16.2, or Live Activities turned off for Ledger).
     @objc func focusActivity(_ call: CAPPluginCall) {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { call.resolve(["shown": false]); return }
-        guard let title = call.getString("title"), !title.isEmpty,
-              let endsAt = Self.isoDate(call.getString("endsAt")) else {
-            call.reject("A title and an end time")
+        guard let title = call.getString("title"), !title.isEmpty else {
+            call.reject("A title")
             return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { call.resolve(["shown": false]); return }
-        let started = min(Self.isoDate(call.getString("startedAt")) ?? Date(), endsAt)
+        let endsAt = Self.isoDate(call.getString("endsAt"))
+        var started = Self.isoDate(call.getString("startedAt")) ?? Date()
+        if let end = endsAt { started = min(started, end) }
         let state = FocusActivityAttributes.ContentState(
             title: String(title.prefix(200)),
             context: call.getString("context").map { String($0.prefix(120)) },
             startedAt: started, endsAt: endsAt)
-        // past endsAt the system marks it stale and the views say "Time's up"
+        // past endsAt the system marks it stale and the views say "Time's up"; a pinned focus
+        // with no timer never goes stale
         let content = ActivityContent(state: state, staleDate: endsAt)
         Task {
             let running = Activity<FocusActivityAttributes>.activities

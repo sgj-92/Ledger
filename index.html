@@ -9621,14 +9621,22 @@
   // runs, updated when its time or the focus changes (the next exercise keeps the timer),
   // ended with it. The phone ticks it itself. Earlier builds don't know these methods and
   // answer nothing, which is fine.
+  // Since 2026-12-11 a focus with no timer is pinned there too (Shaun: "a permanent pin for
+  // what the current focus is"), on iPhone app builds from that date; it ends when the focus
+  // is done or cleared. Earlier builds refuse a call without an end time, which is harmless.
   function nativeFocusActivitySync(f, at){
-    var w = at ? widgetFocus() : null;            // in the Focus widget's own words
-    var title = at ? clipText(w ? w.title : f.title, 200) : '';
+    var w = f ? widgetFocus() : null;             // in the Focus widget's own words
+    var title = f ? clipText(w ? w.title : f.title, 200) : '';
     var ctx = w && w.context ? w.context : '';
-    var key = at ? at + '|' + title + '|' + ctx : '';
+    var key = f ? (at || 'pinned') + '|' + title + '|' + ctx : '';
     if (key === focusActKey) return;              // the first call after launch always goes
     focusActKey = key;
-    if (!at){ nativeCall('LedgerWidget', 'endFocusActivity'); return; }
+    if (!f){ nativeCall('LedgerWidget', 'endFocusActivity'); return; }
+    if (!at){
+      if (window.Capacitor.getPlatform() !== 'ios') { nativeCall('LedgerWidget', 'endFocusActivity'); return; }
+      nativeCall('LedgerWidget', 'focusActivity', { title: title, context: ctx || null, startedAt: f.setAt || new Date().toISOString() });
+      return;
+    }
     var end = new Date(at).getTime(), start = Math.min(Date.now(), end - (f.timerMin || 0) * 60000);
     nativeCall('LedgerWidget', 'focusActivity', { title: title, context: ctx || null, startedAt: new Date(start).toISOString(), endsAt: at });
   }
@@ -9693,7 +9701,11 @@
     if (typeof window.Capacitor.addListener === 'function')
       window.Capacitor.addListener('App', 'appUrlOpen', function(d){ if (d && typeof d.url === 'string') nativeOpenLink(d.url); });
     nativeCall('App', 'getLaunchUrl').then(function(d){ if (d && typeof d.url === 'string') nativeOpenLink(d.url); });
-    document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') nativeWidgetPublish(); });
+    document.addEventListener('visibilitychange', function(){
+      if (document.visibilityState === 'hidden'){ nativeWidgetPublish(); return; }
+      // back in Ledger: iOS ends a Live Activity after about eight hours, so pin the focus again
+      focusActKey = null; nativeFocusTimerSync();
+    });
     nativeCall('App', 'getInfo').then(function(info){
       if (!info) return;
       var clean = function(v){ return String(v == null ? '' : v).replace(/[^A-Za-z0-9 ._()-]/g, '').slice(0, 24); };
@@ -9827,6 +9839,8 @@
       v: 4, date: date, dayLabel: shortDayLabel(date), total: acts.length,
       prime: widgetPrime(date), exercise: widgetExercise(date), comms: widgetComms(), focus: widgetFocus(),
       flow: widgetFlow(date),
+      // the Lock Screen's intention widget (2026-12-11): the saved line, never a draft
+      intention: clipText(getMorningPrime(date).intention || '', 200) || null,
       done: acts.filter(function(c){ return c.status === 'completed'; }).length,
       // still to do, as the widgets show it ("4 left"): planned or partly done
       left: acts.filter(function(c){ return c.status !== 'completed' && c.status !== 'disrupted'; }).length,
