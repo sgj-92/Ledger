@@ -3131,40 +3131,21 @@ Use it for a few days, then tell Claude what feels better or worse than Ledger. 
 `cd app && npx eas-cli build --platform ios --profile production`, then
 `npx eas-cli submit --platform ios --latest`.
 
-Owner: Shaun (deploy, then show Abi and Magda)
-**Who's cooking** (`docs/HOME_MEALS.md`). The app part is live. The 8am notification and
-Ask Claude's cook tool come with the deploy below.
-- Home → Meals → tap "+ Cook" under a meal → choose. Magda's Home then says "You're
-  cooking dinner today".
+Owner: Shaun (one deploy, then try them)
+**Waiting on Deploy Firebase → Everything:** three server changes since run 39 (2026-12-01):
+- **Ask Claude, full access** (`docs/CLAUDE_ASSISTANT.md` §14). Try: + → Ask Claude → "add
+  Acme as an S&J client, turn the nudges off, and remove Tom from People". The first two
+  happen at once (with Undo); removing Tom waits for your OK.
+- **Who's cooking:** the 8am notification and Ask Claude's cook tool (`docs/HOME_MEALS.md`).
+  The "+ Cook" part is already live.
+- **Strength "A class"** for Ask Claude's training log (`class_name`).
 
-Owner: Shaun (deploy, then try it)
-**Ask Claude, full access** (`docs/CLAUDE_ASSISTANT.md` §14). The app part is live, but it
-needs the server.
-1. Run Deploy Firebase → Everything. The same run deploys the meals rule and the coach
-   (below).
-2. Try it: + → Ask Claude → "add Acme as an S&J client, make Kaz's detail 'Tuesdays', turn
-   the nudges off, and remove Tom from People". The first three are done at once (with
-   Undo); removing Tom waits for your OK.
-
-**Also waiting on that deploy:**
-Owner: Shaun (deploy, then show Abi)
-**The week's meals at Home** (`docs/HOME_MEALS.md`). The app part is live, but saving is
-refused until the new rule is deployed.
-1. Run Deploy Firebase → Everything. The same run also deploys the coach (below).
-2. Abi: Home → **Meals this week** → Change, and rename the boys. Then tap a meal to plan
-   it, and use "Same for…" for a shared dinner.
-
-**Also waiting on that deploy:**
-Owner: Shaun (deploy, then try it)
-**The coach** (`docs/COACH.md`).
-1. The same deploy adds `onActionCreatedWhy`, `onNudgeTick` and the
-   focus block's push. The Anthropic key Ask Claude uses is enough; nothing new to set.
-2. Try it:
-   - add an Action, and within a few seconds a "why it matters" line appears under it;
-   - lock a focus block in Morning Prime, and a notification comes at its start;
-   - see Me → Progress → Following through;
-   - nudges come only if the day slips (11:00, 15:00, 18:00); switch them off in
-     Settings → Reminders.
+**Deployed, to try** (the ledger said these were waiting, which was wrong):
+- **The coach** (run 38, 2026-11-26; `docs/COACH.md`): why lines on new Actions, the focus
+  block's push, nudges when the day slips (11:00, 15:00, 18:00), and Me → Progress →
+  Following through.
+- **The week's meals at Home** (run 39, 2026-12-01): Abi, go to Home → Meals this week →
+  Change and rename the boys, then plan meals and use "Same for…".
 
 **Before that**: Owner: Shaun (try it)
 **Food from Ledger to aCcountable**: deployed (Deploy Firebase run 37, 2026-11-25; the ledger
