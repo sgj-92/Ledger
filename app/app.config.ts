@@ -4,8 +4,8 @@ import { ExpoConfig } from 'expo/config';
 // account and data. Its own bundle ID, so the two never replace each other on the phone.
 //
 // GoogleService-Info.plist is configuration (like the web config in index.html), kept out of
-// git like native/'s copy: on a Mac it sits beside this file; on EAS cloud builds it comes from
-// the project's file environment variable GOOGLE_SERVICES_PLIST (docs/NATIVE_EXPO.md §5).
+// git like native/'s copy: on a Mac it sits beside this file; on EAS cloud builds the
+// eas-build-pre-install script copies it from the file variable GOOGLE_SERVICES_PLIST.
 const config: ExpoConfig = {
   name: 'Ledger Native',
   slug: 'ledger-native',
@@ -19,7 +19,9 @@ const config: ExpoConfig = {
     bundleIdentifier: 'luxe.sgj.ledger.native',
     buildNumber: '1',
     supportsTablet: false,
-    googleServicesFile: process.env.GOOGLE_SERVICES_PLIST ?? './GoogleService-Info.plist',
+    // always this path: on EAS the eas-build-pre-install script copies the file variable here,
+    // so the config (and its fingerprint) is the same on the Mac, on EAS and in GitHub Actions
+    googleServicesFile: './GoogleService-Info.plist',
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   plugins: [
@@ -35,6 +37,10 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: false },
   owner: 'sgj-92',
+  // over-the-air updates (docs/NATIVE_EXPO.md §6): an update reaches only the builds whose
+  // native code it matches (the fingerprint), so JavaScript changes need no new build
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: { url: 'https://u.expo.dev/d2d2a88d-6712-4410-b7f7-e4297bbc5ee1' },
   extra: {
     // the EAS project (expo.dev/accounts/sgj-92/projects/ledger-native); not a secret
     eas: { projectId: 'd2d2a88d-6712-4410-b7f7-e4297bbc5ee1' },

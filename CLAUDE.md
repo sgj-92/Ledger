@@ -231,7 +231,10 @@ These are observed facts about this repo, useful before making changes.
   app (`luxe.sgj.ledger.native`) on the same account and data (`docs/NATIVE_EXPO.md`).
   TypeScript, unlike the rest of the repo; its own `package.json`. `src/core/` ports Today's
   rules from `index.html`: a change to those rules in `index.html` should be made there too.
-  `npm test` and `npm run typecheck` in `app/`. Excluded from Vercel and Pages.
+  `npm test` and `npm run typecheck` in `app/`. Excluded from Vercel and Pages. A push that
+  changes `app/` ships it by itself (`.github/workflows/ledger-native.yml`: an over-the-air
+  update, or a TestFlight build when native code changed). Shaun approved that, 2026-12-11; it
+  is the one push-triggered deploy besides Vercel, and it never touches Firebase.
 - Other root files: `sw.js` (service worker), `manifest.json`, `fonts/`
   (self-hosted woff2 subsets), `hero-mountain.webp`, app icons, `vendor/pdfjs/` (pdf.js for
   PDFs on Actions, loaded only when one is opened).

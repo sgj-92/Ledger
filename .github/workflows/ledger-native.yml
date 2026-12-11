@@ -1,0 +1,88 @@
+# Ledger Native (app/, docs/NATIVE_EXPO.md §6): ship every change to the iPhone app.
+# Approved by Shaun, 2026-12-11 ("Yes over the air updates will be good"), on the model of
+# aCcountable's workflow. It touches only Ledger Native: never Firebase, which stays manual.
+#
+# If a build with this code's native fingerprint already exists, publish an over-the-air
+# update to the "production" branch; installed copies download it on their next launch.
+# If native code changed (a native library, the app's native config, an Expo upgrade),
+# start a new build instead, which goes to TestFlight by itself.
+#
+# Needs one repository secret: EXPO_TOKEN (an Expo access token, expo.dev → Access tokens).
+# The first TestFlight submission from here also needs eas.json's submit.production.ios.ascAppId.
+
+name: Ledger Native
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/ledger-native.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ledger-native
+  cancel-in-progress: false
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # Until the secret is added, the run says so and does nothing else (it doesn't fail main).
+      - name: Expo token not set
+        if: env.EXPO_TOKEN == ''
+        run: echo "::warning::Add an Expo access token as the repository secret EXPO_TOKEN to ship Ledger Native automatically."
+
+      - if: env.EXPO_TOKEN != ''
+        run: npm ci
+
+      - if: env.EXPO_TOKEN != ''
+        run: npm test -- --ci
+
+      - name: iOS fingerprint
+        if: env.EXPO_TOKEN != ''
+        id: fp
+        run: |
+          hash=$(npx expo-updates fingerprint:generate --platform ios | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')
+          echo "iOS fingerprint: $hash"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Look for an iOS build with this fingerprint
+        if: env.EXPO_TOKEN != ''
+        id: build
+        run: |
+          count=$(npx --yes eas-cli@latest build:list --platform ios --build-profile production \
+            --fingerprint-hash "${{ steps.fp.outputs.hash }}" --limit 10 --json --non-interactive \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s);console.log(b.filter(x=>!["ERRORED","CANCELED"].includes(String(x.status).toUpperCase())).length)})')
+          echo "Matching iOS builds: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Publish an over-the-air update
+        if: env.EXPO_TOKEN != '' && steps.build.outputs.count != '0'
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          msg=$(printf '%s' "${COMMIT_MESSAGE:-Manual run}" | head -n 1 | cut -c1-200)
+          npx --yes eas-cli@latest update --branch production --platform ios --environment production \
+            --message "$msg" --non-interactive
+
+      - name: Link the production channel
+        if: env.EXPO_TOKEN != '' && steps.build.outputs.count != '0'
+        run: npx --yes eas-cli@latest channel:edit production --branch production --non-interactive
+
+      - name: Start a new TestFlight build (native code changed)
+        if: env.EXPO_TOKEN != '' && steps.build.outputs.count == '0'
+        run: |
+          npx --yes eas-cli@latest build --platform ios --profile production --auto-submit \
+            --non-interactive --no-wait

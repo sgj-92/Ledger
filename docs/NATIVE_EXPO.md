@@ -116,7 +116,31 @@ The Firebase file is configuration, not a secret. It's kept out of git, like `na
 5. **Open Ledger Native** and sign in with your Ledger email and password. Allow
    notifications when you first set a focus timer.
 
-## 6. What next could look like
+## 6. Updates without a build (approved 2026-12-11)
+
+Most changes reach the phone without a new build, as aCcountable's do.
+
+- **`expo-updates`** is in the app, with `runtimeVersion: { policy: 'fingerprint' }`.
+  - The fingerprint is a hash of the native side: native libraries, native config and
+    the Expo SDK.
+  - An update reaches only the builds with the same fingerprint, so it can never meet
+    native code it doesn't match.
+- **`.github/workflows/ledger-native.yml`** runs on a push to `main` that changes `app/`.
+  - When a build with this fingerprint exists, it publishes an update to the `production`
+    branch. The app downloads it on launch and runs it from the next launch.
+  - When the native side changed, it starts a TestFlight build instead
+    (`--auto-submit`).
+  - It never touches Firebase.
+- **The plist on EAS:** the `eas-build-pre-install` script copies the file variable
+  `GOOGLE_SERVICES_PLIST` to `./GoogleService-Info.plist`. The config, and so the
+  fingerprint, is then the same on the Mac, on EAS and in GitHub.
+- **Shaun, once:**
+  - add an Expo access token as the Ledger repository's secret `EXPO_TOKEN`. Until then the
+    workflow only warns;
+  - for automatic TestFlight submissions, give Claude the app's Apple ID: App Store Connect
+    → the app → App Information → Apple ID. It goes in `eas.json` as `ascAppId`.
+
+## 7. What next could look like
 
 Nothing beyond this slice is agreed. If the prototype earns it, the obvious next questions are:
 

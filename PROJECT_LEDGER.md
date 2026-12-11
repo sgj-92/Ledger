@@ -762,6 +762,24 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-11 — Ledger Native ships itself; the Lock Screen and a two-way calendar (Shaun)
+
+- **Over-the-air updates for Ledger Native** (`docs/NATIVE_EXPO.md` §6), as aCcountable has
+  them. A push that changes `app/` publishes an update, or starts a TestFlight build when
+  native code changed. This is a push-triggered deploy, approved for Ledger Native only.
+  Firebase stays manual.
+- **On the Lock Screen,** in both Ledger and Ledger Native:
+  - the day's intention;
+  - the current focus as a Live Activity, **pinned even with no timer** (Shaun: "a
+    permanent pin for what the current focus is").
+- **A two-way calendar.** This supersedes 2026-09-23's "Ledger does not integrate with …
+  Google Calendar". Shaun: "Ledger is becoming like a mission control".
+  - Google (personal) and Microsoft 365 (work) events show in Ledger. A shared family
+    calendar shows read only.
+  - Ledger's timed things go into a "Ledger" calendar in each account: Actions with a time,
+    the focus block and planned training. Moving one there moves it in Ledger.
+  - Near-instant both ways, plus a Sync now button.
+
 ### 2026-12-11 — Catch-up: skip all the days it's waiting on (Shaun's answers: both recommendations)
 
 Shaun: "allow me to skip all days missed on catch up".
