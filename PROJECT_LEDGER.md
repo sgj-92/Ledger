@@ -762,6 +762,21 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-11 — Catch-up: skip all the days it's waiting on (Shaun's answers: both recommendations)
+
+Shaun: "allow me to skip all days missed on catch up".
+
+- **"Skip all N days"** sits at the bottom of the Catch-up sheet, above Close this day. It
+  shows only when more than one day is waiting.
+- **Each day is closed as skipped,** not hidden:
+  - its overall day is Unknown, unless one was already chosen;
+  - whatever was already answered stays, including what's in the open sheet;
+  - training, food and Actions are untouched;
+  - it writes `caughtUpAt`, `closedAt` and `skippedAt` on `ledger_day_status/<date>`.
+- **The Calendar says "Skipped in Catch-up".** Today doesn't announce a skipped yesterday as
+  closed.
+- **Undo** puts every day record back exactly as it was.
+
 ### 2026-12-10 — Ledger Native: an Expo prototype of Today, beside Ledger (Shaun's answers)
 
 Shaun: "I'm ready to look at converting the app into a native one." `docs/NATIVE_EXPO.md`.
@@ -3471,6 +3486,13 @@ minutes before", recurring/accountability).
 ---
 
 ## Recently Completed
+
+- (2026-12-11) — **Catch-up: Skip all days** (decision above). Checked in a headless
+  browser:
+  - 3 days waiting, skipped: the day with a status and journal kept them, and an
+    already-closed day was untouched;
+  - Undo restored all three records exactly;
+  - with one day waiting, there's no skip button.
 
 - (2026-12-10) — **Ledger Native, the Expo prototype of Today** (decision above). Code in `app/`.
   - Expo SDK 58, React Native Firebase 27 and Expo Router.

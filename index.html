@@ -3275,6 +3275,7 @@
   .mp-later-all { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 6px; }
   .mp-later-all svg { width: 15px; height: 15px; flex-shrink: 0; }
   .mp-skip-day { margin-top: 0; color: var(--text-3); }
+  .cu-skip-all { margin: var(--sp-2) 0 var(--sp-1); min-height: 44px; }
   .mp-card.skipped-day .mp-mark { color: var(--text-3); }
   .mp-tick.skip svg { width: 11px; height: 11px; }
   .mp-skip-btn {
@@ -24609,6 +24610,45 @@
     return results.sort();
   }
 
+  // ---- Skip all the days Catch-up is waiting on (2026-12-11, Shaun) ----
+  // Each day is closed as skipped: its overall day is Unknown unless one was already chosen,
+  // and everything already answered on it stays (the open day keeps what's in the sheet).
+  // Nothing about its training, food or Actions changes. skippedAt tells a skipped day from
+  // a reviewed one. Undo puts every day record back exactly as it was.
+  function skipCatchUpDays(dates, open){
+    var now = new Date().toISOString(), before = {};
+    dates.forEach(function(d){
+      var rec = getDayRecord(d);
+      before[d] = rec ? Object.assign({}, rec) : null;
+      var answered = open && open.date === d ? open.patch : {};
+      var status = answered.status || (rec && rec.status) || 'unknown';
+      saveDayStatus(d, Object.assign({}, answered, {
+        status: status, draft: false, caughtUpAt: now, skippedAt: now,
+        closedAt: (rec && rec.closedAt) || now
+      }));
+    });
+    renderCatchUpBanner();
+    showActionToast(plural(dates.length, 'day') + ' skipped', 'Undo', function(){
+      dates.forEach(function(d){ restoreDayRecord(d, before[d]); });
+      renderCatchUpBanner();
+    });
+  }
+  // a day record put back exactly as it was: replaced whole, or removed if there was none
+  async function restoreDayRecord(dateStr, rec){
+    if (dbReady && dbRef){
+      try {
+        var ref = dbRef.collection('ledger_day_status').doc(dateStr);
+        if (rec){ var copy = Object.assign({}, rec); delete copy.date; await ref.set(copy); }
+        else await ref.delete();
+        return;
+      } catch(e){ console.error('day status restore failed', e); }
+    }
+    dayStatuses = dayStatuses.filter(function(d){ return d.date !== dateStr; });
+    if (rec) dayStatuses.push(Object.assign({}, rec, { date: dateStr }));
+    localSaveDayStatuses();
+    renderLogView();
+  }
+
   // The way into Catch-up: an unfinished review, said plainly — one quiet row in the
   // challenge strip's shape, lighter than Morning Prime. The oldest day opens first.
   function renderCatchUpBanner(){
@@ -24626,7 +24666,8 @@
       var y = yesterdayStr();
       var yRec = getDayRecord(y);
       var closedAt = dayReviewedAt(y);
-      if (viewedDate === todayStr() && closedAt && closedAt !== 'yes'){
+      // (a day let go with "Skip all" wasn't closed, so it isn't announced)
+      if (viewedDate === todayStr() && closedAt && closedAt !== 'yes' && !(yRec && yRec.skippedAt)){
         wrap.innerHTML = row(CHECK_SVG, 'Yesterday closed at ' + mpTimeLabel(closedAt), true);
         document.getElementById('catchUpBannerBtn').addEventListener('click', function(){ openCatchUpSheet(y); });
         return;
@@ -24881,6 +24922,14 @@
       html += '<div class="cu-foot"><span class="cu-foot-ic">' + UI_ICON.alert + '</span>' +
         '<span>Saves onto this day\'s record: action tally, training and nutrition state, overall status and journal.</span></div>';
 
+      // more than one day waiting: let them all go at once (2026-12-11), quietly, like
+      // "Skip Morning Prime today"
+      var waiting = computeCatchUpDates();
+      if (waiting.indexOf(dateStr) === -1) waiting.push(dateStr);
+      if (waiting.length > 1)
+        html += '<button type="button" class="btn-quiet mp-later-all mp-skip-day cu-skip-all" id="cuSkipAllBtn">' + RT_SKIP_SVG +
+          '<span>Skip all ' + waiting.length + ' days</span></button>';
+
       html += '<div class="sheet-actionbar">' +
         '<button type="button" class="btn-primary" id="cuCloseDayBtn">' +
           (snap.windDownAt ? 'Done' : 'Close ' + (isToday ? 'today' : dateStr === yesterdayStr() ? 'previous day' : 'this day')) +
@@ -25090,6 +25139,16 @@
         saveDayStatus(dateStr, Object.assign(currentPatch(), { draft: true }));
         reviewReturnContext = null;
         closeSheet();
+      });
+      var skipAll = document.getElementById('cuSkipAllBtn');
+      if (skipAll) skipAll.addEventListener('click', function(){
+        readNotes();
+        skipAll.disabled = true;
+        var dates = computeCatchUpDates();
+        if (dates.indexOf(dateStr) === -1) dates.push(dateStr);
+        reviewReturnContext = null;
+        closeSheet();
+        skipCatchUpDays(dates, { date: dateStr, patch: currentPatch() });
       });
       document.getElementById('cuCloseDayBtn').addEventListener('click', function(){
         readNotes();
@@ -28412,7 +28471,9 @@
       var outHead = document.createElement('div'); outHead.className = 'cal-day-section-title'; outHead.textContent = 'Outcome';
       wrap.appendChild(outHead);
       var out = document.createElement('div'); out.className = 'cal-day-outcome';
-      out.innerHTML = dayStatus.status
+      out.innerHTML = dayStatus.skippedAt && (!dayStatus.status || dayStatus.status === 'unknown')
+        ? 'Skipped in Catch-up'
+        : dayStatus.status
         ? 'Marked <strong>' + DAY_STATUS_LABEL[dayStatus.status] + '</strong>'
         : 'Closed at <strong>' + mpTimeLabel(dayStatus.closedAt) + '</strong>';
       wrap.appendChild(out);
