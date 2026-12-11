@@ -4764,6 +4764,20 @@
   .sp-item.done .sp-tick { background: var(--gold); border-color: var(--gold); color: var(--ink); }
   .sp-item.done .sp-text { color: var(--text-3); }
   .sp-text { min-width: 0; overflow-wrap: anywhere; }
+  .sp-row .sp-item { cursor: default; gap: 2px; padding: 0; }
+  .sp-tickbtn {
+    flex-shrink: 0; width: 44px; height: 44px; margin-left: -11px; display: flex; align-items: center; justify-content: center;
+    border: none; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  button.sp-name {
+    flex: 1; min-height: 44px; padding: 8px 0; border: none; background: none; text-align: left; cursor: text;
+    font: inherit; color: inherit; -webkit-tap-highlight-color: transparent;
+  }
+  .sp-editinput {
+    flex: 1; min-width: 0; min-height: 36px; margin: 4px 0; padding: 6px 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: inherit; font-family: var(--sans); font-size: 16px;
+  }
+  .sp-editinput:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(var(--gold-rgb),0.18); }
   .sp-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .sp-add {
     display: inline-flex; align-items: center; gap: 6px; padding: 10px 0; border: none; background: none; cursor: pointer;
@@ -25647,6 +25661,61 @@
       b.commit().catch(function(e){ console.error('sprint save failed', e); });
     }
   }
+  // ---- renaming and removing a sprint's thing (2026-12-11, Shaun: "edit the names") ----
+  // A rename keeps the thing where it is, done or not; a focus on it takes the new name.
+  // Removing it (an emptied name) takes it out of the sprint; a focus on it moves on to Next.
+  function renameSprintItem(s, itemId, text){
+    var it = sprintItems(s).find(function(x){ return x.id === itemId; });
+    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!it || !text || text === it.text) return;
+    var next = Object.assign({}, s, { items: sprintItems(s).map(function(x){ return x.id === itemId ? Object.assign({}, x, { text: text }) : x; }) });
+    var f = focusIsSprintItem(s.id, itemId) ? Object.assign({}, focusActive(), { title: clipText(text, 300), updatedAt: execNow(), sourceDeviceId: thisDeviceId() }) : null;
+    commitExec(next, f);
+  }
+  function removeSprintItem(s, itemId){
+    var list = sprintItems(s), at = list.findIndex(function(x){ return x.id === itemId; });
+    if (at === -1) return;
+    var gone = list[at];
+    var next = Object.assign({}, s, { items: list.filter(function(x){ return x.id !== itemId; }) });
+    var nx = sprintNext(next);
+    next.currentItemId = nx ? nx.id : null;
+    var focusWas = focusIsSprintItem(s.id, itemId);
+    commitExec(next, focusWas ? (nx && s.state === 'active' ? focusDoc(focusForSprintItem(next, nx)) : clearedFocusDoc()) : null);
+    showActionToast('Removed \u00b7 ' + clipText(gone.text, 40), 'Undo', function(){
+      var cur = sprintById(s.id);
+      if (!cur || sprintItems(cur).some(function(x){ return x.id === itemId; })) return;
+      var items = sprintItems(cur).slice();
+      items.splice(Math.min(at, items.length), 0, gone);
+      var back = Object.assign({}, cur, { items: items });
+      var nb = sprintNext(back);
+      back.currentItemId = nb ? nb.id : null;
+      commitExec(back, null);
+      renderSprintSection();
+    });
+  }
+  // the name becomes a field: Return or leaving it saves, Escape keeps it as it was
+  function editSprintItemName(root, btn, s, it){
+    var input = document.createElement('input');
+    input.type = 'text'; input.className = 'sp-editinput'; input.maxLength = 200;
+    input.value = it.text; input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', 'Rename');
+    btn.replaceWith(input);
+    input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch(e){}
+    var settled = false;
+    function redraw(){ if (root === sheetEl){ if (activeSheetRefresh) activeSheetRefresh(); } else renderSprintSection(); }
+    function finish(save){
+      if (settled) return;
+      settled = true;
+      var cur = sprintById(s.id) || s, v = input.value.replace(/\s+/g, ' ').trim();
+      if (save && !v) removeSprintItem(cur, it.id);
+      else if (save) renameSprintItem(cur, it.id, v);
+      redraw();
+    }
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape'){ e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', function(){ finish(true); });
+  }
   // A new order for the sprint's things. Next follows it; the focus stays where it is.
   function reorderSprintItems(s, ids){
     var byId = {};
@@ -26309,8 +26378,11 @@
       // each thing can be dragged into place, so one added later can go where it belongs
       '<div class="sp-list sort-list" data-sp-list>' + sprintItems(s).map(function(it, i){
         return '<div class="sp-row" data-sort-item="' + i + '">' +
-          '<button type="button" class="sp-item' + (it.completed ? ' done' : '') + (nx && it.id === nx.id ? ' next' : '') + '" data-sp-item="' + i + '" aria-pressed="' + (it.completed ? 'true' : 'false') + '">' +
-            '<span class="sp-tick" aria-hidden="true">' + CHECK_SVG + '</span><span class="sp-text"></span></button>' +
+          // the circle ticks it off; the name opens for editing (2026-12-11, Shaun)
+          '<div class="sp-item' + (it.completed ? ' done' : '') + (nx && it.id === nx.id ? ' next' : '') + '">' +
+            '<button type="button" class="sp-tickbtn" data-sp-item="' + i + '" aria-pressed="' + (it.completed ? 'true' : 'false') + '">' +
+              '<span class="sp-tick" aria-hidden="true">' + CHECK_SVG + '</span></button>' +
+            '<button type="button" class="sp-text sp-name" data-sp-name="' + i + '"></button></div>' +
           (sprintItems(s).length > 1 ? '<button type="button" class="drag-handle" data-drag-handle aria-label="Drag to reorder">' + UI_ICON.grip + '</button>' : '') +
         '</div>';
       }).join('') + '</div>' +
@@ -26325,11 +26397,18 @@
     var items = sprintItems(s), nx = sprintNext(s);
     root.querySelectorAll('[data-sp-item]').forEach(function(b){
       var it = items[Number(b.dataset.spItem)];
-      b.querySelector('.sp-text').textContent = it.text;            // user text
+      b.setAttribute('aria-label', (it.completed ? 'Undo ' : 'Done: ') + it.text);   // user text, as an attribute
       b.addEventListener('click', function(){
-        b.classList.toggle('done');                                   // at once; the record follows
+        b.parentNode.classList.toggle('done');                        // at once; the record follows
         toggleSprintItem(sprintById(s.id) || s, it.id);
       });
+    });
+    // tap the name to rename it; an empty name removes it (with Undo)
+    root.querySelectorAll('[data-sp-name]').forEach(function(b){
+      var it = items[Number(b.dataset.spName)];
+      b.textContent = it.text;                                        // user text
+      b.setAttribute('aria-label', 'Rename: ' + it.text);
+      b.addEventListener('click', function(){ editSprintItemName(root, b, s, it); });
     });
     var list = root.querySelector('[data-sp-list]');
     if (list && items.length > 1) makeSortable(list, function(order){

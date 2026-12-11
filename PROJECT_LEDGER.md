@@ -762,6 +762,16 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-11 — Reset Sprint: rename or remove a thing (Shaun's answer: tap the name)
+
+Shaun: "Can I edit the names of a task inside a reset sprint?"
+- **The circle ticks a thing off; tapping its name makes it a field.** Return or leaving the
+  field saves, and Escape keeps the name as it was. This is the same circle-ticks,
+  name-opens pattern as Actions.
+- **An emptied name removes the thing,** with Undo, which puts it back in its place.
+- **A focus on the thing follows it:** it takes the new name, or moves on to Next when the
+  thing is removed.
+
 ### 2026-12-11 — Ledger Native ships itself; the Lock Screen and a two-way calendar (Shaun)
 
 - **Over-the-air updates for Ledger Native** (`docs/NATIVE_EXPO.md` §6), as aCcountable has
@@ -3495,6 +3505,10 @@ minutes before", recurring/accountability).
 ---
 
 ## Recently Completed
+
+- (2026-12-11) — **Reset Sprint: rename or remove a thing** (decision above). Checked in a
+  headless browser (11 checks: rename, Escape, tick, remove, Undo, the focus following).
+  Tests: execution 86.
 
 - (2026-12-11) — **The Lock Screen, in Ledger's iPhone app** (`docs/NATIVE_MIGRATION.md` §12g).
   - An **Intention** widget for the Lock Screen: rectangular, and inline above the clock.
