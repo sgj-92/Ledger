@@ -105,6 +105,12 @@ Built in `functions/calendar.js` (the server) and the "two-way calendar" block o
 - Value: the client secret from step 3. If Google isn't ready yet, put `not-set` and replace
   it later.
 
+**1b. Let the functions read it.** The deploy account deliberately can't grant this, so do it
+once, or the deploy stops with "`secretmanager.secrets.setIamPolicy` denied". In Cloud Shell:
+`gcloud secrets add-iam-policy-binding GOOGLE_CLIENT_SECRET --project ledger-6aec3 --member="serviceAccount:607695857530-compute@developer.gserviceaccount.com" --role="roles/secretmanager.secretAccessor"`.
+Or: Secret Manager → the secret → Permissions → Grant access, with the role Secret Manager
+Secret Accessor.
+
 **2. Turn on the API:** APIs & Services → Library → **Google Calendar API** → Enable.
 
 **3. The sign-in client:**
