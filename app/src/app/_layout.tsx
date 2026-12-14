@@ -21,6 +21,7 @@ export default function Layout() {
           <Stack.Screen name="backlog" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="event" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="meals" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="body-photo" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="weigh-in" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="sweep" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="training" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />

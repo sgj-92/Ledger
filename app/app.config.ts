@@ -34,6 +34,12 @@ const config: ExpoConfig = {
     // the focus timer's end, as a notification scheduled on the phone. Local only: no push,
     // so no Push Notifications capability (aps-environment) is asked of the App ID
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // the body photo and photos on an Action (docs/NATIVE_EXPO.md §2); no video, so no microphone
+    ['expo-image-picker', {
+      cameraPermission: 'Ledger Native uses the camera for your body photo and for photos on an Action.',
+      photosPermission: 'Ledger Native adds the photos you choose to your body photo and to Actions.',
+      microphonePermission: false,
+    }],
     // the Lock Screen (docs/NATIVE_EXPO.md §7): a widget extension with the day's intention, and
     // the focus as a Live Activity. The extension's signing and App Group are made once, by an
     // interactive EAS build from the Mac; after that GitHub's builds and updates carry on

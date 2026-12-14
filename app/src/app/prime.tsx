@@ -1,5 +1,5 @@
 // Morning Prime: Plan and Move. The intention, key tasks, the focus block, meals, the Comms
-// sweep and the weigh-in are done here; the plan review and the body photo open in Ledger.
+// sweep, the plan review, the weigh-in and the body photo are done here.
 // A step can wait for later (it becomes one of today's Actions), be skipped, or the whole of
 // Prime skipped for the day. Completion is earned when both halves are resolved — never
 // asserted by tapping.
@@ -36,6 +36,7 @@ export default function Prime() {
     if (k === 'sweep') { router.push('/sweep'); return; }
     if (k === 'meals') { router.push('/meals'); return; }
     if (k === 'weighIn') { router.push('/weigh-in'); return; }
+    if (k === 'bodyPhoto') { router.push('/body-photo'); return; }
     if (k === 'plan') { router.push({ pathname: '/plan-day', params: { open: 'direction,actions,health' } }); return; }
     openPrimeStepInLedger(k);
   }

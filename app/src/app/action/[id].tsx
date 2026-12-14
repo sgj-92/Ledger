@@ -1,7 +1,7 @@
 // The Action sheet, as Ledger's (index.html openCommitmentSheet): what and why, its status,
-// its day and time, a reminder, its checklist, category, S&J, Moves, goal and links, the
-// private updates, then focus, Pin now and Delete. Saves only what changed, so everything
-// else on the record stays as it is. The checklist and notes save as they're made.
+// its day and time, a reminder, its checklist, category, S&J, Moves, goal and links, its photos and
+// PDFs, the private updates, then focus, Pin now and Delete. Saves only what changed, so everything
+// else on the record stays as it is. The checklist, notes, photos and PDFs save as they're made.
 import React, { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,6 +25,7 @@ import { addDays, fmtDuration, hhmm, relativeDayLabel } from '../../core/dates';
 import { SweepList } from '../../ui/SweepList';
 import { askNotifyPermission } from '../../data/notify';
 import { Loading } from '../../ui/Gate';
+import { ActionFiles, ActionPhotos } from '../../ui/Attachments';
 
 export default function ActionSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -350,6 +351,9 @@ function Editor({ a }: { a: Action }) {
             <TextInput style={s.input} value={minVer} onChangeText={setMinVer} placeholder="e.g. 20-minute home workout" placeholderTextColor={C.text3} accessibilityLabel="Minimum version" />
           </>
         ) : null}
+
+        <ActionPhotos uid={uid} actionId={a.id} />
+        <ActionFiles uid={uid} actionId={a.id} />
 
         <Updates uid={uid} a={a} today={today} add={addNote} />
 

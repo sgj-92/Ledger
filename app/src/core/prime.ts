@@ -120,7 +120,7 @@ export function routineEvidence(key: string, f: PrimeFacts): Evidence | null {
 
 const RECORD_KEYS = ['meals', 'keys', 'plan', 'intention', 'sweep', 'focusBlock', 'weighIn', 'bodyPhoto'];
 // Steps this app does itself; the other record steps open in Ledger.
-export const NATIVE_STEP_KEYS = ['intention', 'keys', 'focusBlock', 'sweep', 'meals', 'weighIn', 'plan'];
+export const NATIVE_STEP_KEYS = ['intention', 'keys', 'focusBlock', 'sweep', 'meals', 'weighIn', 'plan', 'bodyPhoto'];
 
 export interface ItemState {
   item: RoutineItem;

@@ -23,9 +23,9 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | --- | --- |
 | **Today's Actions** | In the day's order: roadblocks first, then open, then done. Each shows its "why it matters" line, key task, time and kind. |
 | **Tick off** | The 44pt circle. A haptic, then a toast with Undo. |
-| **The Action sheet** (in full, 2026-12-14) | As Ledger's, in Ledger's order: the Action and why it matters (with "Suggested by Claude"); Status (not started, in progress, waiting or blocked with a few words, done; for a past day, disrupted with a reason, or not done); Scheduled for (quick days, or any day from iOS's calendar) and key task; Time, Duration and Remind me (at its time, 10 minutes before, or any time); where it came from; its own checklist (ticks, edits and additions save as you make them; paste several lines for several items); Category; Smith & Johnson with client and who it's with; Moves; Goal, Part of (matter), Conversation and Minimum version; the private updates, with a note box; then focus with a timer, Pin now and Delete (with Undo on Today). Save at the foot; Cancel asks before throwing changes away. Photos and files on an Action are not here yet. |
+| **The Action sheet** (in full, 2026-12-14) | As Ledger's, in Ledger's order: the Action and why it matters (with "Suggested by Claude"); Status (not started, in progress, waiting or blocked with a few words, done; for a past day, disrupted with a reason, or not done); Scheduled for (quick days, or any day from iOS's calendar) and key task; Time, Duration and Remind me (at its time, 10 minutes before, or any time); where it came from; its own checklist (ticks, edits and additions save as you make them; paste several lines for several items); Category; Smith & Johnson with client and who it's with; Moves; Goal, Part of (matter), Conversation and Minimum version; the private updates, with a note box; then focus with a timer, Pin now and Delete (with Undo on Today). Save at the foot; Cancel asks before throwing changes away. |
 | **Add to today** | A title and its kind. Claude's why line follows from the server, as for any new Action. |
-| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals and the weigh-in happen here. Save completes it only when every step is resolved. |
+| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals, the plan review, the weigh-in and the body photo happen here. Save completes it only when every step is resolved. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
 | **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens its form to log it. |
@@ -35,12 +35,11 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Morning Prime's own steps** (2026-12-14) | Plan main meals (the day's food plan: add one or several, tap one to change it, tick one eaten, which writes it into the day's food diary as Ledger does, or "No meals to plan today"); Toilet & weigh-in (kg, the time and a note). A Prime Action on Today ("Prime · …", from "Later") opens its step. "Later or skip a step" puts a step on Today as an Action, or skips it; "Finish the rest later" does that for every step left; "Skip Morning Prime today" skips the day, with Undo. A Later step's Action ticks itself off when the step is done. |
 | **The Day Plan and training** (2026-12-14) | Morning Prime's "Review today's plan", and "Edit plan" under Today's new **Health & fitness** section, open the Day Plan as Ledger has it: Direction (the intention), the day's Actions, Health & fitness (rest day, the training planned with its details, the Nutrition Plan including "TBD by aCcountable", the Food Plan), Constraints and Day notes, each folding with what it holds in its header; Save draft, or Finish planning to declare the day planned. Planned training opens Ledger's activity form here, in both modes: log what happened (padel's result, sets and players; exercises and sets, or a class; cardio's type and distance; mobility's focus; HIIT's outline; time, duration, place and notes), or save and finish later; or plan its details, log from there, or remove it from the plan. Flow's training rows open the same form. |
 | **Plan** (2026-12-14, a tab) | iOS's own tab bar, Plan then Today, as in Ledger. The week, one row a day: a switcher (step a week, choose one from four back to eight ahead, "Back to this week"), the week's **Outcomes** by area (each with its goal and its Actions; add one, or open one to change it, set how the week went, add an Action to it or remove it), the seven days (Planned, Draft or Unplanned; what's planned; the calendar's first event; a constraint mark; today's row with its strip of actions, training, nutrition, meals and the roadblock), and **Meal ideas** (add, change, delete). A day opens its Day Plan, which works for any day: its Actions (add one to that day), training, Food Plan and the rest. The week's Friday and Sunday reviews are still Ledger's. |
+| **Photos and PDFs** (2026-12-14, a native build) | Morning Prime's **Body photo** step: take one or choose one, see it, the time, and Log photo (Save, or Delete, once there is one). On the **Action sheet**, Photos (up to four: Add photo takes one or chooses several; a photo opens full screen, with Delete) and Files (up to five PDFs of 5 MB: Add a PDF from Files; a PDF opens in iOS's own viewer; touch and hold, or ···, for Delete). The same ones Ledger shows. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- Morning Prime's body photo, and photos and files on an Action (they need the camera and
-  photo library, so a native build).
 - The weekly reviews, and everything outside Today and Plan.
 
 ## 3. The data contract
@@ -84,6 +83,15 @@ from `index.html` into `app/src/core/` and unit-tested.
     plan;
   - a reminder: `remindAt` on the Action, and `ledger_meta/reminders.tz` set to the phone's
     timezone if it differs.
+  - a photo: `ledger_commitments/<id>/photos/<photo>` = `{ data, mediaType, byUid, createdAt }`,
+    a JPEG about 1,600px, smaller until it fits one document (as Ledger's `photoFromFile`);
+  - a PDF: `ledger_commitments/<id>/files/<file>` = `{ name, size, mediaType, parts, byUid,
+    createdAt }`, its base64 in `parts/<0..n-1>` = `{ i, data }` of 700,000 characters, all in
+    one batch so it is listed only when whole (Ledger writes the parts first, then the
+    listing); Delete removes the listing and its parts.
+- **The body photo**: the day's `photo` session in `ledger_sessions`, `photoDataUrl` a JPEG
+  data URL at 900px and 0.65, as Ledger's activity form makes it, with `activityTime`. Delete
+  removes that session.
 - **A conversation's or matter's Action done** (as Ledger's `afterLinkedCompletion`): the
   record's `log` gains the entry (the latest 80 kept), with `lastActivityAt` and `updatedAt`;
   the next step sets `attentionState`, `waitingOn` and `nextFollowUpAt` and logs the state;

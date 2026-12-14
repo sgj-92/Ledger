@@ -124,6 +124,10 @@ export async function saveSession(id: string | null, rec: Record<string, unknown
   return ref.id;
 }
 
+export async function deleteSession(id: string): Promise<void> {
+  await queued(deleteDoc(doc(db(), 'ledger_sessions', id)));
+}
+
 // the day's calendar events, written by Ledger's server (ledger_calendar_days, read only)
 export function watchCalendarDay(dateStr: string, cb: (events: unknown[]) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_calendar_days', dateStr), (snap) => {
@@ -162,6 +166,23 @@ export function watchActionUpdates(uid: string, actionId: string, cb: (list: Raw
       return { id: d.id, type: String(x.type || ''), actorRole: x.actorRole, text: x.text ?? null, metadata: x.metadata || {}, at };
     }));
   }, onErr);
+}
+
+// An Action's photos and PDFs (core/media.ts has the shapes), live, as raw records
+type Raw = Record<string, unknown> & { id: string };
+export function watchActionMedia(actionId: string, kind: 'photos' | 'files', cb: (list: Raw[]) => void, onErr: OnErr): Stop {
+  return onSnapshot(collection(db(), 'ledger_commitments', actionId, kind), (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as object), id: d.id })));
+  }, onErr);
+}
+// a PDF's bytes, joined from its parts
+export async function actionFileData(actionId: string, fileId: string, parts: number): Promise<string> {
+  const snaps = await Promise.all(Array.from({ length: parts }, (_, k) => getDoc(doc(db(), 'ledger_commitments', actionId, 'files', fileId, 'parts', String(k)))));
+  return snaps.map((s) => {
+    const d = s.data() as { data?: unknown } | undefined;
+    if (!d || typeof d.data !== 'string') throw new Error('a part is missing');
+    return d.data;
+  }).join('');
 }
 
 // one Comms record, live (the next-step sheet's conversation)
@@ -326,6 +347,30 @@ export async function deleteMealIdea(id: string): Promise<void> {
 }
 
 // several fields of a day's plan at once, each replaced whole, the rest of the record kept
+// a photo on an Action: one document, its JPEG inside
+export async function addActionPhoto(uid: string, actionId: string, data: string): Promise<void> {
+  await queued(setDoc(doc(collection(db(), 'ledger_commitments', actionId, 'photos')), {
+    data, mediaType: 'image/jpeg', byUid: uid, createdAt: new Date().toISOString(),
+  }));
+}
+export async function deleteActionPhoto(actionId: string, photoId: string): Promise<void> {
+  await queued(deleteDoc(doc(db(), 'ledger_commitments', actionId, 'photos', photoId)));
+}
+// a PDF on an Action: its parts and its listing in one batch, so it is listed only when whole
+export async function addActionFile(uid: string, actionId: string, f: { name: string; size: number; parts: string[] }): Promise<void> {
+  const ref = doc(collection(db(), 'ledger_commitments', actionId, 'files'));
+  const b = writeBatch(db());
+  f.parts.forEach((data, i) => b.set(doc(db(), 'ledger_commitments', actionId, 'files', ref.id, 'parts', String(i)), { i, data }));
+  b.set(ref, { name: f.name, size: f.size, mediaType: 'application/pdf', parts: f.parts.length, byUid: uid, createdAt: new Date().toISOString() });
+  await queued(b.commit());
+}
+export async function deleteActionFile(actionId: string, fileId: string, parts: number): Promise<void> {
+  const b = writeBatch(db());
+  b.delete(doc(db(), 'ledger_commitments', actionId, 'files', fileId));
+  for (let k = 0; k < parts; k++) b.delete(doc(db(), 'ledger_commitments', actionId, 'files', fileId, 'parts', String(k)));
+  await queued(b.commit());
+}
+
 export async function setPlanFields(dateStr: string, plan: Plan | null, patch: Record<string, unknown>): Promise<void> {
   const ref = doc(db(), 'ledger_plans', dateStr);
   if (plan) await queued(updateDoc(ref, patch));

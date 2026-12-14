@@ -3197,8 +3197,10 @@ the rest later" and "Skip Morning Prime today" happen here too, and so do the Da
 (Prime's plan review, and "Edit plan" under Today's new Health & fitness) and logging or
 planning training (from Health & fitness or Flow). And now **Plan**, a tab (iOS's own tab
 bar): the week with its switcher, Outcomes, the seven days and Meal ideas, each day opening its
-Day Plan. Settings → Check for updates if it hasn't arrived. Left in Ledger: photos (body
-photo, Action photos and files; they need one more native build) and the weekly reviews.
+Day Plan. And **photos and PDFs** (a new TestFlight build, 2026-12-14): Prime's body photo
+(camera or library), and Photos and Files on the Action sheet (a PDF opens in iOS's viewer).
+Install the new build from TestFlight; iOS asks for the camera the first time. Left in
+Ledger: the weekly reviews, and the Me, Comms, S&J and Home tabs.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3542,6 +3544,11 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: photos and PDFs** (`app/src/core/media.ts`, tested). Prime's
+  body photo (a `photo` session, 900px JPEG as the web makes it), and an Action's Photos (up to
+  four, full-screen viewer with Delete) and Files (PDFs to 5 MB in 700,000-character parts,
+  written in one batch; opened with Quick Look). New native modules (expo-image-picker,
+  expo-image-manipulator, expo-file-system), so it ships as a TestFlight build.
 - (2026-12-14) — **Ledger Native: the Plan tab** (`app/src/core/plan.ts`, tested). A tab bar
   (Plan, Today) using iOS's own tabs, already in the app, so it ships as an update. The week
   switcher, Outcomes (add, edit, result, linked Actions, remove), the day rows with Ledger's

@@ -114,6 +114,10 @@ export async function saveSession(id: string | null, rec: Record<string, unknown
   return nid;
 }
 
+export async function deleteSession(id: string): Promise<void> {
+  sessions = sessions.filter((x) => x.id !== id); sesSubs.forEach((f) => f());
+}
+
 export function watchCalendarDay(_d: string, cb: (events: unknown[]) => void): () => void {
   setTimeout(() => cb(events), 0); return () => {};
 }
@@ -197,6 +201,32 @@ export function watchActionUpdates(_u: string, actionId: string, cb: (list: RawU
 }
 export async function addActionNote(_u: string, actionId: string, text: string): Promise<void> {
   updates.push({ id: 'u' + Date.now(), actionId, type: 'comment', actorRole: 'owner', text, at: Date.now() }); upSubs.forEach((f) => f());
+}
+// an Action's photos and PDFs, kept in memory
+type Raw = Record<string, unknown> & { id: string };
+const media: Record<string, Raw[]> = {};
+const mediaParts: Record<string, string[]> = {};
+const mediaSubs = new Set<() => void>();
+const mediaPing = () => mediaSubs.forEach((f) => f());
+export function watchActionMedia(actionId: string, kind: 'photos' | 'files', cb: (list: Raw[]) => void): () => void {
+  const f = () => cb(media[actionId + '/' + kind] || []);
+  mediaSubs.add(f); setTimeout(f, 0); return () => mediaSubs.delete(f);
+}
+export async function actionFileData(_a: string, fileId: string): Promise<string> { return (mediaParts[fileId] || []).join(''); }
+export async function addActionPhoto(uid: string, actionId: string, data: string): Promise<void> {
+  const k = actionId + '/photos';
+  media[k] = [...(media[k] || []), { id: 'ph' + Date.now(), data, mediaType: 'image/jpeg', byUid: uid, createdAt: new Date().toISOString() }]; mediaPing();
+}
+export async function deleteActionPhoto(actionId: string, photoId: string): Promise<void> {
+  const k = actionId + '/photos'; media[k] = (media[k] || []).filter((x) => x.id !== photoId); mediaPing();
+}
+export async function addActionFile(uid: string, actionId: string, f: { name: string; size: number; parts: string[] }): Promise<void> {
+  const k = actionId + '/files', id = 'fl' + Date.now();
+  mediaParts[id] = f.parts;
+  media[k] = [...(media[k] || []), { id, name: f.name, size: f.size, mediaType: 'application/pdf', parts: f.parts.length, byUid: uid, createdAt: new Date().toISOString() }]; mediaPing();
+}
+export async function deleteActionFile(actionId: string, fileId: string): Promise<void> {
+  const k = actionId + '/files'; media[k] = (media[k] || []).filter((x) => x.id !== fileId); delete mediaParts[fileId]; mediaPing();
 }
 export async function saveChecklist(actionId: string, items: unknown[]): Promise<void> {
   await saveActionChange('', actionId, { checklist: items }, []);
