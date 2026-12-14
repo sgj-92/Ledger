@@ -28,18 +28,18 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals and the weigh-in happen here. Save completes it only when every step is resolved. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
-| **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens Ledger to log it. |
+| **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens its form to log it. |
 | **The Backlog** (2026-12-14) | A row on Today when anything from earlier days is unfinished, opening the Backlog: oldest first, each with its kind, its state (waiting, disrupted, not done) and how old it is. **Today** moves the one record to today (something not done is planned again); the circle ticks it off; tapping it opens the Action sheet. What you tick or move stays in place until the sheet closes. |
 | **Finishing a conversation's or a matter's Action** (2026-12-14) | Done on an Action in a conversation logs it there, then asks what happens next, as Ledger does: waiting on them, waiting on someone else (who?), no action, or the matter complete, with an optional follow-up day; "Leave as it is" changes nothing more. Done on one in a matter logs the movement on the matter. |
 | **The Comms sweep and Replies** (2026-12-14) | Morning Prime's sweep step, and "Sweep your channels" on the Replies Action, open the sweep as Ledger has it: his channels (choosing one counts it as gone through), a name and return (or "Name — channel", or a pasted list), the list by channel with what's carried from earlier days, and Done sweeping. A name tapped offers Star, Make an Action, Move to Comms, Keep in touch and Remove. "Edit channels" changes his list. The Replies Action follows the list as in Ledger, and ticking it off marks everyone on it replied. |
 | **Morning Prime's own steps** (2026-12-14) | Plan main meals (the day's food plan: add one or several, tap one to change it, tick one eaten, which writes it into the day's food diary as Ledger does, or "No meals to plan today"); Toilet & weigh-in (kg, the time and a note). A Prime Action on Today ("Prime · …", from "Later") opens its step. "Later or skip a step" puts a step on Today as an Action, or skips it; "Finish the rest later" does that for every step left; "Skip Morning Prime today" skips the day, with Undo. A Later step's Action ticks itself off when the step is done. |
+| **The Day Plan and training** (2026-12-14) | Morning Prime's "Review today's plan", and "Edit plan" under Today's new **Health & fitness** section, open the Day Plan as Ledger has it: Direction (the intention), the day's Actions, Health & fitness (rest day, the training planned with its details, the Nutrition Plan including "TBD by aCcountable", the Food Plan), Constraints and Day notes, each folding with what it holds in its header; Save draft, or Finish planning to declare the day planned. Planned training opens Ledger's activity form here, in both modes: log what happened (padel's result, sets and players; exercises and sets, or a class; cardio's type and distance; mobility's focus; HIIT's outline; time, duration, place and notes), or save and finish later; or plan its details, log from there, or remove it from the plan. Flow's training rows open the same form. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- Two Morning Prime steps: the plan review and the body photo.
-- Logging training from Flow.
-- Photos and files on an Action.
+- Morning Prime's body photo, and photos and files on an Action (they need the camera and
+  photo library, so a native build).
 - Everything outside Today.
 
 ## 3. The data contract
@@ -102,6 +102,17 @@ from `index.html` into `app/src/core/` and unit-tested.
   The weigh-in is a `weight` session (`weightKg`, `activityTime`, `notes`). Later writes
   `morningPrime.later` and one `prime-<date>-<step>` Action per step; skipping the day writes
   `skipped` (reason `day`), `skippedDay` and `completedAt`, and Undo takes only those out.
+- **The Day Plan** (as Ledger's `collectPlanData`): `restDay`, `trainingTypes`,
+  `trainingDetails` (only for the types still planned), `carbLevel`, `fasting`,
+  `carbByAccountable`, `carbSource`, `roadblocks`, `dayNotes`, and `planReviewedAt` on Finish
+  planning, written as those fields; the intention goes to `morningPrime.intention`.
+- **Training** (as Ledger's activity form): a log is a `ledger_sessions` record of the type
+  (with its fields as Ledger writes them), and the plan entry `trainingDetails[type]` gains
+  `completed`, `completedAt`, `sessionId` and `inProgress: false`; editing a recorded one
+  changes that session. Save and finish later and Save to plan write the planning fields onto
+  the entry (later marks it `inProgress` and keeps a match's result and sets, or the
+  bodyweight). A new exercise joins `ledger_meta/presets.exercises`; a new cardio type joins
+  `cardioTypes` if he keeps it.
 - **Also read:** the plans of the last 14 days and today (the sweep's carried names), and
   `ledger_people` while the sweep is open.
 - **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,

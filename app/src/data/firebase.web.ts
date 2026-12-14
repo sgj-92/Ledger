@@ -123,6 +123,11 @@ export async function setPlanField(d: string, _p: Plan | null, field: string, va
   else pastPlans = { ...pastPlans, [d]: { ...(pastPlans[d] || { date: d }), [field]: value } as Plan };
   emit(); planSubs.forEach((f) => f());
 }
+export async function setPlanFields(d: string, _p: Plan | null, patch: Record<string, unknown>): Promise<void> {
+  if (d === T0) plan = { ...(plan || { date: T0 }), ...patch } as Plan;
+  else pastPlans = { ...pastPlans, [d]: { ...(pastPlans[d] || { date: d }), ...patch } as Plan };
+  emit(); planSubs.forEach((f) => f());
+}
 export async function saveFocusBlock(_d: string, _p: Plan | null, fb: object | null): Promise<void> {
   plan = { ...(plan || { date: T0 }), focusBlock: fb as Plan['focusBlock'] }; emit();
 }

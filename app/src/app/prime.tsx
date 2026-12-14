@@ -36,6 +36,7 @@ export default function Prime() {
     if (k === 'sweep') { router.push('/sweep'); return; }
     if (k === 'meals') { router.push('/meals'); return; }
     if (k === 'weighIn') { router.push('/weigh-in'); return; }
+    if (k === 'plan') { router.push({ pathname: '/plan-day', params: { open: 'direction,actions,health' } }); return; }
     openPrimeStepInLedger(k);
   }
 

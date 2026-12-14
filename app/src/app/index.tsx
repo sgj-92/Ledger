@@ -16,6 +16,7 @@ import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs
 import { primeState, progressLabel } from '../core/prime';
 import { buildFlow } from '../core/flow';
 import { FlowView } from '../ui/Flow';
+import { Health } from '../ui/Health';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -153,6 +154,8 @@ function Today() {
         {list.open.map((c, i) => <Row key={c.id} c={c} seq={i + 1} onTick={onTick} focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />)}
         {list.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
         {list.done.map((c) => <Row key={c.id} c={c} onTick={onTick} focusId={null} />)}
+
+        {loaded ? <Health /> : null}
 
         {backlog.length ? (
           <Pressable

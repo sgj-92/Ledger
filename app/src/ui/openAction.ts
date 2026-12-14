@@ -5,7 +5,7 @@ import { Action, Presets } from '../core/types';
 import { primeStepOf } from '../core/prime';
 
 const STEP_ROUTE: Record<string, string> = {
-  sweep: '/sweep', meals: '/meals', weighIn: '/weigh-in', keys: '/keys', focusBlock: '/focus-block',
+  sweep: '/sweep', meals: '/meals', weighIn: '/weigh-in', keys: '/keys', focusBlock: '/focus-block', plan: '/plan-day',
 };
 
 export function openAction(c: Action, presets: Presets | null): void {

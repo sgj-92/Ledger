@@ -3193,9 +3193,11 @@ checklist, category, S&J, Moves, goal and links, private updates, Pin now and De
 Today). Done on a conversation's Action now asks what happens next, right there; a matter's
 logs the movement. The Comms sweep and Replies work here too (Prime's sweep step, Replies'
 sheet, ticking Replies off). Morning Prime's meals and weigh-in, Later for a step, "Finish
-the rest later" and "Skip Morning Prime today" happen here too. Settings → Check for updates
-if it hasn't arrived. Next: the plan review and logging training natively; photos (body
-photo, Action photos and files) need one more native build; then Plan.
+the rest later" and "Skip Morning Prime today" happen here too, and so do the Day Plan
+(Prime's plan review, and "Edit plan" under Today's new Health & fitness) and logging or
+planning training (from Health & fitness or Flow). Settings → Check for updates if it hasn't
+arrived. Left in Ledger on Today: photos (body photo, Action photos and files), which need one
+more native build. Next: the Plan tab.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3539,6 +3541,10 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: the Day Plan and training** (`app/src/core/training.ts`,
+  tested). The Day Plan sheet in Ledger's sections, a Health & fitness section on Today, and
+  Ledger's activity form for padel, strength, cardio, mobility and HIIT, to log, finish later
+  or plan. Ships as an update.
 - (2026-12-14) — **Ledger Native: Prime's meals, weigh-in, Later and skipping the day**
   (`app/src/core/meals.ts`, tested; `prime.ts`). The food plan with ticks that keep the food
   diary in step, the weigh-in session, Later as Ledger's Prime Actions (which open their step

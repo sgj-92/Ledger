@@ -284,6 +284,13 @@ export async function setPlanField(dateStr: string, plan: Plan | null, field: st
   else await queued(setDoc(ref, { restDay: false, trainingTypes: [], meals: [], [field]: value }));
 }
 
+// several fields of a day's plan at once, each replaced whole, the rest of the record kept
+export async function setPlanFields(dateStr: string, plan: Plan | null, patch: Record<string, unknown>): Promise<void> {
+  const ref = doc(db(), 'ledger_plans', dateStr);
+  if (plan) await queued(updateDoc(ref, patch));
+  else await queued(setDoc(ref, { restDay: false, trainingTypes: [], meals: [], ...patch }));
+}
+
 export function savePrime(dateStr: string, plan: Plan | null, rec: MorningPrimeRecord): Promise<void> {
   return setPlanField(dateStr, plan, 'morningPrime', rec);
 }

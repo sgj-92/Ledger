@@ -10,7 +10,6 @@ import { Action } from '../core/types';
 import { categoryOf } from '../core/actions';
 import { calWhen, Flow, FlowRow } from '../core/flow';
 import { fmtDuration, timeRangeLabel } from '../core/dates';
-import { openInLedger } from '../data/links';
 import { SectionHead, Tick } from './parts';
 import { C, R, S, T } from './theme';
 
@@ -113,7 +112,7 @@ function Row({ r, actions, focusId, onTick }: { r: FlowRow; actions: Action[]; f
   const meta = [r.time && r.dur ? timeRangeLabel(r.time, r.dur) : r.dur ? fmtDuration(r.dur) : '',
     isAction ? (categoryOf(r.c.category)?.label || '') : 'Training'].filter(Boolean).join(' · ');
   const isFocus = isAction && focusId === r.c.id;
-  const open = () => (isAction ? openAction(r.c) : openInLedger({ mode: 'flow' }));
+  const open = () => (isAction ? openAction(r.c) : router.push({ pathname: '/training', params: { type: r.type } }));
   return (
     <View style={s.line}>
       <Text style={s.time}>{r.time || ''}</Text>
@@ -121,7 +120,7 @@ function Row({ r, actions, focusId, onTick }: { r: FlowRow; actions: Action[]; f
         <View style={[s.capsule, { borderColor: color }, r.done && { backgroundColor: color }, r.time && r.dur ? { height: Math.round(Math.min(72, Math.max(26, 26 + (r.dur - 15) * 0.5))) } : null]} />
       </View>
       <Pressable
-        accessibilityRole="button" accessibilityHint={isAction ? 'Opens the Action' : 'Opens Ledger to log it'}
+        accessibilityRole="button" accessibilityHint={isAction ? 'Opens the Action' : r.done ? 'Opens what was recorded' : 'Log it'}
         onPress={open} style={({ pressed }) => [s.body, isFocus && s.focusBody, pressed && { opacity: 0.6 }]}
       >
         {isFocus ? <Text style={[T.label, { color: C.gold, marginBottom: 2 }]}>Now</Text> : null}
@@ -131,7 +130,7 @@ function Row({ r, actions, focusId, onTick }: { r: FlowRow; actions: Action[]; f
       <View style={{ paddingTop: 10 }}>
         {isAction
           ? <Tick done={r.done} onPress={() => onTick(r.c)} label={(r.done ? 'Reopen ' : 'Complete ') + title} />
-          : <Tick done={r.done} onPress={() => openInLedger({ mode: 'flow' })} label={(r.done ? 'Logged: ' : 'Log ') + title + ' in Ledger'} />}
+          : <Tick done={r.done} onPress={open} label={(r.done ? 'Logged: ' : 'Log ') + title} />}
       </View>
     </View>
   );
