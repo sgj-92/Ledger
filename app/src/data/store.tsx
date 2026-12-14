@@ -15,6 +15,8 @@ import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
 import { router } from 'expo-router';
 import { matterLogPatch } from '../core/comms';
+import { openByDate, markReplied, Plans, reconcileReplies, sweepCounts, sweepOf, sweepPatch, SweepItem, SweepRow } from '../core/sweep';
+import { addDays } from '../core/dates';
 import { Matter } from '../core/sheet';
 import { ToastMsg } from '../ui/parts';
 
@@ -46,6 +48,10 @@ interface Store {
   writeFocusDoc: (d: FocusDoc) => Promise<void>;
   patchPrime: (patch: Partial<MorningPrimeRecord>) => Promise<void>;
   saveFocusBlock: (block: object | null) => Promise<void>;
+  plans: Plans;
+  // the Comms sweep: a change to one day's list, built on it as it is
+  sweepEdit: (dateStr: string, fn: (sw: { items: SweepItem[]; checked: string[] }) => void) => Promise<void>;
+  sweepDone: (dateStr: string) => Promise<void>;
   addNote: (actionId: string, text: string) => Promise<void>;
   saveChecklist: (actionId: string, items: unknown[]) => Promise<void>;
   pinNow: (text: string, actionId: string | null, date: string | null) => Promise<void>;
@@ -90,6 +96,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ToastMsg | null>(null);
+  const [plans, setPlans] = useState<Plans>({});
+  const [have, setHave] = useState({ plans: false, unfinished: false });
   const dev = useRef<string>('');
 
   useEffect(() => {
@@ -111,6 +119,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (gate !== 'ready') return;
     setLoaded(false);
+    setHave({ plans: false, unfinished: false });
     const onErr = (e: Error) => setError(e.message || 'Something went wrong');
     // loaded once both the day's Actions and its plan have arrived
     const got = new Set<string>();
@@ -123,7 +132,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       fb.watchDaySessions(today, setSessionTypes, onErr),
       // the calendar is a nice-to-have: its errors never block Today
       fb.watchCalendarDay(today, setRawEvents, () => setRawEvents([])),
-      fb.watchUnfinished(setUnfinished, onErr),
+      fb.watchUnfinished((l) => { setUnfinished(l); setHave((h) => (h.unfinished ? h : { ...h, unfinished: true })); }, onErr),
+      // the sweep's names carry for 14 days
+      fb.watchPlans(addDays(today, -14), today, (p) => { setPlans(p); setHave((h) => (h.plans ? h : { ...h, plans: true })); }, () => {}),
     ];
     return () => stops.forEach((s) => s());
   }, [gate, today]);
@@ -157,11 +168,70 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const uid = user ? user.uid : '';
   const now = () => new Date().toISOString();
+  // the latest of everything, for work that runs after a delay
+  const live = useRef({ plans, actions, unfinished, today });
+  live.current = { plans: { ...plans, ...(plan ? { [today]: plan } : {}) }, actions, unfinished, today };
 
   const writeFocusDoc = useCallback(async (d: FocusDoc) => {
     setFocusState(d);   // optimistic; the listener confirms
     await fb.writeFocus(d);
   }, []);
+
+  // ---- the Comms sweep ----
+  const writeSweep = useCallback(async (dateStr: string, fn: (sw: { items: SweepItem[]; checked: string[] }) => void) => {
+    const cur = live.current.plans;
+    const sw = sweepPatch(sweepOf(cur, dateStr), fn, now());
+    const p = cur[dateStr] || null;
+    // seen at once here, before the listener confirms it
+    setPlans((ps) => ({ ...ps, [dateStr]: { ...(ps[dateStr] || p || { date: dateStr }), sweep: sw } }));
+    live.current.plans = { ...cur, [dateStr]: { ...(p || { date: dateStr }), sweep: sw } };
+    await fb.setPlanField(dateStr, p, 'sweep', sw);
+  }, []);
+  const markAllReplied = useCallback(async (list: SweepRow[]) => {
+    const by = openByDate(list), t = now();
+    await Promise.all(Object.keys(by).map((d) => writeSweep(d, markReplied(by[d], t))));
+  }, [writeSweep]);
+
+  // the Replies Action follows the list (reconcileSweepAction), a moment after a change here
+  const recTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editRef = useRef<(c: Action, ch: Partial<Action>) => Promise<void>>(async () => {});
+  const reconcile = useCallback(() => {
+    if (recTimer.current) clearTimeout(recTimer.current);
+    recTimer.current = setTimeout(async () => {
+      const L = live.current;
+      const seenIds = new Set<string>();
+      const sweeps = [...L.actions, ...L.unfinished].filter((c) => c.sourceType === 'sweep' && !seenIds.has(c.id) && seenIds.add(c.id));
+      const job = reconcileReplies(L.today, L.plans, sweeps, now());
+      const act = (id: string) => sweeps.find((c) => c.id === id);
+      if (job.kind === 'save' && job.isNew) await fb.setAction(job.id, job.record);
+      else if (job.kind === 'save') {
+        const a = act(job.id);
+        if (a) await editRef.current(a, { date: String(job.record.date), status: String(job.record.status), sweepDoneAt: (job.record.sweepDoneAt as string | null) ?? null });
+      } else if (job.kind === 'markAll') {
+        await markAllReplied(sweepCounts(L.plans, L.today).list);
+        const a = act(job.actionId);
+        if (a && job.setDoneAt) await editRef.current(a, { sweepDoneAt: now() });
+      } else if (job.kind === 'delete') await fb.deleteAction(job.id);
+    }, 700);
+  }, [markAllReplied]);
+
+  // as Ledger does, whenever the list or the Actions change, once everything has loaded
+  useEffect(() => {
+    if (gate === 'ready' && loaded && have.plans && have.unfinished) reconcile();
+  }, [gate, loaded, have, plans, plan, actions, unfinished, reconcile]);
+
+  const sweepEdit = useCallback(async (dateStr: string, fn: (sw: { items: SweepItem[]; checked: string[] }) => void) => {
+    await writeSweep(dateStr, fn);
+    reconcile();
+  }, [writeSweep, reconcile]);
+  // "Done sweeping": the Prime step's evidence
+  const sweepDone = useCallback(async (dateStr: string) => {
+    if (sweepOf(live.current.plans, dateStr).sweptAt) return;
+    const t = now();
+    await writeSweep(dateStr, (sw) => { (sw as { sweptAt?: string }).sweptAt = t; });
+    const n = sweepCounts(live.current.plans, dateStr).open.length;
+    setNotice({ text: n ? 'Swept — ' + n + ' to reply' : 'Swept — nobody waiting', key: Date.now() });
+  }, [writeSweep]);
 
   // Done on an Action that belongs to a conversation asks what happens next (the next-step
   // sheet logs it there); one in a matter logs the movement (afterLinkedCompletion)
@@ -177,6 +247,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback(async (c: Action) => {
     const ch = toggleDone(c);
+    // the Replies Action ticked off marks everyone on it replied
+    if (c.sourceType === 'sweep' && ch.patch.status === 'completed') {
+      ch.patch.sweepDoneAt = now();
+      markAllReplied(sweepCounts(live.current.plans, live.current.today).list);
+    }
     remember(c, ch.patch);
     await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
     if (ch.patch.status === 'completed') {
@@ -184,10 +259,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
       afterLinked(c);
     }
-  }, [uid, focus, writeFocusDoc, afterLinked]);
+  }, [uid, focus, writeFocusDoc, afterLinked, markAllReplied]);
 
   const editAction = useCallback(async (c: Action, changes: Partial<Action>) => {
     const ch = changeAction(c, changes);
+    if (c.sourceType === 'sweep' && ch.patch.status === 'completed' && c.status !== 'completed' && !('sweepDoneAt' in changes)) {
+      ch.patch.sweepDoneAt = now();
+      markAllReplied(sweepCounts(live.current.plans, live.current.today).list);
+    }
     remember(c, ch.patch);
     await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
     // leaving a section gives up its place in that section's order (the web's dropFromGroupOrder)
@@ -199,7 +278,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
       afterLinked({ ...c, ...ch.patch } as Action);
     }
-  }, [uid, focus, writeFocusDoc, afterLinked]);
+  }, [uid, focus, writeFocusDoc, afterLinked, markAllReplied]);
+  editRef.current = editAction;
 
   const addAction = useCallback(async (title: string, extra: Partial<Action> = {}) => {
     await fb.createAction(newAction(today, title, now(), extra));
@@ -257,8 +337,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Store>(() => ({
     gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error,
     signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, moveTo, setFocus, setTimer, extend,
-    writeFocusDoc, patchPrime, saveFocusBlock, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
-  }), [addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
+    writeFocusDoc, patchPrime, saveFocusBlock, plans: live.current.plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
+  }), [plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
     addAction, moveTo, setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

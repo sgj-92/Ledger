@@ -27,7 +27,12 @@ let actions: Action[] = /empty/.test(q) ? [] : [
   { id: 'a5', title: 'Payroll export is blocked on the new codes', date: T0, status: 'planned', category: 'roadblock', createdAt: '5' },
 ];
 let plan: Plan | null = /empty/.test(q) ? null : {
-  date: T0, meals: ['Oats', 'Chicken salad'], trainingTypes: ['padel'], trainingDetails: { padel: { activityTime: '18:00', durationMin: 90 } },
+  date: T0,
+  sweep: { items: [
+    { id: 'w1', name: 'Priya', channel: 'WhatsApp Business', done: false, doneAt: null, at: iso, starred: true },
+    { id: 'w2', name: 'Mum', channel: 'WhatsApp Personal', done: false, doneAt: null, at: iso },
+    { id: 'w3', name: 'Accountant', channel: 'Email', done: true, doneAt: iso, at: iso },
+  ], checked: ['WhatsApp Business'] }, meals: ['Oats', 'Chicken salad'], trainingTypes: ['padel'], trainingDetails: { padel: { activityTime: '18:00', durationMin: 90 } },
   focusBlock: /block/.test(q) ? { time: '09:30', durationMin: 90, actionId: 'a1', lockedAt: iso } : null,
   morningPrime: { intention: 'Calm, then decisive.', checks: { move: { 'move-water': iso } } },
 };
@@ -104,6 +109,11 @@ export async function writeFocus(d: FocusDoc): Promise<void> { focus = d; emit()
 export async function savePrime(_d: string, _p: Plan | null, rec: MorningPrimeRecord): Promise<void> {
   plan = { ...(plan || { date: T0 }), morningPrime: rec }; emit();
 }
+export async function setPlanField(d: string, _p: Plan | null, field: string, value: unknown): Promise<void> {
+  if (d === T0) plan = { ...(plan || { date: T0 }), [field]: value } as Plan;
+  else pastPlans = { ...pastPlans, [d]: { ...(pastPlans[d] || { date: d }), [field]: value } as Plan };
+  emit(); planSubs.forEach((f) => f());
+}
 export async function saveFocusBlock(_d: string, _p: Plan | null, fb: object | null): Promise<void> {
   plan = { ...(plan || { date: T0 }), focusBlock: fb as Plan['focusBlock'] }; emit();
 }
@@ -125,7 +135,7 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
   ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'active' }, { id: 'm2', title: 'Lisbon offsite', status: 'active' }],
   ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya' }], matterId: 'm2' }],
 };
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people';
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void): () => void {
   setTimeout(() => cb((lists[name] || []) as unknown as (T & { id: string })[]), 0); return () => {};
 }
@@ -167,3 +177,20 @@ export async function getRecord<T>(name: RecName, id: string): Promise<(T & { id
 export async function patchRecord(name: RecName, id: string, patch: Record<string, unknown>): Promise<void> {
   lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f());
 }
+
+let pastPlans: Record<string, Plan> = /empty/.test(q) ? {} : {
+  [D(2)]: { date: D(2), sweep: { items: [{ id: 'w0', name: 'Dan (padel)', channel: 'Text', done: false, doneAt: null, at: iso }] } },
+};
+const planSubs = new Set<() => void>();
+export function watchPlans(_from: string, _to: string, cb: (plans: Record<string, Plan>) => void): () => void {
+  const f = () => cb({ ...pastPlans, ...(plan ? { [T0]: plan } : {}) });
+  planSubs.add(f); subs.plan.add(f as unknown as L<Plan | null>); setTimeout(f, 0);
+  return () => { planSubs.delete(f); subs.plan.delete(f as unknown as L<Plan | null>); };
+}
+export async function createRecord(): Promise<void> {}
+export async function setAction(id: string, rec: Omit<Action, 'id'>): Promise<void> {
+  const all = [...actions, ...older].filter((c) => c.id !== id);
+  all.push({ ...rec, id } as Action);
+  actions = all.filter((c) => c.date === T0); older = all.filter((c) => c.date !== T0); emit();
+}
+export async function setPresetField(): Promise<void> {}

@@ -14,7 +14,7 @@ import { DayPicker, TimePicker } from '../../ui/Pickers';
 import { choose } from '../../ui/choose';
 import { C, R, S, T } from '../../ui/theme';
 import { Action } from '../../core/types';
-import { actionOriginalDate, CATEGORIES, completesInLedger, KEY_TASK_MAX, keyTaskCount, moveTargets, whyChange } from '../../core/actions';
+import { actionOriginalDate, CATEGORIES, KEY_TASK_MAX, keyTaskCount, moveTargets, whyChange } from '../../core/actions';
 import {
   actionEventText, actionExecState, addedLabel, CheckItem, checklistAdd, checklistEdit, checklistToggle, Conversation, convName, createdLabel,
   DISRUPTION_REASONS, durationChoices, EXEC_LABEL, EXEC_STATES, Goal, goalLabel, goalPickList, hasOwnChecklist, Matter, movesList,
@@ -22,7 +22,7 @@ import {
 } from '../../core/sheet';
 import { focusForAction, focusIsAction, FOCUS_TIMER_CHOICES } from '../../core/focus';
 import { addDays, fmtDuration, hhmm, relativeDayLabel } from '../../core/dates';
-import { openInLedger } from '../../data/links';
+import { SweepList } from '../../ui/SweepList';
 import { askNotifyPermission } from '../../data/notify';
 import { Loading } from '../../ui/Gate';
 
@@ -127,16 +127,6 @@ function Editor({ a }: { a: Action }) {
   async function save() {
     if (!clean(title)) { router.back(); return; }
     const ch = changes();
-    const completing = ch.status === 'completed' && !done0;
-    const ledger = completing ? completesInLedger(a) : null;
-    if (ledger) {
-      // finishing it there does the rest (the conversation's next step, the matter's log)
-      Alert.alert('Finish it in Ledger', ledger, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Ledger', onPress: () => { delete ch.status; delete ch.execState; if (Object.keys(ch).length) editAction(a, ch); openInLedger({ openAction: a.id }); router.back(); } },
-      ]);
-      return;
-    }
     setBusy(true);
     try {
       if (Object.keys(ch).length) await editAction(a, ch);
@@ -293,6 +283,13 @@ function Editor({ a }: { a: Action }) {
         {notes.length ? <View style={{ marginTop: S[4], gap: 2 }}>{notes.map((n) => <Text key={n} style={T.meta}>{n}</Text>)}</View> : null}
 
         {hasOwnChecklist(a) ? <Checklist a={a} save={saveChecklist} /> : null}
+        {a.sourceType === 'sweep' ? (
+          <>
+            <Text style={s.label}>To reply</Text>
+            <SweepList dateStr={today} empty="Nobody waiting on a reply." />
+            <Button title="Sweep your channels" kind="quiet" onPress={() => router.push('/sweep')} style={{ marginTop: S[3] }} />
+          </>
+        ) : null}
 
         {/* ---- what it is ---- */}
         <Text style={s.label}>Category</Text>

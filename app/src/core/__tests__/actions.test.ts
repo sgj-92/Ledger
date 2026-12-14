@@ -1,6 +1,6 @@
 import { Action } from '../types';
 import {
-  changeAction, completesInLedger, newAction, sortByOrderHint, todayActions, toggleDone, whyChange,
+  changeAction, newAction, sortByOrderHint, todayActions, toggleDone, whyChange,
 } from '../actions';
 
 const A = (id: string, extra: Partial<Action> = {}): Action => ({
@@ -48,11 +48,6 @@ describe('tick off', () => {
     expect(Object.keys(r.patch).sort()).toEqual(['execState', 'status', 'statusContext']);
   });
   test('sweep, conversation and matter Actions finish in Ledger', () => {
-    expect(completesInLedger(A('1', { sourceType: 'sweep' }))).toMatch(/sweep/);
-    expect(completesInLedger(A('1', { conversationId: 'c' }))).toBeNull();
-    expect(completesInLedger(A('1', { matterId: 'm' }))).toBeNull();
-    expect(completesInLedger(A('1'))).toBeNull();
-    expect(completesInLedger(A('1', { sourceType: 'sweep', status: 'completed' }))).toBeNull();
   });
 });
 

@@ -31,13 +31,13 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens Ledger to log it. |
 | **The Backlog** (2026-12-14) | A row on Today when anything from earlier days is unfinished, opening the Backlog: oldest first, each with its kind, its state (waiting, disrupted, not done) and how old it is. **Today** moves the one record to today (something not done is planned again); the circle ticks it off; tapping it opens the Action sheet. What you tick or move stays in place until the sheet closes. |
 | **Finishing a conversation's or a matter's Action** (2026-12-14) | Done on an Action in a conversation logs it there, then asks what happens next, as Ledger does: waiting on them, waiting on someone else (who?), no action, or the matter complete, with an optional follow-up day; "Leave as it is" changes nothing more. Done on one in a matter logs the movement on the matter. |
+| **The Comms sweep and Replies** (2026-12-14) | Morning Prime's sweep step, and "Sweep your channels" on the Replies Action, open the sweep as Ledger has it: his channels (choosing one counts it as gone through), a name and return (or "Name — channel", or a pasted list), the list by channel with what's carried from earlier days, and Done sweeping. A name tapped offers Star, Make an Action, Move to Comms, Keep in touch and Remove. "Edit channels" changes his list. The Replies Action follows the list as in Ledger, and ticking it off marks everyone on it replied. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- Completing the Replies Action (the Comms sweep): Ledger marks everyone on it replied.
-- The Morning Prime steps that have their own records: meals, the plan review, the Comms
-  sweep, the weigh-in and the body photo.
+- The Morning Prime steps that have their own records: meals, the plan review, the weigh-in
+  and the body photo.
 - "Later" for a Prime step, and skipping the whole of Prime for the day.
 - Everything outside Today.
 
@@ -87,6 +87,16 @@ from `index.html` into `app/src/core/` and unit-tested.
   the next step sets `attentionState`, `waitingOn` and `nextFollowUpAt` and logs the state;
   "Matter complete" closes the conversation and the matter (`status`, `closedAt`). Only those
   fields are written.
+- **The Comms sweep** (as Ledger's): each day's names on that day's plan (`sweep`: items,
+  checked channels, `sweptAt`), written as the whole field built on what's stored; ticks on
+  a carried name write to the day it sits on. The Replies Action (`sweep-<date>`) is kept in
+  step with the list as Ledger's `reconcileSweepAction` does, by either app: made when a name
+  is waiting, moved on from an earlier day, done (with `sweepDoneAt`) once everyone is
+  replied to, reopened by a later name, removed when the list empties. Move to Comms makes a
+  `ledger_conversations` record (Needs me); Keep in touch a `ledger_people` one (every two
+  weeks); Edit channels sets `ledger_meta/presets.sweepChannels`.
+- **Also read:** the plans of the last 14 days and today (the sweep's carried names), and
+  `ledger_people` while the sweep is open.
 - **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,
   `ledger_priorities`, `ledger_matters` and `ledger_conversations` for its choices, and the
   Action's own `ledger_action_updates`.

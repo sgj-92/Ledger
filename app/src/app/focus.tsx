@@ -9,7 +9,6 @@ import { Button, Chip } from '../ui/parts';
 import { C, S, T } from '../ui/theme';
 import { focusActive, focusLeftMs, fmtClock, FOCUS_TIMER_CHOICES } from '../core/focus';
 import { fmtDuration } from '../core/dates';
-import { completesInLedger } from '../core/actions';
 import { askNotifyPermission } from '../data/notify';
 
 export default function Focus() {
@@ -19,7 +18,7 @@ export default function Focus() {
   const cur = focusActive(focus);
   const left = focusLeftMs(cur, now);
   const action = cur && cur.type === 'action' ? actions.find((c) => c.id === cur.sourceId) || null : null;
-  const canTick = !!action && action.status !== 'completed' && !completesInLedger(action);
+  const canTick = !!action && action.status !== 'completed';
 
   if (!cur) {
     return (

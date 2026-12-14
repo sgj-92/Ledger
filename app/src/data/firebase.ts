@@ -11,7 +11,7 @@ import {
 } from '@react-native-firebase/auth';
 import type { User as AuthUser } from '@react-native-firebase/auth';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, query, serverTimestamp, setDoc,
+  collection, deleteDoc, doc, documentId, getDoc, getDocs, getFirestore, onSnapshot, query, serverTimestamp, setDoc,
   updateDoc, where, writeBatch,
 } from '@react-native-firebase/firestore';
 import * as Application from 'expo-application';
@@ -72,6 +72,16 @@ export function watchPlan(dateStr: string, cb: (p: Plan | null) => void, onErr: 
   }, onErr);
 }
 
+// the plans of a run of days (the sweep carries names for 14 days), keyed by date
+export function watchPlans(from: string, to: string, cb: (plans: Record<string, Plan>) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_plans'), where(documentId(), '>=', from), where(documentId(), '<=', to));
+  return onSnapshot(q, (snap) => {
+    const out: Record<string, Plan> = {};
+    snap.docs.forEach((d) => { out[d.id] = { ...(d.data() as object), date: d.id } as Plan; });
+    cb(out);
+  }, onErr);
+}
+
 export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_meta', id), (snap) => cb((snap.data() as T) || null), onErr);
 }
@@ -102,7 +112,7 @@ export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Sto
 
 // A whole small collection, live, with each record's id (the sheet's pick lists:
 // ledger_sj, ledger_weeks, ledger_priorities, ledger_matters, ledger_conversations)
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people';
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void, onErr: OnErr): Stop {
   return onSnapshot(collection(db(), name), (snap) => {
     cb(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })));
@@ -228,6 +238,19 @@ export async function ensureReminderTz(tz: string): Promise<void> {
 // the changed fields of a conversation or a matter; the rest of the record stays
 export async function patchRecord(name: 'ledger_conversations' | 'ledger_matters', id: string, patch: Record<string, unknown>): Promise<void> {
   await queued(updateDoc(doc(db(), name, id), patch));
+}
+
+// a new record under a new id (a conversation or person from the sweep, an Action with a
+// known id such as the Replies Action, sweep-<date>)
+export async function createRecord(name: 'ledger_conversations' | 'ledger_people', rec: Record<string, unknown>): Promise<void> {
+  await queued(setDoc(doc(collection(db(), name)), rec));
+}
+export async function setAction(id: string, rec: Omit<Action, 'id'>): Promise<void> {
+  await queued(setDoc(doc(db(), 'ledger_commitments', id), rec));
+}
+// one field of Ledger's settings (ledger_meta/presets), the rest kept
+export async function setPresetField(field: string, value: unknown): Promise<void> {
+  await queued(setDoc(doc(db(), 'ledger_meta', 'presets'), { [field]: value }, { merge: true }));
 }
 
 // leaving a category gives up its place in that section's order on its day (dropFromGroupOrder)

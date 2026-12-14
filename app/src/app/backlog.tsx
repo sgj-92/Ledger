@@ -2,14 +2,13 @@
 // one record moves; nothing is copied), tick it off, or open it. What you tick or move stays
 // in its place until the sheet closes, as in Ledger, so the list never jumps under you.
 import React, { useCallback, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { useStore } from '../data/store';
-import { actionAgeLabel, actionOriginalDate, actionStateLabel, categoryOf, completesInLedger } from '../core/actions';
+import { actionAgeLabel, actionOriginalDate, actionStateLabel, categoryOf } from '../core/actions';
 import { Action } from '../core/types';
 import { relativeDayLabel } from '../core/dates';
-import { openInLedger } from '../data/links';
 import { SheetHead, Tick, Toast, ToastMsg } from '../ui/parts';
 import { Loading } from '../ui/Gate';
 import { C, R, S, T } from '../ui/theme';
@@ -38,11 +37,6 @@ function List() {
   }, [findAction]);
 
   function onTick(c: Action) {
-    const ledger = completesInLedger(c);
-    if (ledger) {
-      Alert.alert('Finish in Ledger', ledger, [{ text: 'Not now', style: 'cancel' }, { text: 'Open Ledger', onPress: () => openInLedger({ openAction: c.id }) }]);
-      return;
-    }
     const wasDone = c.status === 'completed';
     snap.current[c.id] = c;
     local.current[c.id] = { ...local.current[c.id], status: wasDone ? 'planned' : 'completed' };   // stays, done, in its place

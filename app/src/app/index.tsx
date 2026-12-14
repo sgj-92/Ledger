@@ -1,6 +1,6 @@
 // Today: the focus now, the focus block, Morning Prime and the day's Actions.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
@@ -8,12 +8,11 @@ import { useStore } from '../data/store';
 import { Loading, NotOwner, SignIn } from '../ui/Gate';
 import { SectionHead, Tick, Toast, ToastMsg } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
-import { categoryOf, completesInLedger, todayActions } from '../core/actions';
+import { categoryOf, todayActions } from '../core/actions';
 import { Action } from '../core/types';
 import { fmtDuration, longDayLabel, timeRangeLabel } from '../core/dates';
 import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../core/focus';
 import { primeState, progressLabel } from '../core/prime';
-import { openInLedger } from '../data/links';
 import { buildFlow } from '../core/flow';
 import { FlowView } from '../ui/Flow';
 
@@ -54,14 +53,6 @@ function Today() {
   const left = focusLeftMs(cur, now);
 
   const onTick = useCallback((c: Action) => {
-    const ledger = completesInLedger(c);
-    if (ledger) {
-      Alert.alert('Finish in Ledger', ledger, [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Open Ledger', onPress: () => openInLedger({ openAction: c.id }) },
-      ]);
-      return;
-    }
     const wasDone = c.status === 'completed';
     toggle(c).catch(() => setToast({ text: 'Couldn’t save that. Try again.', key: Date.now() }));
     setToast({

@@ -31,6 +31,7 @@ export default function Prime() {
     if (k === 'intention') return;        // the field above
     if (k === 'keys') { router.push('/keys'); return; }
     if (k === 'focusBlock') { router.push('/focus-block'); return; }
+    if (k === 'sweep') { router.push('/sweep'); return; }
     openPrimeStepInLedger(k);
   }
 

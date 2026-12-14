@@ -3191,8 +3191,10 @@ Owner: Shaun (try it; it arrives as an update)
 with waiting/blocked words, any day from the calendar, time, duration and Remind me, its
 checklist, category, S&J, Moves, goal and links, private updates, Pin now and Delete (Undo on
 Today). Done on a conversation's Action now asks what happens next, right there; a matter's
-logs the movement. Settings → Check for updates if it hasn't arrived. Next: Replies and the
-remaining Prime steps, natively; then Plan.
+logs the movement. The Comms sweep and Replies work here too (Prime's sweep step, Replies'
+sheet, ticking Replies off). Settings → Check for updates if it hasn't arrived. Next: the
+remaining Prime steps (meals, plan review, weigh-in, photo), Later and skip, and logging
+training, natively; then Plan.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
