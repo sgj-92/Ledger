@@ -3548,7 +3548,9 @@ minutes before", recurring/accountability).
   body photo (a `photo` session, 900px JPEG as the web makes it), and an Action's Photos (up to
   four, full-screen viewer with Delete) and Files (PDFs to 5 MB in 700,000-character parts,
   written in one batch; opened with Quick Look). New native modules (expo-image-picker,
-  expo-image-manipulator, expo-file-system), so it ships as a TestFlight build.
+  expo-image-manipulator, expo-file-system), so it ships as a TestFlight build: build 5, the
+  first started by the workflow, which needed a gitignored stand-in GoogleService-Info.plist
+  on the runner so eas-cli can read the config (the real one is still EAS's file variable).
 - (2026-12-14) — **Ledger Native: the Plan tab** (`app/src/core/plan.ts`, tested). A tab bar
   (Plan, Today) using iOS's own tabs, already in the app, so it ships as an update. The week
   switcher, Outcomes (add, edit, result, linked Actions, remove), the day rows with Ledger's
