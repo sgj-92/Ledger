@@ -23,7 +23,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | --- | --- |
 | **Today's Actions** | In the day's order: roadblocks first, then open, then done. Each shows its "why it matters" line, key task, time and kind. |
 | **Tick off** | The 44pt circle. A haptic, then a toast with Undo. |
-| **The Action sheet** | What, why it matters (with "Suggested by Claude"), the day (Today, Tomorrow, In 2 days, Next week), key task, focus on it with a timer, and Mark done. |
+| **The Action sheet** (in full, 2026-12-14) | As Ledger's, in Ledger's order: the Action and why it matters (with "Suggested by Claude"); Status (not started, in progress, waiting or blocked with a few words, done; for a past day, disrupted with a reason, or not done); Scheduled for (quick days, or any day from iOS's calendar) and key task; Time, Duration and Remind me (at its time, 10 minutes before, or any time); where it came from; its own checklist (ticks, edits and additions save as you make them; paste several lines for several items); Category; Smith & Johnson with client and who it's with; Moves; Goal, Part of (matter), Conversation and Minimum version; the private updates, with a note box; then focus with a timer, Pin now and Delete (with Undo on Today). Save at the foot; Cancel asks before throwing changes away. Photos and files on an Action are not here yet. |
 | **Add to today** | A title and its kind. Claude's why line follows from the server, as for any new Action. |
 | **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, choosing key tasks and the focus block happen here. Save completes it only when every step is resolved. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
@@ -73,6 +73,19 @@ from `index.html` into `app/src/core/` and unit-tested.
     (`docs/CALENDAR.md`), read only;
   - unfinished Actions (`status` planned, partial, not done or disrupted), for the Backlog,
     which keeps those from earlier days (as Ledger's `isBacklogAction`).
+- **The Action sheet also writes** (as Ledger's sheet does):
+  - a note: a `ledger_action_updates` record of type `comment`, from the owner;
+  - the checklist: `checklist` on the Action, at each change;
+  - Pin now: a `ledger_pins` record, which Ledger's server sends to his devices;
+  - Delete: the Action's record removed (Undo writes it back under the same id), and the
+    focus cleared if it was on it;
+  - a new category: the Action's id taken out of its old section's `groupOrder` on its day's
+    plan;
+  - a reminder: `remindAt` on the Action, and `ledger_meta/reminders.tz` set to the phone's
+    timezone if it differs.
+- **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,
+  `ledger_priorities`, `ledger_matters` and `ledger_conversations` for its choices, and the
+  Action's own `ledger_action_updates`.
 - **Moving a Backlog Action to today** changes the one record, as Ledger's `movedToDate`:
   the date, `movedFromBacklogAt`, `originalDate` and `moveCount`, the key-task place ended,
   and a not-done or disrupted one planned again.

@@ -3186,12 +3186,12 @@ Owner: Shaun (once Xcode Cloud's build is in TestFlight)
 - long-press the Lock Screen → Customise → Lock Screen → add **Ledger → Intention**;
 - set a focus with no timer: it stays on the Lock Screen until it's done or cleared.
 
-Owner: Shaun (on the Mac, once)
-**Ledger Native: one build for the Lock Screen** (`docs/NATIVE_EXPO.md` §7). Flow, the Backlog
-and the Lock Screen are on `main`. The widget is a new app extension, so this needs one build
-from the Mac: `cd ~/Ledger && git pull && cd app && npm install`, then
-`npx eas-cli build --platform ios --profile production` (yes to the new target's
-credentials and the App Group), then `npx eas-cli submit --platform ios --latest`.
+Owner: Shaun (try it; it arrives as an update)
+**Ledger Native: the full Action sheet** (`docs/NATIVE_EXPO.md` §2). Tap any Action: status
+with waiting/blocked words, any day from the calendar, time, duration and Remind me, its
+checklist, category, S&J, Moves, goal and links, private updates, Pin now and Delete (Undo on
+Today). Settings → Check for updates if it hasn't arrived. Next: finishing Replies,
+conversation and matter Actions, and the remaining Prime steps, natively; then Plan.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3535,6 +3535,11 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: the full Action sheet**, in Ledger's order and with its
+  rules (`app/src/core/sheet.ts`, tested): status, day, time, duration, reminder, checklist,
+  category, S&J, Moves, goal, links, minimum version, private updates and notes, focus, Pin
+  now, Delete with Undo. iOS's own date and time pickers (SwiftUI, already in the build), so
+  it ships as an update. Photos and files on an Action come with the next native build.
 - (2026-12-14) — **Ledger Native: Today finished** (decision above).
   - **Flow:** an Overview / Flow switch on Today, with the calendar's events among the
     Actions, all-day chips, the focus block, free time and the now line. An event opens read

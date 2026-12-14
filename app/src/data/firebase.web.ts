@@ -12,10 +12,13 @@ export type User = { uid: string; email: string | null };
 const q = typeof window !== 'undefined' ? window.location.search : '';
 const T0 = todayStr();
 const iso = new Date().toISOString();
+const D = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); };
 let user: User | null = /signin/.test(q) ? null : { uid: 'preview-owner', email: 'owner@example.com' };
 
 let actions: Action[] = /empty/.test(q) ? [] : [
-  { id: 'a1', title: 'Send the Henderson proposal', date: T0, status: 'planned', category: 'work', isKeyTask: true, createdAt: '1',
+  { id: 'a1', title: 'Send the Henderson proposal', date: T0, status: 'partial', execState: 'in_progress', category: 'work', isKeyTask: true,
+    createdAt: new Date(Date.now() - 3 * 864e5).toISOString(), originalDate: D(2), outcomeId: 'o1', sj: true, clientId: 's1', teamId: 's3', priorityId: 'p1',
+    checklist: [{ id: 'l1', text: 'Pricing page', done: true, doneAt: iso }, { id: 'l2', text: 'Case studies', done: false }, { id: 'l3', text: 'Cover note', done: false }],
     why: 'Locks in Q1 revenue before they talk to anyone else.', whySuggested: true },
   { id: 'a2', title: 'Call the bank about the mortgage offer', date: T0, status: 'planned', category: 'personal', createdAt: '2', time: '11:30', durationMin: 30,
     why: 'The offer expires on Friday.' },
@@ -33,7 +36,6 @@ let focus: FocusDoc | null = /focus/.test(q)
     sourceDeviceId: 'web', timerMin: 25, endsAt: new Date(Date.now() + 18 * 60000 + 42000).toISOString() }
   : null;
 const presets: Presets | null = null;
-const D = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); };
 let older: Action[] = /empty/.test(q) ? [] : [
   { id: 'b1', title: 'Renew the car insurance', date: D(3), status: 'not_done', category: 'personal', createdAt: new Date(Date.now() - 9 * 864e5).toISOString() },
   { id: 'b2', title: 'Reply to Priya about the Lisbon offsite', date: D(1), status: 'planned', category: 'work', execState: 'waiting', statusContext: 'the venue',
@@ -105,3 +107,50 @@ export async function savePrime(_d: string, _p: Plan | null, rec: MorningPrimeRe
 export async function saveFocusBlock(_d: string, _p: Plan | null, fb: object | null): Promise<void> {
   plan = { ...(plan || { date: T0 }), focusBlock: fb as Plan['focusBlock'] }; emit();
 }
+
+// ---- the Action sheet's lists and private updates ----
+const wk = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return todayStr(d); })();
+const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /empty/.test(q) ? {} : {
+  ledger_sj: [
+    { id: 's1', kind: 'client', name: 'Henderson & Co', status: 'active' }, { id: 's2', kind: 'client', name: 'Marlow Foods', status: 'active' },
+    { id: 's3', kind: 'team', name: 'Tom', status: 'active' }, { id: 's4', kind: 'team', name: 'Priya', status: 'active' },
+  ],
+  ledger_weeks: [{ id: wk, outcomes: [
+    { id: 'o1', text: 'Henderson signed', order: 1 }, { id: 'o2', text: 'Mortgage sorted', order: 2 }, { id: 'o3', text: 'Two padel sessions', order: 3, result: 'hit' },
+  ] }],
+  ledger_priorities: [
+    { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1' },
+    { id: 'p2', title: 'Be home for bedtime four nights a week', horizon: 'year', period: '2026', status: 'active', createdAt: '2' },
+  ],
+  ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'open' }],
+  ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_reply' }],
+};
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations';
+export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void): () => void {
+  setTimeout(() => cb((lists[name] || []) as unknown as (T & { id: string })[]), 0); return () => {};
+}
+export interface RawUpdate { id: string; type: string; actorRole?: string; text?: string | null; metadata?: Record<string, unknown>; at: number }
+const updates: (RawUpdate & { actionId: string })[] = /empty/.test(q) ? [] : [
+  { id: 'u1', actionId: 'a1', type: 'status', actorRole: 'system', metadata: { toStatus: 'in_progress' }, at: Date.now() - 26 * 3600e3 },
+  { id: 'u2', actionId: 'a1', type: 'comment', actorRole: 'owner', text: 'Draft done — waiting for Tom’s numbers before it goes.', at: Date.now() - 3 * 3600e3 },
+];
+const upSubs = new Set<() => void>();
+export function watchActionUpdates(_u: string, actionId: string, cb: (list: RawUpdate[]) => void): () => void {
+  const f = () => cb(updates.filter((x) => x.actionId === actionId));
+  upSubs.add(f); setTimeout(f, 0); return () => upSubs.delete(f);
+}
+export async function addActionNote(_u: string, actionId: string, text: string): Promise<void> {
+  updates.push({ id: 'u' + Date.now(), actionId, type: 'comment', actorRole: 'owner', text, at: Date.now() }); upSubs.forEach((f) => f());
+}
+export async function saveChecklist(actionId: string, items: unknown[]): Promise<void> {
+  await saveActionChange('', actionId, { checklist: items }, []);
+}
+export async function createPin(): Promise<void> {}
+export async function deleteAction(actionId: string): Promise<void> {
+  actions = actions.filter((c) => c.id !== actionId); older = older.filter((c) => c.id !== actionId); emit();
+}
+export async function restoreAction(a: Action): Promise<void> {
+  if (a.date === T0) actions = [...actions, a]; else older = [...older, a]; emit();
+}
+export async function ensureReminderTz(): Promise<void> {}
+export async function dropGroupOrder(): Promise<void> {}

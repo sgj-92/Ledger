@@ -6,13 +6,14 @@ import { AppState } from 'react-native';
 
 import { Action, FocusDoc, MorningPrimeRecord, Plan, Presets } from '../core/types';
 import { todayStr } from '../core/dates';
-import { backlogList, changeAction, moveToDate, newAction, toggleDone } from '../core/actions';
+import { backlogList, categoryOf, changeAction, moveToDate, newAction, toggleDone } from '../core/actions';
 import { calEvents, CalEvent } from '../core/flow';
 import { clearedFocusDoc, focusActive, focusDoc, focusIsAction, FocusTarget, withTimer, extendTimer } from '../core/focus';
 import { mergedPrime } from '../core/prime';
 import * as fb from './firebase';
 import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
+import { ToastMsg } from '../ui/parts';
 
 export type Gate = 'loading' | 'signedOut' | 'checking' | 'notOwner' | 'ready';
 
@@ -42,6 +43,14 @@ interface Store {
   writeFocusDoc: (d: FocusDoc) => Promise<void>;
   patchPrime: (patch: Partial<MorningPrimeRecord>) => Promise<void>;
   saveFocusBlock: (block: object | null) => Promise<void>;
+  addNote: (actionId: string, text: string) => Promise<void>;
+  saveChecklist: (actionId: string, items: unknown[]) => Promise<void>;
+  pinNow: (text: string, actionId: string | null, date: string | null) => Promise<void>;
+  removeAction: (c: Action) => Promise<void>;
+  // a word on Today after a sheet closes (with Undo where it can be undone)
+  notice: ToastMsg | null;
+  say: (text: string, undo?: () => void) => void;
+  clearNotice: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -77,6 +86,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [unfinished, setUnfinished] = useState<Action[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ToastMsg | null>(null);
   const dev = useRef<string>('');
 
   useEffect(() => {
@@ -157,6 +167,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const editAction = useCallback(async (c: Action, changes: Partial<Action>) => {
     const ch = changeAction(c, changes);
     await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
+    // leaving a section gives up its place in that section's order (the web's dropFromGroupOrder)
+    if ('category' in ch.patch) fb.dropGroupOrder(c.date, categoryKey(c.category), c.id);
+    // a reminder is meant in the timezone he's in now
+    if (ch.patch.remindAt) fb.ensureReminderTz(deviceTz());
     if (ch.patch.status === 'completed') {
       fb.cleanupPins(c.id);
       if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
@@ -198,14 +212,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await fb.saveFocusBlock(today, plan, block);
   }, [today, plan]);
 
+  const say = useCallback((text: string, undo?: () => void) => setNotice({ text, undo, key: Date.now() }), []);
+  const clearNotice = useCallback(() => setNotice(null), []);
+
+  const addNote = useCallback((actionId: string, text: string) => fb.addActionNote(uid, actionId, text), [uid]);
+  const saveChecklist = useCallback((actionId: string, items: unknown[]) => fb.saveChecklist(actionId, items), []);
+  const pinNow = useCallback(async (text: string, actionId: string | null, date: string | null) => {
+    if (!text.trim()) return;
+    await fb.createPin(uid, text.trim(), actionId, date);
+    say('Sent to your devices');
+  }, [uid, say]);
+
+  // deleted at once, as on the web; Undo puts the same record back under the same id
+  const removeAction = useCallback(async (c: Action) => {
+    await fb.deleteAction(c.id);
+    if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
+    say('Deleted · ' + c.title, () => { fb.restoreAction(c); });
+  }, [uid, focus, writeFocusDoc, say]);
+
   const value = useMemo<Store>(() => ({
     gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error,
     signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, moveTo, setFocus, setTimer, extend,
-    writeFocusDoc, patchPrime, saveFocusBlock,
-  }), [gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
+    writeFocusDoc, patchPrime, saveFocusBlock, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
+  }), [addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
     addAction, moveTo, setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+// the section an Action sorts into on Today's Groups view (actionCategoryKey)
+function categoryKey(cat: unknown): string {
+  return typeof cat === 'string' && categoryOf(cat) ? cat : '__other__';
+}
+function deviceTz(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
 }
 
 // this phone's id, for screens that build a focus record themselves (the focus block's Start)

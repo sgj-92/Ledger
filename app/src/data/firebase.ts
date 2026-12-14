@@ -100,6 +100,30 @@ export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Sto
   }, onErr);
 }
 
+// A whole small collection, live, with each record's id (the sheet's pick lists:
+// ledger_sj, ledger_weeks, ledger_priorities, ledger_matters, ledger_conversations)
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations';
+export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void, onErr: OnErr): Stop {
+  return onSnapshot(collection(db(), name), (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })));
+  }, onErr);
+}
+
+// An Action's private updates: its notes and the facts Ledger records (ledger_action_updates)
+export interface RawUpdate { id: string; type: string; actorRole?: string; text?: string | null; metadata?: Record<string, unknown>; at: number }
+export function watchActionUpdates(uid: string, actionId: string, cb: (list: RawUpdate[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_action_updates'), where('ownerUid', '==', uid), where('actionId', '==', actionId));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => {
+      const x = d.data({ serverTimestamps: 'estimate' }) as { type?: string; actorRole?: string; text?: string | null; metadata?: Record<string, unknown>;
+        createdAt?: { toMillis?: () => number } | string };
+      const c = x.createdAt;
+      const at = c && typeof c === 'object' && typeof c.toMillis === 'function' ? c.toMillis() : typeof c === 'string' ? Date.parse(c) || Date.now() : Date.now();
+      return { id: d.id, type: String(x.type || ''), actorRole: x.actorRole, text: x.text ?? null, metadata: x.metadata || {}, at };
+    }));
+  }, onErr);
+}
+
 export type { Presets, FocusDoc };
 
 // ---- writes ----
@@ -149,13 +173,65 @@ export async function cleanupPins(actionId: string): Promise<void> {
   } catch { /* best effort, as on the web */ }
 }
 
+// a private note on an Action (Ledger's auSend): the owner's words, never a state change
+export async function addActionNote(uid: string, actionId: string, text: string): Promise<void> {
+  const ref = doc(collection(db(), 'ledger_action_updates'));
+  await queued(setDoc(ref, {
+    actionId, ownerUid: uid, type: 'comment', actorUid: uid, actorRole: 'owner', text: text.trim().slice(0, 500),
+    metadata: {}, createdAt: serverTimestamp(),
+  }));
+}
+
+// the Action's own checklist, saved at each tick (saveActionChecklist)
+export async function saveChecklist(actionId: string, items: unknown[]): Promise<void> {
+  await queued(updateDoc(doc(db(), 'ledger_commitments', actionId), { checklist: items }));
+}
+
+// Pin now: Ledger's server sends it to his devices (onPinCreated)
+export async function createPin(uid: string, text: string, actionId: string | null, date: string | null): Promise<void> {
+  await queued(setDoc(doc(collection(db(), 'ledger_pins')), {
+    ownerUid: uid, text: text.slice(0, 500), note: '', linkedActionId: actionId, linkedDate: date,
+    createdAt: new Date().toISOString(), status: 'pending', sentAt: null,
+  }));
+}
+
+export async function deleteAction(actionId: string): Promise<void> {
+  await queued(deleteDoc(doc(db(), 'ledger_commitments', actionId)));
+}
+// Undo: the record put back as it was, under the same id
+export async function restoreAction(a: Action): Promise<void> {
+  const { id, ...rest } = a;
+  await queued(setDoc(doc(db(), 'ledger_commitments', id), rest));
+}
+
+// reminders go off in the timezone he's in (saveRemindCfg brings the device's along)
+export async function ensureReminderTz(tz: string): Promise<void> {
+  try {
+    const snap = await getDoc(doc(db(), 'ledger_meta', 'reminders'));
+    const cur = snap.data() as { tz?: string } | undefined;
+    if (cur && cur.tz === tz) return;
+    await queued(setDoc(doc(db(), 'ledger_meta', 'reminders'), { tz, updatedAt: new Date().toISOString() }, { merge: true }));
+  } catch { /* the server falls back to its own zone */ }
+}
+
+// leaving a category gives up its place in that section's order on its day (dropFromGroupOrder)
+export async function dropGroupOrder(dateStr: string, key: string, actionId: string): Promise<void> {
+  try {
+    const ref = doc(db(), 'ledger_plans', dateStr);
+    const snap = await getDoc(ref);
+    const go = (snap.data() as { groupOrder?: Record<string, string[]> } | undefined)?.groupOrder;
+    if (!go || !Array.isArray(go[key]) || !go[key].includes(actionId)) return;
+    await queued(updateDoc(ref, { ['groupOrder.' + key]: go[key].filter((x) => x !== actionId) }));
+  } catch { /* the order is a hint; a stale one is harmless */ }
+}
+
 export async function writeFocus(d: FocusDoc): Promise<void> {
   await queued(setDoc(doc(db(), 'ledger_meta', 'currentFocus'), d));
 }
 
 // One field of the day's plan record, replaced as a whole; every other field stays. A day
 // with no plan yet starts from the web's base record.
-async function setPlanField(dateStr: string, plan: Plan | null, field: string, value: unknown): Promise<void> {
+export async function setPlanField(dateStr: string, plan: Plan | null, field: string, value: unknown): Promise<void> {
   const ref = doc(db(), 'ledger_plans', dateStr);
   if (plan) await queued(updateDoc(ref, { [field]: value }));
   else await queued(setDoc(ref, { restDay: false, trainingTypes: [], meals: [], [field]: value }));

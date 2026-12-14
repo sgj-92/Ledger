@@ -33,7 +33,7 @@ export default function Index() {
 
 function Today() {
   const store = useStore();
-  const { today, actions, plan, presets, focus, sessionTypes, events, backlog, loaded, error, toggle } = store;
+  const { today, actions, plan, presets, focus, sessionTypes, events, backlog, loaded, error, toggle, notice, clearNotice } = store;
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const [mode, setMode] = useState<'overview' | 'flow'>('overview');
   const now = useNow(1000);
@@ -180,6 +180,7 @@ function Today() {
         )}
       </ScrollView>
       <Toast msg={toast} onDone={() => setToast(null)} />
+      {!toast ? <Toast msg={notice} onDone={clearNotice} /> : null}
     </SafeAreaView>
   );
 }
