@@ -61,6 +61,9 @@ from `index.html` into `app/src/core/` and unit-tested.
     value;
   - the plan's other fields are never touched;
   - a day with no plan yet starts from Ledger's base record.
+- **Saving never waits for the server** (2026-12-14). Firestore shows a write on the phone
+  at once and keeps it until the server has it, so a sheet closes as soon as you save, the
+  way Ledger's web app does. A write the server refuses shows one "Couldn't save" alert.
 - **Not loaded before the role check:** no owner data is read until `ledger_users/<uid>`
   says `owner`. Anyone else sees "Ledger Native is the owner's Today" and can sign out.
 - **What it reads:**

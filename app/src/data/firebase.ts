@@ -15,6 +15,7 @@ import {
   updateDoc, where, writeBatch,
 } from '@react-native-firebase/firestore';
 import * as Application from 'expo-application';
+import { Alert } from 'react-native';
 
 import { Action, FocusDoc, MorningPrimeRecord, Plan, Presets } from '../core/types';
 import { TimelineEvent } from '../core/actions';
@@ -102,6 +103,21 @@ export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Sto
 export type { Presets, FocusDoc };
 
 // ---- writes ----
+//
+// Firestore applies a write on the phone at once (the listeners see it straight away) and
+// keeps it, across restarts, until the server has it. Its promise only settles when the
+// server answers, which can take a long time on a weak connection, so nothing here waits for
+// that: a write is queued and the call returns, the way Ledger's web app saves. A write the
+// server refuses is said once, in an alert.
+let lastAlert = 0;
+function queued(p: Promise<unknown>): Promise<void> {
+  p.catch(() => {
+    if (Date.now() - lastAlert < 10000) return;
+    lastAlert = Date.now();
+    Alert.alert('Couldn’t save', 'Ledger didn’t accept the last change. Check it in Ledger, and try again.');
+  });
+  return Promise.resolve();
+}
 
 // An Action change: the changed fields only (updateDoc keeps every other field), and its
 // timeline facts in the same batch, as ledger_action_updates' rules expect them.
@@ -116,12 +132,12 @@ export async function saveActionChange(uid: string, actionId: string, patch: Rec
       metadata: { order: i, ...e.metadata }, createdAt: serverTimestamp(),
     });
   });
-  await b.commit();
+  await queued(b.commit());
 }
 
 export async function createAction(item: Omit<Action, 'id'>): Promise<string> {
   const ref = doc(collection(db(), 'ledger_commitments'));
-  await setDoc(ref, item);
+  await queued(setDoc(ref, item));
   return ref.id;
 }
 
@@ -134,15 +150,15 @@ export async function cleanupPins(actionId: string): Promise<void> {
 }
 
 export async function writeFocus(d: FocusDoc): Promise<void> {
-  await setDoc(doc(db(), 'ledger_meta', 'currentFocus'), d);
+  await queued(setDoc(doc(db(), 'ledger_meta', 'currentFocus'), d));
 }
 
 // One field of the day's plan record, replaced as a whole; every other field stays. A day
 // with no plan yet starts from the web's base record.
 async function setPlanField(dateStr: string, plan: Plan | null, field: string, value: unknown): Promise<void> {
   const ref = doc(db(), 'ledger_plans', dateStr);
-  if (plan) await updateDoc(ref, { [field]: value });
-  else await setDoc(ref, { restDay: false, trainingTypes: [], meals: [], [field]: value });
+  if (plan) await queued(updateDoc(ref, { [field]: value }));
+  else await queued(setDoc(ref, { restDay: false, trainingTypes: [], meals: [], [field]: value }));
 }
 
 export function savePrime(dateStr: string, plan: Plan | null, rec: MorningPrimeRecord): Promise<void> {
