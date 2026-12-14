@@ -1,7 +1,8 @@
-// Morning Prime: Plan and Move. The intention, key tasks and the focus block are done here;
-// the steps with their own records elsewhere (meals, the plan review, the Comms sweep,
-// weighing in, the photo) open in Ledger. Completion is earned when both halves are
-// resolved — never asserted by tapping.
+// Morning Prime: Plan and Move. The intention, key tasks, the focus block, meals, the Comms
+// sweep and the weigh-in are done here; the plan review and the body photo open in Ledger.
+// A step can wait for later (it becomes one of today's Actions), be skipped, or the whole of
+// Prime skipped for the day. Completion is earned when both halves are resolved — never
+// asserted by tapping.
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -9,12 +10,13 @@ import { router } from 'expo-router';
 import { useStore } from '../data/store';
 import { Button, SectionHead, SheetHead, Tick } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
-import { checkPatch, ItemState, NATIVE_STEP_KEYS, primeState, SectionState, savePatch, skipPatch } from '../core/prime';
+import { checkPatch, ItemState, NATIVE_STEP_KEYS, primeState, SectionState, savePatch, skipDayPatch, skipPatch, unresolvedSteps, unskipDayPatch } from '../core/prime';
+import { relativeDayLabel } from '../core/dates';
 import { openPrimeStepInLedger } from '../data/links';
 import { focusForPrime } from '../core/focus';
 
 export default function Prime() {
-  const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus } = useStore();
+  const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say } = useStore();
   const [draft, setDraft] = useState<string | null>(null);
   const [skipMode, setSkipMode] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,6 +34,8 @@ export default function Prime() {
     if (k === 'keys') { router.push('/keys'); return; }
     if (k === 'focusBlock') { router.push('/focus-block'); return; }
     if (k === 'sweep') { router.push('/sweep'); return; }
+    if (k === 'meals') { router.push('/meals'); return; }
+    if (k === 'weighIn') { router.push('/weigh-in'); return; }
     openPrimeStepInLedger(k);
   }
 
@@ -46,6 +50,24 @@ export default function Prime() {
 
   const remaining = st.total - st.resolved;
 
+  // part now, the rest later: what's left becomes today's Actions, and Prime closes
+  async function finishLater() {
+    const steps = unresolvedSteps(st).map((x) => ({ section: x.section, item: x.item }));
+    setBusy(true);
+    try {
+      await sendLater(steps, { intention: st.intention.trim(), completedAt: st.completedAt || now() });
+      setDraft(null);
+      router.back();
+      say('Morning Prime closed · ' + steps.length + ' step' + (steps.length === 1 ? '' : 's') + ' added to today');
+    } finally { setBusy(false); }
+  }
+  // not today at all: every open step skipped, and Prime closed; Undo takes back only that
+  async function skipDay() {
+    await patchPrime(skipDayPatch(st, rec, now()));
+    router.back();
+    say('Morning Prime skipped today', () => { patchPrime(unskipDayPatch({ ...rec, ...skipDayPatch(st, rec, now()) })); });
+  }
+
   function rows(sec: SectionState) {
     return sec.items.map((x) => (
           <StepRow
@@ -53,6 +75,9 @@ export default function Prime() {
             onTick={() => { if (!x.fromRecord) patchPrime(checkPatch(rec, x.section, x.item.id, !x.done, now())); }}
             onOpen={() => open(x)}
             onSkip={(on) => patchPrime(skipPatch(rec, x.item.id, on, now()))}
+            onLater={() => { sendLater([{ section: x.section, item: x.item }]); say('Added to today · ' + x.item.label); }}
+            onUnlater={() => undoLater(x.item.id)}
+            today={today}
           />
     ));
   }
@@ -79,9 +104,14 @@ export default function Prime() {
         {rows(st.move)}
 
         <Button title={st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime'} onPress={save} disabled={busy} style={{ marginTop: S[7] }} />
-        {!st.completedAt && remaining ? (
-          <Button title={skipMode ? 'Done skipping' : 'Skip a step for today'} kind="link" onPress={() => setSkipMode(!skipMode)} style={{ marginTop: S[2] }} />
+        {!st.complete ? (
+          <Button title="Finish the rest later" kind="quiet" onPress={finishLater} disabled={busy} style={{ marginTop: S[3] }} />
         ) : null}
+        {!st.completedAt && remaining ? (
+          <Button title={skipMode ? 'Done' : 'Later or skip a step'} kind="link" onPress={() => setSkipMode(!skipMode)} style={{ marginTop: S[2] }} />
+        ) : null}
+        {!st.completedAt && !st.complete ? <Button title="Skip Morning Prime today" kind="link" onPress={skipDay} /> : null}
+        {st.skippedDay ? <Button title="Undo skipping today" kind="quiet" onPress={() => patchPrime(unskipDayPatch(rec))} style={{ marginTop: S[3] }} /> : null}
         {!st.completedAt ? (
           <Button
             title={primeFocused ? 'Clear it as my focus' : 'Make it my focus now'} kind="link"
@@ -93,11 +123,13 @@ export default function Prime() {
   );
 }
 
-function StepRow({ x, skipMode, onTick, onOpen, onSkip }: {
+function StepRow({ x, skipMode, onTick, onOpen, onSkip, onLater, onUnlater, today }: {
   x: ItemState; skipMode: boolean; onTick: () => void; onOpen: () => void; onSkip: (on: boolean) => void;
+  onLater: () => void; onUnlater: () => void; today: string;
 }) {
   const here = !!x.item.key && NATIVE_STEP_KEYS.includes(x.item.key);
-  const value = x.skipped ? 'Skipped today' : x.later ? 'Later today' : x.value;
+  const la = x.laterAction;
+  const value = x.skipped ? 'Skipped today' : x.later ? (la && la.date !== today ? 'Later · ' + relativeDayLabel(la.date, today) : 'Later today') : x.value;
   const opens = x.linked && x.item.key !== 'intention';
   return (
     <View style={[s.row, x.skipped && { opacity: 0.6 }]}>
@@ -120,8 +152,13 @@ function StepRow({ x, skipMode, onTick, onOpen, onSkip }: {
       </Pressable>
       {x.skipped ? (
         <Pressable accessibilityRole="button" accessibilityLabel={'Undo skip: ' + x.item.label} hitSlop={10} onPress={() => onSkip(false)}><Text style={s.small}>Undo</Text></Pressable>
+      ) : x.later ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={'Undo later: ' + x.item.label} hitSlop={10} onPress={onUnlater}><Text style={s.small}>Undo</Text></Pressable>
       ) : skipMode && !x.resolved ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={'Skip ' + x.item.label + ' for today'} hitSlop={10} onPress={() => onSkip(true)}><Text style={s.small}>Skip</Text></Pressable>
+        <View style={{ flexDirection: 'row', gap: S[3] }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Do ' + x.item.label + ' later today'} hitSlop={8} onPress={onLater}><Text style={s.small}>Later</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Skip ' + x.item.label + ' for today'} hitSlop={8} onPress={() => onSkip(true)}><Text style={s.small}>Skip</Text></Pressable>
+        </View>
       ) : opens ? <Text style={{ color: C.text3, fontSize: 20 }}>›</Text> : null}
     </View>
   );

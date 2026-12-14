@@ -1,4 +1,5 @@
 // Today: the focus now, the focus block, Morning Prime and the day's Actions.
+import { useOpenAction } from '../ui/openAction';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -177,6 +178,7 @@ function Today() {
 }
 
 function Row({ c, seq, onTick, focusId }: { c: Action; seq?: number; onTick: (c: Action) => void; focusId: string | null }) {
+  const openAction = useOpenAction();
   const done = c.status === 'completed';
   const cat = categoryOf(c.category);
   const meta = [c.isKeyTask ? '★ Key task' : '', c.time ? String(c.time) + (c.durationMin ? ' · ' + fmtDuration(Number(c.durationMin)) : '') : '', cat ? cat.label : '']
@@ -189,7 +191,7 @@ function Row({ c, seq, onTick, focusId }: { c: Action; seq?: number; onTick: (c:
       <Pressable
         accessibilityRole="button"
         accessibilityHint="Opens the Action"
-        onPress={() => router.push({ pathname: '/action/[id]', params: { id: c.id } })}
+        onPress={() => openAction(c)}
         style={({ pressed }) => [{ flex: 1, paddingVertical: S[3] }, pressed && { opacity: 0.6 }]}
       >
         <Text style={[T.body, done && s.doneText]} numberOfLines={3}>{(seq ? seq + '. ' : '') + c.title}</Text>

@@ -1,6 +1,7 @@
 // Today's Flow: the day on a line. Actions and training in the day's order, the calendar's
 // events in their places (read only), the focus block's band, free time and where now is.
 // The rules are in core/flow.ts (a port of index.html's renderFlow); this only draws them.
+import { useOpenAction } from './openAction';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -52,6 +53,7 @@ export function FlowView({ flow, intention, actions, focusId, onTick }: {
 }
 
 function Row({ r, actions, focusId, onTick }: { r: FlowRow; actions: Action[]; focusId: string | null; onTick: (c: Action) => void }) {
+  const openAction = useOpenAction();
   if (r.kind === 'now') {
     return (
       <View style={s.line} accessibilityLabel={'Now, ' + r.time}>
@@ -111,7 +113,7 @@ function Row({ r, actions, focusId, onTick }: { r: FlowRow; actions: Action[]; f
   const meta = [r.time && r.dur ? timeRangeLabel(r.time, r.dur) : r.dur ? fmtDuration(r.dur) : '',
     isAction ? (categoryOf(r.c.category)?.label || '') : 'Training'].filter(Boolean).join(' · ');
   const isFocus = isAction && focusId === r.c.id;
-  const open = () => (isAction ? router.push({ pathname: '/action/[id]', params: { id: r.c.id } }) : openInLedger({ mode: 'flow' }));
+  const open = () => (isAction ? openAction(r.c) : openInLedger({ mode: 'flow' }));
   return (
     <View style={s.line}>
       <Text style={s.time}>{r.time || ''}</Text>

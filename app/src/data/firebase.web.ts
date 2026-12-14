@@ -84,8 +84,17 @@ export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) =
   const f = cb as unknown as L<FocusDoc | null>;
   subs.focus.add(f); setTimeout(() => f(focus), 0); return () => subs.focus.delete(f);
 }
-export function watchDaySessions(_d: string, cb: (types: string[]) => void): () => void {
-  setTimeout(() => cb(['weight']), 0); return () => {};
+export interface Session { id: string; type: string; date: string; [k: string]: unknown }
+let sessions: Session[] = /empty/.test(q) ? [] : [{ id: 's-w', type: 'weight', date: T0, weightKg: 82.4, activityTime: '07:05', notes: '', createdAt: iso }];
+const sesSubs = new Set<() => void>();
+export function watchDaySessions(_d: string, cb: (list: Session[]) => void): () => void {
+  const f = () => cb(sessions.filter((x) => x.date === T0));
+  sesSubs.add(f); setTimeout(f, 0); return () => sesSubs.delete(f);
+}
+export async function saveSession(id: string | null, rec: Record<string, unknown>): Promise<string> {
+  const nid = id || 's' + Date.now();
+  sessions = [...sessions.filter((x) => x.id !== nid), { ...(rec as object), id: nid } as Session]; sesSubs.forEach((f) => f());
+  return nid;
 }
 
 export function watchCalendarDay(_d: string, cb: (events: unknown[]) => void): () => void {

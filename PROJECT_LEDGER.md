@@ -3192,9 +3192,10 @@ with waiting/blocked words, any day from the calendar, time, duration and Remind
 checklist, category, S&J, Moves, goal and links, private updates, Pin now and Delete (Undo on
 Today). Done on a conversation's Action now asks what happens next, right there; a matter's
 logs the movement. The Comms sweep and Replies work here too (Prime's sweep step, Replies'
-sheet, ticking Replies off). Settings → Check for updates if it hasn't arrived. Next: the
-remaining Prime steps (meals, plan review, weigh-in, photo), Later and skip, and logging
-training, natively; then Plan.
+sheet, ticking Replies off). Morning Prime's meals and weigh-in, Later for a step, "Finish
+the rest later" and "Skip Morning Prime today" happen here too. Settings → Check for updates
+if it hasn't arrived. Next: the plan review and logging training natively; photos (body
+photo, Action photos and files) need one more native build; then Plan.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3538,6 +3539,10 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: Prime's meals, weigh-in, Later and skipping the day**
+  (`app/src/core/meals.ts`, tested; `prime.ts`). The food plan with ticks that keep the food
+  diary in step, the weigh-in session, Later as Ledger's Prime Actions (which open their step
+  and tick themselves off), and skipping the day with Undo. Ships as an update.
 - (2026-12-14) — **Ledger Native: the full Action sheet**, in Ledger's order and with its
   rules (`app/src/core/sheet.ts`, tested): status, day, time, duration, reminder, checklist,
   category, S&J, Moves, goal, links, minimum version, private updates and notes, focus, Pin

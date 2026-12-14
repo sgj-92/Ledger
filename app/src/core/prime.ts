@@ -120,7 +120,7 @@ export function routineEvidence(key: string, f: PrimeFacts): Evidence | null {
 
 const RECORD_KEYS = ['meals', 'keys', 'plan', 'intention', 'sweep', 'focusBlock', 'weighIn', 'bodyPhoto'];
 // Steps this app does itself; the other record steps open in Ledger.
-export const NATIVE_STEP_KEYS = ['intention', 'keys', 'focusBlock', 'sweep'];
+export const NATIVE_STEP_KEYS = ['intention', 'keys', 'focusBlock', 'sweep', 'meals', 'weighIn'];
 
 export interface ItemState {
   item: RoutineItem;
@@ -233,4 +233,62 @@ export function savePatch(st: PrimeState, intention: string, nowIso: string): Pa
 // and a fresh updatedAt (patchMorningPrime in index.html).
 export function mergedPrime(plan: Plan | null, patch: Partial<MorningPrimeRecord>, nowIso: string): MorningPrimeRecord {
   return { ...mp(plan), ...patch, updatedAt: nowIso };
+}
+
+// ---- a step for later (index.html primeSendLater, primeUndoLater, reconcilePrimeLater) ----
+// The step becomes one of the day's Actions ("Prime · <step>"); Morning Prime notes it in
+// later.{item id}. The step is done once its Action is, and doing the step ticks the Action.
+const PRIME_LATER_CATEGORY: Record<string, string> = { sweep: 'communicate' };
+export function primeLaterActionId(dateStr: string, itemId: string): string {
+  return 'prime-' + dateStr + '-' + String(itemId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+}
+export function primeLaterAction(dateStr: string, section: Section, item: RoutineItem, existing: Action | null, nowIso: string): { id: string; record: Omit<Action, 'id'>; isNew: boolean } {
+  const id = primeLaterActionId(dateStr, item.id);
+  if (existing) { const { id: _x, ...rest } = existing; return { id, record: { ...rest, status: 'planned' }, isNew: false }; }
+  return {
+    id, isNew: true,
+    record: {
+      date: dateStr, originalDate: dateStr, title: ('Prime · ' + String(item.label || 'Morning Prime step')).slice(0, 200),
+      category: (item.key && PRIME_LATER_CATEGORY[item.key]) || 'personal', status: 'planned', priorityId: null, minVersion: null,
+      disruptionReason: null, sourceType: 'prime', primeDate: dateStr, primeSection: section === 'move' ? 'move' : 'plan', primeItem: item.id, createdAt: nowIso,
+    },
+  };
+}
+export function laterPatch(rec: MorningPrimeRecord, dateStr: string, itemIds: string[], nowIso: string): Partial<MorningPrimeRecord> {
+  const later = { ...(rec.later || {}) }, skipped = { ...(rec.skipped || {}) };
+  itemIds.forEach((it) => { later[it] = { at: nowIso, actionId: primeLaterActionId(dateStr, it) }; delete skipped[it]; });
+  return { later, skipped };
+}
+export function undoLaterPatch(rec: MorningPrimeRecord, itemId: string): Partial<MorningPrimeRecord> {
+  const later = { ...(rec.later || {}) };
+  delete later[itemId];
+  return { later };
+}
+// the Later Actions whose steps are done another way, to tick off
+export function laterToTick(st: PrimeState): Action[] {
+  return [...st.plan.items, ...st.move.items].filter((x) => x.ownDone && x.laterAction && x.laterAction.status !== 'completed').map((x) => x.laterAction as Action);
+}
+// "Finish the rest later": what's unresolved goes to later, and Prime closes
+export function unresolvedSteps(st: PrimeState): ItemState[] {
+  return [...st.plan.items, ...st.move.items].filter((x) => !x.resolved);
+}
+
+// ---- skipping the whole of it for today (2026-11-15) ----
+// The open steps read "Skipped today" (reason 'day'), and Prime closes; Undo takes back only
+// what this did.
+export function skipDayPatch(st: PrimeState, rec: MorningPrimeRecord, nowIso: string): Partial<MorningPrimeRecord> {
+  const skipped = { ...(rec.skipped || {}) };
+  unresolvedSteps(st).forEach((x) => { skipped[x.item.id] = { at: nowIso, reason: 'day' }; });
+  return { skipped, skippedDay: nowIso, completedAt: nowIso };
+}
+export function unskipDayPatch(rec: MorningPrimeRecord): Partial<MorningPrimeRecord> {
+  const keep: NonNullable<MorningPrimeRecord['skipped']> = {};
+  Object.keys(rec.skipped || {}).forEach((k) => { const v = rec.skipped![k]; if (!(v && v.reason === 'day')) keep[k] = v; });
+  return { skipped: keep, skippedDay: null, completedAt: null };
+}
+
+// the routine step a Prime Action stands for, while Prime still has it (primeStepOf)
+export function primeStepOf(c: Action, presets: Presets | null): RoutineItem | null {
+  if (c.sourceType !== 'prime' || !c.primeItem) return null;
+  return enabledRoutine(c.primeSection === 'move' ? 'move' : 'plan', presets).find((x) => x.id === c.primeItem) || null;
 }

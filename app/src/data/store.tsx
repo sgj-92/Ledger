@@ -9,7 +9,8 @@ import { todayStr } from '../core/dates';
 import { backlogList, categoryOf, changeAction, moveToDate, newAction, toggleDone } from '../core/actions';
 import { calEvents, CalEvent } from '../core/flow';
 import { clearedFocusDoc, focusActive, focusDoc, focusIsAction, FocusTarget, withTimer, extendTimer } from '../core/focus';
-import { mergedPrime } from '../core/prime';
+import { laterPatch, laterToTick, mergedPrime, primeLaterAction, primeState, Section, undoLaterPatch } from '../core/prime';
+import { RoutineItem } from '../core/types';
 import * as fb from './firebase';
 import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
@@ -31,6 +32,9 @@ interface Store {
   presets: Presets | null;
   focus: FocusDoc | null;
   sessionTypes: string[];
+  sessions: fb.Session[];
+  saveSession: (id: string | null, rec: Record<string, unknown>) => Promise<string>;
+  savePlanField: (field: string, value: unknown) => Promise<void>;
   events: CalEvent[];
   backlog: Action[];
   findAction: (id: string) => Action | null;
@@ -47,6 +51,9 @@ interface Store {
   extend: (min: number) => Promise<void>;
   writeFocusDoc: (d: FocusDoc) => Promise<void>;
   patchPrime: (patch: Partial<MorningPrimeRecord>) => Promise<void>;
+  // Morning Prime steps for later: each becomes a Prime Action today; extra goes in the same patch
+  sendLater: (steps: { section: Section; item: RoutineItem }[], extra?: Partial<MorningPrimeRecord>) => Promise<void>;
+  undoLater: (itemId: string) => Promise<void>;
   saveFocusBlock: (block: object | null) => Promise<void>;
   plans: Plans;
   // the Comms sweep: a change to one day's list, built on it as it is
@@ -90,7 +97,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [presets, setPresets] = useState<Presets | null>(null);
   const [focus, setFocusState] = useState<FocusDoc | null>(null);
-  const [sessionTypes, setSessionTypes] = useState<string[]>([]);
+  const [sessions, setSessions] = useState<fb.Session[]>([]);
+  const sessionTypes = useMemo(() => sessions.map((x) => String(x.type || '')), [sessions]);
   const [rawEvents, setRawEvents] = useState<unknown[]>([]);
   const [unfinished, setUnfinished] = useState<Action[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -129,7 +137,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       fb.watchPlan(today, (p) => { setPlan(p); mark('plan'); }, onErr),
       fb.watchMeta<Presets>('presets', setPresets, onErr),
       fb.watchMeta<FocusDoc>('currentFocus', setFocusState, onErr),
-      fb.watchDaySessions(today, setSessionTypes, onErr),
+      fb.watchDaySessions(today, setSessions, onErr),
       // the calendar is a nice-to-have: its errors never block Today
       fb.watchCalendarDay(today, setRawEvents, () => setRawEvents([])),
       fb.watchUnfinished((l) => { setUnfinished(l); setHave((h) => (h.unfinished ? h : { ...h, unfinished: true })); }, onErr),
@@ -312,6 +320,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await fb.savePrime(today, plan, mergedPrime(plan, patch, now()));
   }, [today, plan]);
 
+  // one field of today's plan, replaced whole (meals, training details), the rest kept
+  const savePlanField = useCallback(async (field: string, value: unknown) => {
+    await fb.setPlanField(today, plan, field, value);
+  }, [today, plan]);
+
+  const sendLater = useCallback(async (steps: { section: Section; item: RoutineItem }[], extra: Partial<MorningPrimeRecord> = {}) => {
+    const t = now(), rec = (plan && plan.morningPrime) || {};
+    for (const st of steps) {
+      const j = primeLaterAction(today, st.section, st.item, null, t);
+      const have = [...actions, ...unfinished].find((c) => c.id === j.id) || null;
+      if (have) await editAction(have, { status: 'planned' });
+      else await fb.setAction(j.id, j.record);
+    }
+    await fb.savePrime(today, plan, mergedPrime(plan, { ...laterPatch(rec, today, steps.map((x) => x.item.id), t), ...extra }, t));
+  }, [today, plan, actions, unfinished, editAction]);
+  const undoLater = useCallback(async (itemId: string) => {
+    const rec = (plan && plan.morningPrime) || {};
+    const lr = rec.later && rec.later[itemId];
+    await fb.savePrime(today, plan, mergedPrime(plan, undoLaterPatch(rec, itemId), now()));
+    const a = lr ? actions.find((c) => c.id === lr.actionId) : null;
+    if (a && a.status !== 'completed') await fb.deleteAction(a.id);
+  }, [today, plan, actions]);
+
+  // a step done another way (the sweep swept, a tick in Prime) ticks off its Later Action
+  const ticked = useRef(new Set<string>());
+  useEffect(() => {
+    if (gate !== 'ready' || !loaded) return;
+    const rec = plan && plan.morningPrime;
+    if (!rec || !rec.later || !Object.keys(rec.later).length) return;
+    const st = primeState(presets, { plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo') });
+    laterToTick(st).forEach((a) => {
+      if (ticked.current.has(a.id)) return;
+      ticked.current.add(a.id);
+      editAction(a, { status: 'completed' });
+    });
+  }, [gate, loaded, plan, presets, actions, today, sessionTypes, editAction]);
+
   const saveFocusBlock = useCallback(async (block: object | null) => {
     await fb.saveFocusBlock(today, plan, block);
   }, [today, plan]);
@@ -335,10 +380,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [uid, focus, writeFocusDoc, say]);
 
   const value = useMemo<Store>(() => ({
-    gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error,
+    gate, user, today, actions, plan, presets, focus, sessionTypes, sessions, saveSession: fb.saveSession, savePlanField, events, backlog, findAction, loaded, error,
     signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, moveTo, setFocus, setTimer, extend,
-    writeFocusDoc, patchPrime, saveFocusBlock, plans: live.current.plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
-  }), [plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
+    writeFocusDoc, patchPrime, sendLater, undoLater, saveFocusBlock, plans: live.current.plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
+  }), [sendLater, undoLater, sessions, savePlanField, plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
     addAction, moveTo, setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

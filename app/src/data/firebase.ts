@@ -87,11 +87,19 @@ export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) =
 }
 
 // the day's weigh-in and body photo: Morning Prime's Move evidence
-export function watchDaySessions(dateStr: string, cb: (types: string[]) => void, onErr: OnErr): Stop {
+export interface Session { id: string; type: string; date: string; [k: string]: unknown }
+export function watchDaySessions(dateStr: string, cb: (list: Session[]) => void, onErr: OnErr): Stop {
   const q = query(collection(db(), 'ledger_sessions'), where('date', '==', dateStr));
   return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => String((d.data() as { type?: string }).type || '')));
+    cb(snap.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as Session));
   }, onErr);
+}
+// a session record (the weigh-in, the food diary, a training log), whole, under its id
+export async function saveSession(id: string | null, rec: Record<string, unknown>): Promise<string> {
+  const ref = id ? doc(db(), 'ledger_sessions', id) : doc(collection(db(), 'ledger_sessions'));
+  const { id: _drop, ...data } = rec;
+  await queued(setDoc(ref, data));
+  return ref.id;
 }
 
 // the day's calendar events, written by Ledger's server (ledger_calendar_days, read only)

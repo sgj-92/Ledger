@@ -25,20 +25,21 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Tick off** | The 44pt circle. A haptic, then a toast with Undo. |
 | **The Action sheet** (in full, 2026-12-14) | As Ledger's, in Ledger's order: the Action and why it matters (with "Suggested by Claude"); Status (not started, in progress, waiting or blocked with a few words, done; for a past day, disrupted with a reason, or not done); Scheduled for (quick days, or any day from iOS's calendar) and key task; Time, Duration and Remind me (at its time, 10 minutes before, or any time); where it came from; its own checklist (ticks, edits and additions save as you make them; paste several lines for several items); Category; Smith & Johnson with client and who it's with; Moves; Goal, Part of (matter), Conversation and Minimum version; the private updates, with a note box; then focus with a timer, Pin now and Delete (with Undo on Today). Save at the foot; Cancel asks before throwing changes away. Photos and files on an Action are not here yet. |
 | **Add to today** | A title and its kind. Claude's why line follows from the server, as for any new Action. |
-| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, choosing key tasks and the focus block happen here. Save completes it only when every step is resolved. |
+| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals and the weigh-in happen here. Save completes it only when every step is resolved. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
 | **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens Ledger to log it. |
 | **The Backlog** (2026-12-14) | A row on Today when anything from earlier days is unfinished, opening the Backlog: oldest first, each with its kind, its state (waiting, disrupted, not done) and how old it is. **Today** moves the one record to today (something not done is planned again); the circle ticks it off; tapping it opens the Action sheet. What you tick or move stays in place until the sheet closes. |
 | **Finishing a conversation's or a matter's Action** (2026-12-14) | Done on an Action in a conversation logs it there, then asks what happens next, as Ledger does: waiting on them, waiting on someone else (who?), no action, or the matter complete, with an optional follow-up day; "Leave as it is" changes nothing more. Done on one in a matter logs the movement on the matter. |
 | **The Comms sweep and Replies** (2026-12-14) | Morning Prime's sweep step, and "Sweep your channels" on the Replies Action, open the sweep as Ledger has it: his channels (choosing one counts it as gone through), a name and return (or "Name — channel", or a pasted list), the list by channel with what's carried from earlier days, and Done sweeping. A name tapped offers Star, Make an Action, Move to Comms, Keep in touch and Remove. "Edit channels" changes his list. The Replies Action follows the list as in Ledger, and ticking it off marks everyone on it replied. |
+| **Morning Prime's own steps** (2026-12-14) | Plan main meals (the day's food plan: add one or several, tap one to change it, tick one eaten, which writes it into the day's food diary as Ledger does, or "No meals to plan today"); Toilet & weigh-in (kg, the time and a note). A Prime Action on Today ("Prime · …", from "Later") opens its step. "Later or skip a step" puts a step on Today as an Action, or skips it; "Finish the rest later" does that for every step left; "Skip Morning Prime today" skips the day, with Undo. A Later step's Action ticks itself off when the step is done. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- The Morning Prime steps that have their own records: meals, the plan review, the weigh-in
-  and the body photo.
-- "Later" for a Prime step, and skipping the whole of Prime for the day.
+- Two Morning Prime steps: the plan review and the body photo.
+- Logging training from Flow.
+- Photos and files on an Action.
 - Everything outside Today.
 
 ## 3. The data contract
@@ -95,6 +96,12 @@ from `index.html` into `app/src/core/` and unit-tested.
   replied to, reopened by a later name, removed when the list empties. Move to Comms makes a
   `ledger_conversations` record (Needs me); Keep in touch a `ledger_people` one (every two
   weeks); Edit channels sets `ledger_meta/presets.sweepChannels`.
+- **Morning Prime's steps** (as Ledger's): meals are the plan's `meals` (and
+  `mealsAcknowledged` for "No meals to plan today"); a meal ticked eaten adds its line to the
+  day's `nutrition` session (`foodDiary`, `planMealLines`) and unticking takes it out again.
+  The weigh-in is a `weight` session (`weightKg`, `activityTime`, `notes`). Later writes
+  `morningPrime.later` and one `prime-<date>-<step>` Action per step; skipping the day writes
+  `skipped` (reason `day`), `skippedDay` and `completedAt`, and Undo takes only those out.
 - **Also read:** the plans of the last 14 days and today (the sweep's carried names), and
   `ledger_people` while the sweep is open.
 - **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,

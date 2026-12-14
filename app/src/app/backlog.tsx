@@ -1,6 +1,7 @@
 // The Backlog: unfinished Actions from earlier days, oldest first. Bring one to today (the
 // one record moves; nothing is copied), tick it off, or open it. What you tick or move stays
 // in its place until the sheet closes, as in Ledger, so the list never jumps under you.
+import { useOpenAction } from '../ui/openAction';
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -79,6 +80,7 @@ function List() {
 }
 
 function Row({ c, today, onTick, onToday }: { c: Action; today: string; onTick: (c: Action) => void; onToday: (c: Action) => void }) {
+  const openAction = useOpenAction();
   const done = c.status === 'completed';
   const moved = c.date >= today;
   const cat = categoryOf(c.category);
@@ -93,7 +95,7 @@ function Row({ c, today, onTick, onToday }: { c: Action; today: string; onTick: 
       </View>
       <Pressable
         accessibilityRole="button" accessibilityHint="Opens the Action"
-        onPress={() => router.push({ pathname: '/action/[id]', params: { id: c.id } })}
+        onPress={() => openAction(c)}
         style={({ pressed }) => [{ flex: 1, paddingVertical: S[3] }, pressed && { opacity: 0.6 }]}
       >
         <Text style={[T.body, done && s.doneText]} numberOfLines={3}>{c.title}</Text>
