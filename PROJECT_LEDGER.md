@@ -3175,11 +3175,6 @@ Owner: Shaun (once Xcode Cloud's build is in TestFlight)
 - long-press the Lock Screen → Customise → Lock Screen → add **Ledger → Intention**;
 - set a focus with no timer: it stays on the Lock Screen until it's done or cleared.
 
-Owner: Shaun (two things, once)
-**Ledger Native ships itself** (`docs/NATIVE_EXPO.md` §6):
-- add an Expo access token as the Ledger repo's GitHub secret `EXPO_TOKEN`;
-- send Claude the app's Apple ID (App Store Connect → Ledger Native → App Information).
-
 Owner: Shaun (on the Mac, once)
 **Ledger Native: one build for the Lock Screen** (`docs/NATIVE_EXPO.md` §7). Flow, the Backlog
 and the Lock Screen are on `main`. The widget is a new app extension, so this needs one build

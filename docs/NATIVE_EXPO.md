@@ -144,11 +144,9 @@ Most changes reach the phone without a new build, as aCcountable's do.
 - **The plist on EAS:** the `eas-build-pre-install` script copies the file variable
   `GOOGLE_SERVICES_PLIST` to `./GoogleService-Info.plist`. The config, and so the
   fingerprint, is then the same on the Mac, on EAS and in GitHub.
-- **Shaun, once:**
-  - add an Expo access token as the Ledger repository's secret `EXPO_TOKEN`. Until then the
-    workflow only warns;
-  - for automatic TestFlight submissions, give Claude the app's Apple ID: App Store Connect
-    → the app → App Information → Apple ID. It goes in `eas.json` as `ascAppId`.
+- **Set up (2026-12-14):** the Ledger repository has the secret `EXPO_TOKEN` (an Expo
+  personal access token, `ledger-github`), and `eas.json` has the app's Apple ID as
+  `ascAppId`, so TestFlight builds started here submit themselves.
 
 ## 7. The Lock Screen (2026-12-14)
 
