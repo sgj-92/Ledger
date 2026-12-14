@@ -13,6 +13,9 @@ import { mergedPrime } from '../core/prime';
 import * as fb from './firebase';
 import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
+import { router } from 'expo-router';
+import { matterLogPatch } from '../core/comms';
+import { Matter } from '../core/sheet';
 import { ToastMsg } from '../ui/parts';
 
 export type Gate = 'loading' | 'signedOut' | 'checking' | 'notOwner' | 'ready';
@@ -144,7 +147,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const events = useMemo(() => calEvents(rawEvents), [rawEvents]);
   const backlog = useMemo(() => backlogList(unfinished, today), [unfinished, today]);
-  const findAction = useCallback((id: string) => actions.find((c) => c.id === id) || unfinished.find((c) => c.id === id) || null,
+  // every Action seen this session, as last saved here: one finished from the Backlog leaves
+  // both lists, but a sheet or row still showing it needs its latest state
+  const seen = useRef<Record<string, Action>>({});
+  useEffect(() => { [...unfinished, ...actions].forEach((c) => { seen.current[c.id] = c; }); }, [actions, unfinished]);
+  const remember = (c: Action, patch: Record<string, unknown>) => { seen.current[c.id] = { ...c, ...patch } as Action; };
+  const findAction = useCallback((id: string) => actions.find((c) => c.id === id) || unfinished.find((c) => c.id === id) || seen.current[id] || null,
     [actions, unfinished]);
 
   const uid = user ? user.uid : '';
@@ -155,17 +163,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await fb.writeFocus(d);
   }, []);
 
+  // Done on an Action that belongs to a conversation asks what happens next (the next-step
+  // sheet logs it there); one in a matter logs the movement (afterLinkedCompletion)
+  const afterLinked = useCallback((c: Action) => {
+    if (c.conversationId) {
+      // after the sheet that completed it has closed
+      setTimeout(() => router.push({ pathname: '/next-step', params: { action: c.id, conv: String(c.conversationId), title: c.title } }), 450);
+    } else if (c.matterId) {
+      const id = String(c.matterId);
+      fb.getRecord<Matter>('ledger_matters', id).then((m) => { if (m) fb.patchRecord('ledger_matters', id, matterLogPatch(m, 'done', c.title, now())); });
+    }
+  }, []);
+
   const toggle = useCallback(async (c: Action) => {
     const ch = toggleDone(c);
+    remember(c, ch.patch);
     await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
     if (ch.patch.status === 'completed') {
       fb.cleanupPins(c.id);
       if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
+      afterLinked(c);
     }
-  }, [uid, focus, writeFocusDoc]);
+  }, [uid, focus, writeFocusDoc, afterLinked]);
 
   const editAction = useCallback(async (c: Action, changes: Partial<Action>) => {
     const ch = changeAction(c, changes);
+    remember(c, ch.patch);
     await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
     // leaving a section gives up its place in that section's order (the web's dropFromGroupOrder)
     if ('category' in ch.patch) fb.dropGroupOrder(c.date, categoryKey(c.category), c.id);
@@ -174,8 +197,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (ch.patch.status === 'completed') {
       fb.cleanupPins(c.id);
       if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
+      afterLinked({ ...c, ...ch.patch } as Action);
     }
-  }, [uid, focus, writeFocusDoc]);
+  }, [uid, focus, writeFocusDoc, afterLinked]);
 
   const addAction = useCallback(async (title: string, extra: Partial<Action> = {}) => {
     await fb.createAction(newAction(today, title, now(), extra));

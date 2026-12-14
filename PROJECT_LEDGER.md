@@ -3190,8 +3190,9 @@ Owner: Shaun (try it; it arrives as an update)
 **Ledger Native: the full Action sheet** (`docs/NATIVE_EXPO.md` §2). Tap any Action: status
 with waiting/blocked words, any day from the calendar, time, duration and Remind me, its
 checklist, category, S&J, Moves, goal and links, private updates, Pin now and Delete (Undo on
-Today). Settings → Check for updates if it hasn't arrived. Next: finishing Replies,
-conversation and matter Actions, and the remaining Prime steps, natively; then Plan.
+Today). Done on a conversation's Action now asks what happens next, right there; a matter's
+logs the movement. Settings → Check for updates if it hasn't arrived. Next: Replies and the
+remaining Prime steps, natively; then Plan.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through

@@ -49,8 +49,8 @@ describe('tick off', () => {
   });
   test('sweep, conversation and matter Actions finish in Ledger', () => {
     expect(completesInLedger(A('1', { sourceType: 'sweep' }))).toMatch(/sweep/);
-    expect(completesInLedger(A('1', { conversationId: 'c' }))).toMatch(/conversation/);
-    expect(completesInLedger(A('1', { matterId: 'm' }))).toMatch(/matter/);
+    expect(completesInLedger(A('1', { conversationId: 'c' }))).toBeNull();
+    expect(completesInLedger(A('1', { matterId: 'm' }))).toBeNull();
     expect(completesInLedger(A('1'))).toBeNull();
     expect(completesInLedger(A('1', { sourceType: 'sweep', status: 'completed' }))).toBeNull();
   });

@@ -30,13 +30,12 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
 | **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens Ledger to log it. |
 | **The Backlog** (2026-12-14) | A row on Today when anything from earlier days is unfinished, opening the Backlog: oldest first, each with its kind, its state (waiting, disrupted, not done) and how old it is. **Today** moves the one record to today (something not done is planned again); the circle ticks it off; tapping it opens the Action sheet. What you tick or move stays in place until the sheet closes. |
+| **Finishing a conversation's or a matter's Action** (2026-12-14) | Done on an Action in a conversation logs it there, then asks what happens next, as Ledger does: waiting on them, waiting on someone else (who?), no action, or the matter complete, with an optional follow-up day; "Leave as it is" changes nothing more. Done on one in a matter logs the movement on the matter. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- Completing an Action that belongs to the Comms sweep, a conversation or a matter. Ledger
-  does more than tick for these: it marks channels replied, asks what happens next, or logs
-  the movement. There is one implementation of that, and it stays in Ledger.
+- Completing the Replies Action (the Comms sweep): Ledger marks everyone on it replied.
 - The Morning Prime steps that have their own records: meals, the plan review, the Comms
   sweep, the weigh-in and the body photo.
 - "Later" for a Prime step, and skipping the whole of Prime for the day.
@@ -83,6 +82,11 @@ from `index.html` into `app/src/core/` and unit-tested.
     plan;
   - a reminder: `remindAt` on the Action, and `ledger_meta/reminders.tz` set to the phone's
     timezone if it differs.
+- **A conversation's or matter's Action done** (as Ledger's `afterLinkedCompletion`): the
+  record's `log` gains the entry (the latest 80 kept), with `lastActivityAt` and `updatedAt`;
+  the next step sets `attentionState`, `waitingOn` and `nextFollowUpAt` and logs the state;
+  "Matter complete" closes the conversation and the matter (`status`, `closedAt`). Only those
+  fields are written.
 - **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,
   `ledger_priorities`, `ledger_matters` and `ledger_conversations` for its choices, and the
   Action's own `ledger_action_updates`.

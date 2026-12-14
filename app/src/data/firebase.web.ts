@@ -38,7 +38,7 @@ let focus: FocusDoc | null = /focus/.test(q)
 const presets: Presets | null = null;
 let older: Action[] = /empty/.test(q) ? [] : [
   { id: 'b1', title: 'Renew the car insurance', date: D(3), status: 'not_done', category: 'personal', createdAt: new Date(Date.now() - 9 * 864e5).toISOString() },
-  { id: 'b2', title: 'Reply to Priya about the Lisbon offsite', date: D(1), status: 'planned', category: 'work', execState: 'waiting', statusContext: 'the venue',
+  { id: 'b2', title: 'Reply to Priya about the Lisbon offsite', date: D(1), status: 'planned', category: 'work', execState: 'waiting', statusContext: 'the venue', conversationId: 'c1',
     createdAt: new Date(Date.now() - 2 * 864e5).toISOString() },
   { id: 'b3', title: 'Order the new school shoes', date: D(5), status: 'disrupted', disruptionReason: 'ill', category: 'family',
     createdAt: new Date(Date.now() - 5 * 864e5).toISOString() },
@@ -122,8 +122,8 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1' },
     { id: 'p2', title: 'Be home for bedtime four nights a week', horizon: 'year', period: '2026', status: 'active', createdAt: '2' },
   ],
-  ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'open' }],
-  ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_reply' }],
+  ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'active' }, { id: 'm2', title: 'Lisbon offsite', status: 'active' }],
+  ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya' }], matterId: 'm2' }],
 };
 export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations';
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void): () => void {
@@ -154,3 +154,16 @@ export async function restoreAction(a: Action): Promise<void> {
 }
 export async function ensureReminderTz(): Promise<void> {}
 export async function dropGroupOrder(): Promise<void> {}
+
+type RecName = 'ledger_conversations' | 'ledger_matters';
+const recSubs = new Set<() => void>();
+export function watchRecord<T>(name: RecName, id: string, cb: (v: (T & { id: string }) | null) => void): () => void {
+  const f = () => cb(((lists[name] || []).find((r) => r.id === id) as unknown as T & { id: string }) || null);
+  recSubs.add(f); setTimeout(f, 0); return () => recSubs.delete(f);
+}
+export async function getRecord<T>(name: RecName, id: string): Promise<(T & { id: string }) | null> {
+  return ((lists[name] || []).find((r) => r.id === id) as unknown as T & { id: string }) || null;
+}
+export async function patchRecord(name: RecName, id: string, patch: Record<string, unknown>): Promise<void> {
+  lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f());
+}

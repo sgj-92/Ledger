@@ -124,6 +124,17 @@ export function watchActionUpdates(uid: string, actionId: string, cb: (list: Raw
   }, onErr);
 }
 
+// one Comms record, live (the next-step sheet's conversation)
+export function watchRecord<T>(name: 'ledger_conversations' | 'ledger_matters', id: string, cb: (v: (T & { id: string }) | null) => void, onErr: OnErr): Stop {
+  return onSnapshot(doc(db(), name, id), (d) => cb(d.exists() ? { ...(d.data() as T), id: d.id } : null), onErr);
+}
+export async function getRecord<T>(name: 'ledger_conversations' | 'ledger_matters', id: string): Promise<(T & { id: string }) | null> {
+  try {
+    const d = await getDoc(doc(db(), name, id));
+    return d.exists() ? { ...(d.data() as T), id: d.id } : null;
+  } catch { return null; }
+}
+
 export type { Presets, FocusDoc };
 
 // ---- writes ----
@@ -212,6 +223,11 @@ export async function ensureReminderTz(tz: string): Promise<void> {
     if (cur && cur.tz === tz) return;
     await queued(setDoc(doc(db(), 'ledger_meta', 'reminders'), { tz, updatedAt: new Date().toISOString() }, { merge: true }));
   } catch { /* the server falls back to its own zone */ }
+}
+
+// the changed fields of a conversation or a matter; the rest of the record stays
+export async function patchRecord(name: 'ledger_conversations' | 'ledger_matters', id: string, patch: Record<string, unknown>): Promise<void> {
+  await queued(updateDoc(doc(db(), name, id), patch));
 }
 
 // leaving a category gives up its place in that section's order on its day (dropFromGroupOrder)

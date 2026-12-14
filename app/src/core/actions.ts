@@ -129,13 +129,11 @@ export function actionOriginalDate(c: Partial<Action>): string | undefined {
 }
 
 // Which Actions this app hands to Ledger to complete, because completing them there does
-// more than tick (the Comms sweep marks channels replied; a linked conversation asks what
-// happens next; a matter logs the movement). One implementation of those, not two.
+// more than tick: the Comms sweep marks channels replied. (A conversation's next step and a
+// matter's log are done here, since 2026-12-14: core/comms.ts.)
 export function completesInLedger(c: Action): string | null {
   if (c.status === 'completed') return null;
   if (c.sourceType === 'sweep') return 'The Comms sweep is finished in Ledger.';
-  if (c.conversationId) return 'This Action belongs to a conversation — finish it in Ledger.';
-  if (c.matterId) return 'This Action belongs to a matter — finish it in Ledger.';
   return null;
 }
 
