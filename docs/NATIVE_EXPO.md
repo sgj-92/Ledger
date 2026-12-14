@@ -17,7 +17,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
   - That is still true. Ledger Native is a prototype for one slice: a way to feel the
     difference before deciding anything bigger.
 
-## 2. The slice: Today
+## 2. The slice: Today, then Plan
 
 | Here, natively | What it does |
 | --- | --- |
@@ -34,13 +34,14 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **The Comms sweep and Replies** (2026-12-14) | Morning Prime's sweep step, and "Sweep your channels" on the Replies Action, open the sweep as Ledger has it: his channels (choosing one counts it as gone through), a name and return (or "Name — channel", or a pasted list), the list by channel with what's carried from earlier days, and Done sweeping. A name tapped offers Star, Make an Action, Move to Comms, Keep in touch and Remove. "Edit channels" changes his list. The Replies Action follows the list as in Ledger, and ticking it off marks everyone on it replied. |
 | **Morning Prime's own steps** (2026-12-14) | Plan main meals (the day's food plan: add one or several, tap one to change it, tick one eaten, which writes it into the day's food diary as Ledger does, or "No meals to plan today"); Toilet & weigh-in (kg, the time and a note). A Prime Action on Today ("Prime · …", from "Later") opens its step. "Later or skip a step" puts a step on Today as an Action, or skips it; "Finish the rest later" does that for every step left; "Skip Morning Prime today" skips the day, with Undo. A Later step's Action ticks itself off when the step is done. |
 | **The Day Plan and training** (2026-12-14) | Morning Prime's "Review today's plan", and "Edit plan" under Today's new **Health & fitness** section, open the Day Plan as Ledger has it: Direction (the intention), the day's Actions, Health & fitness (rest day, the training planned with its details, the Nutrition Plan including "TBD by aCcountable", the Food Plan), Constraints and Day notes, each folding with what it holds in its header; Save draft, or Finish planning to declare the day planned. Planned training opens Ledger's activity form here, in both modes: log what happened (padel's result, sets and players; exercises and sets, or a class; cardio's type and distance; mobility's focus; HIIT's outline; time, duration, place and notes), or save and finish later; or plan its details, log from there, or remove it from the plan. Flow's training rows open the same form. |
+| **Plan** (2026-12-14, a tab) | iOS's own tab bar, Plan then Today, as in Ledger. The week, one row a day: a switcher (step a week, choose one from four back to eight ahead, "Back to this week"), the week's **Outcomes** by area (each with its goal and its Actions; add one, or open one to change it, set how the week went, add an Action to it or remove it), the seven days (Planned, Draft or Unplanned; what's planned; the calendar's first event; a constraint mark; today's row with its strip of actions, training, nutrition, meals and the roadblock), and **Meal ideas** (add, change, delete). A day opens its Day Plan, which works for any day: its Actions (add one to that day), training, Food Plan and the rest. The week's Friday and Sunday reviews are still Ledger's. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
 - Morning Prime's body photo, and photos and files on an Action (they need the camera and
   photo library, so a native build).
-- Everything outside Today.
+- The weekly reviews, and everything outside Today and Plan.
 
 ## 3. The data contract
 
@@ -113,6 +114,12 @@ from `index.html` into `app/src/core/` and unit-tested.
   the entry (later marks it `inProgress` and keeps a match's result and sets, or the
   bodyweight). A new exercise joins `ledger_meta/presets.exercises`; a new cardio type joins
   `cardioTypes` if he keeps it.
+- **Plan** (as Ledger's): the shown week's plans, Actions (by `date`) and calendar days
+  (`ledger_calendar_days`, read only), `ledger_weeks`, `ledger_priorities` and `ledger_meals`,
+  only while the tab is shown, and the Actions naming an outcome (by `outcomeId`) while its
+  sheet is open. An outcome is saved in the week's `outcomes`, the whole list written back
+  built on what's stored (`saveOutcome`), with the rest of the week's record kept; removing one
+  clears `outcomeId` on the Actions naming it. A meal idea is `{ text, createdAt }`.
 - **Also read:** the plans of the last 14 days and today (the sweep's carried names), and
   `ledger_people` while the sweep is open.
 - **The Action sheet reads**, only while it is open: `ledger_sj`, `ledger_weeks`,

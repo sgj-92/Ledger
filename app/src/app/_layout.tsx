@@ -5,14 +5,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../data/store';
 import { C } from '../ui/theme';
 
-// Today is the one screen; everything else is a sheet over it, as in the web app
+// The tabs (Plan, Today) are the screens; everything else is a sheet over them, as in the web app
 export default function Layout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
-          <Stack.Screen name="index" />
+          <Stack.Screen name="(tabs)" />
           <Stack.Screen name="action/[id]" options={{ presentation: 'formSheet', sheetGrabberVisible: false, sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="add" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="prime" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
@@ -25,6 +25,8 @@ export default function Layout() {
           <Stack.Screen name="sweep" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="training" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="plan-day" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="outcome" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="meal-idea" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="next-step" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="settings" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />

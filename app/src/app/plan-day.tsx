@@ -159,9 +159,7 @@ export default function PlanDay() {
                 <Text style={s.chevR}>›</Text>
               </Pressable>
             ))}
-            {date === today ? (
-              <Pressable onPress={() => router.push('/add')} style={s.addRow} accessibilityRole="button"><Text style={s.link}>+ Add an Action</Text></Pressable>
-            ) : null}
+            <Pressable onPress={() => router.push({ pathname: '/add', params: { date } })} style={s.addRow} accessibilityRole="button"><Text style={s.link}>+ Add an Action</Text></Pressable>
           </>
         ))}
 
@@ -201,16 +199,12 @@ export default function PlanDay() {
               <Chip title={accOptionLabel(plan as never)} on={v.nutrition === 'acc'} onPress={() => set({ nutrition: 'acc' })} />
             </View>
             <Text style={s.label}>Food Plan</Text>
-            {date === today ? (
-              <Pressable onPress={() => router.push('/meals')} style={({ pressed }) => [s.group, s.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-                <View style={{ flex: 1, paddingVertical: S[3] }}>
-                  <Text style={T.body} numberOfLines={2}>{meals.length ? meals.map((m) => m.text).join(', ') : 'No meals planned'}</Text>
-                </View>
-                <Text style={s.chevR}>›</Text>
-              </Pressable>
-            ) : (
-              <Text style={T.meta}>{meals.length ? meals.map((m) => m.text).join(', ') : 'No meals planned'}</Text>
-            )}
+            <Pressable onPress={() => router.push({ pathname: '/meals', params: { date } })} style={({ pressed }) => [s.group, s.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+              <View style={{ flex: 1, paddingVertical: S[3] }}>
+                <Text style={T.body} numberOfLines={2}>{meals.length ? meals.map((m) => m.text).join(', ') : 'No meals planned'}</Text>
+              </View>
+              <Text style={s.chevR}>›</Text>
+            </Pressable>
           </>
         ))}
 

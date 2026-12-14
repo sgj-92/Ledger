@@ -1,0 +1,28 @@
+// The tabs, in Ledger's order: Plan, then Today. iOS's own tab bar (expo-router's NativeTabs,
+// react-native-screens' native tabs, already in the app). Until the owner is confirmed, the
+// sign-in gate stands in for the tabs, so no tab and no owner data shows before the role check.
+import React from 'react';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
+
+import { useStore } from '../../data/store';
+import { Loading, NotOwner, SignIn } from '../../ui/Gate';
+import { C } from '../../ui/theme';
+
+export default function TabsLayout() {
+  const { gate } = useStore();
+  if (gate === 'loading' || gate === 'checking') return <Loading />;
+  if (gate === 'signedOut') return <SignIn />;
+  if (gate === 'notOwner') return <NotOwner />;
+  return (
+    <NativeTabs tintColor={C.gold} iconColor={C.text3} backgroundColor={C.bg}>
+      <NativeTabs.Trigger name="plan">
+        <NativeTabs.Trigger.Label>Plan</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} />
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}

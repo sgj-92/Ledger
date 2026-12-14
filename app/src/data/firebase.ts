@@ -82,6 +82,28 @@ export function watchPlans(from: string, to: string, cb: (plans: Record<string, 
   }, onErr);
 }
 
+// a week's Actions (the Plan tab), and its calendar days, keyed by date
+export function watchRangeActions(from: string, to: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_commitments'), where('date', '>=', from), where('date', '<=', to));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
+  }, onErr);
+}
+export function watchOutcomeActions(outcomeId: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_commitments'), where('outcomeId', '==', outcomeId));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
+  }, onErr);
+}
+export function watchCalendarDays(from: string, to: string, cb: (days: Record<string, unknown[]>) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_calendar_days'), where(documentId(), '>=', from), where(documentId(), '<=', to));
+  return onSnapshot(q, (snap) => {
+    const out: Record<string, unknown[]> = {};
+    snap.docs.forEach((d) => { const x = d.data() as { events?: unknown[] }; out[d.id] = Array.isArray(x.events) ? x.events : []; });
+    cb(out);
+  }, onErr);
+}
+
 export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_meta', id), (snap) => cb((snap.data() as T) || null), onErr);
 }
@@ -120,7 +142,7 @@ export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Sto
 
 // A whole small collection, live, with each record's id (the sheet's pick lists:
 // ledger_sj, ledger_weeks, ledger_priorities, ledger_matters, ledger_conversations)
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals';
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void, onErr: OnErr): Stop {
   return onSnapshot(collection(db(), name), (snap) => {
     cb(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })));
@@ -282,6 +304,25 @@ export async function setPlanField(dateStr: string, plan: Plan | null, field: st
   const ref = doc(db(), 'ledger_plans', dateStr);
   if (plan) await queued(updateDoc(ref, { [field]: value }));
   else await queued(setDoc(ref, { restDay: false, trainingTypes: [], meals: [], [field]: value }));
+}
+
+// the week's outcomes, replaced whole on the week's record (saveWeekOutcomes); the reviews
+// and anything else on it are kept
+export async function saveWeekOutcomes(ws: string, outcomes: unknown[], isNew: boolean): Promise<void> {
+  const t = new Date().toISOString();
+  await queued(setDoc(doc(db(), 'ledger_weeks', ws), { outcomes, updatedAt: t, ...(isNew ? { createdAt: t } : {}) }, { merge: true }));
+}
+// one Action's own fields (no timeline facts): an outcome removed stops being named
+export async function patchAction(id: string, patch: Record<string, unknown>): Promise<void> {
+  await queued(updateDoc(doc(db(), 'ledger_commitments', id), patch));
+}
+// meal ideas (ledger_meals): { text, createdAt }
+export async function saveMealIdea(id: string | null, rec: { text: string; createdAt: string }): Promise<void> {
+  const ref = id ? doc(db(), 'ledger_meals', id) : doc(collection(db(), 'ledger_meals'));
+  await queued(setDoc(ref, rec));
+}
+export async function deleteMealIdea(id: string): Promise<void> {
+  await queued(deleteDoc(doc(db(), 'ledger_meals', id)));
 }
 
 // several fields of a day's plan at once, each replaced whole, the rest of the record kept

@@ -1,22 +1,21 @@
 // Today: the focus now, the focus block, Morning Prime and the day's Actions.
-import { useOpenAction } from '../ui/openAction';
+import { useOpenAction } from '../../ui/openAction';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
-import { useStore } from '../data/store';
-import { Loading, NotOwner, SignIn } from '../ui/Gate';
-import { SectionHead, Tick, Toast, ToastMsg } from '../ui/parts';
-import { C, R, S, T } from '../ui/theme';
-import { categoryOf, todayActions } from '../core/actions';
-import { Action } from '../core/types';
-import { fmtDuration, longDayLabel, timeRangeLabel } from '../core/dates';
-import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../core/focus';
-import { primeState, progressLabel } from '../core/prime';
-import { buildFlow } from '../core/flow';
-import { FlowView } from '../ui/Flow';
-import { Health } from '../ui/Health';
+import { useStore } from '../../data/store';
+import { SectionHead, Tick, Toast, ToastMsg } from '../../ui/parts';
+import { C, R, S, T } from '../../ui/theme';
+import { categoryOf, todayActions } from '../../core/actions';
+import { Action } from '../../core/types';
+import { fmtDuration, longDayLabel, timeRangeLabel } from '../../core/dates';
+import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../../core/focus';
+import { primeState, progressLabel } from '../../core/prime';
+import { buildFlow } from '../../core/flow';
+import { FlowView } from '../../ui/Flow';
+import { Health } from '../../ui/Health';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -24,15 +23,8 @@ function useNow(ms: number): number {
   return now;
 }
 
-export default function Index() {
-  const { gate } = useStore();
-  if (gate === 'loading' || gate === 'checking') return <Loading />;
-  if (gate === 'signedOut') return <SignIn />;
-  if (gate === 'notOwner') return <NotOwner />;
-  return <Today />;
-}
-
-function Today() {
+// the sign-in gate is the tabs' layout's; Today renders only for the owner
+export default function Today() {
   const store = useStore();
   const { today, actions, plan, presets, focus, sessionTypes, events, backlog, loaded, error, toggle, notice, clearNotice } = store;
   const [toast, setToast] = useState<ToastMsg | null>(null);
@@ -174,8 +166,8 @@ function Today() {
           </>
         )}
       </ScrollView>
-      <Toast msg={toast} onDone={() => setToast(null)} />
-      {!toast ? <Toast msg={notice} onDone={clearNotice} /> : null}
+      <Toast msg={toast} onDone={() => setToast(null)} aboveTabs />
+      {!toast ? <Toast msg={notice} onDone={clearNotice} aboveTabs /> : null}
     </SafeAreaView>
   );
 }

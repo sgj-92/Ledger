@@ -3195,9 +3195,10 @@ logs the movement. The Comms sweep and Replies work here too (Prime's sweep step
 sheet, ticking Replies off). Morning Prime's meals and weigh-in, Later for a step, "Finish
 the rest later" and "Skip Morning Prime today" happen here too, and so do the Day Plan
 (Prime's plan review, and "Edit plan" under Today's new Health & fitness) and logging or
-planning training (from Health & fitness or Flow). Settings → Check for updates if it hasn't
-arrived. Left in Ledger on Today: photos (body photo, Action photos and files), which need one
-more native build. Next: the Plan tab.
+planning training (from Health & fitness or Flow). And now **Plan**, a tab (iOS's own tab
+bar): the week with its switcher, Outcomes, the seven days and Meal ideas, each day opening its
+Day Plan. Settings → Check for updates if it hasn't arrived. Left in Ledger: photos (body
+photo, Action photos and files; they need one more native build) and the weekly reviews.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3541,6 +3542,10 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: the Plan tab** (`app/src/core/plan.ts`, tested). A tab bar
+  (Plan, Today) using iOS's own tabs, already in the app, so it ships as an update. The week
+  switcher, Outcomes (add, edit, result, linked Actions, remove), the day rows with Ledger's
+  summaries, readiness and calendar line, Meal ideas, and the Day Plan for any day.
 - (2026-12-14) — **Ledger Native: the Day Plan and training** (`app/src/core/training.ts`,
   tested). The Day Plan sheet in Ledger's sections, a Health & fitness section on Today, and
   Ledger's activity form for padel, strength, cardio, mobility and HIIT, to log, finish later

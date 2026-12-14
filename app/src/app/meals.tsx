@@ -3,7 +3,9 @@
 // when there's nothing to plan. Tap a meal to change it; empty it to remove it.
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as fb from '../data/firebase';
+import { useDayPlan, useDaySessions } from '../data/day';
 
 import { useStore } from '../data/store';
 import { Button, SheetHead, Tick } from '../ui/parts';
@@ -12,7 +14,13 @@ import { addMeals, editMeal, isAccMeal, Meal, mealLabel, mealsSub, Nutrition, pl
 import { lines } from '../core/sweep';
 
 export default function Meals() {
-  const { plan, today, sessions, savePlanField, saveSession, patchPrime } = useStore();
+  // any day's Food Plan (the Day Plan passes its date); today's by default
+  const p = useLocalSearchParams<{ date?: string }>();
+  const { today: now, saveSession, patchPrime } = useStore();
+  const today = String(p.date || now);
+  const { plan } = useDayPlan(today);
+  const sessions = useDaySessions(today);
+  const savePlanField = (field: string, value: unknown) => fb.setPlanFields(today, plan, { [field]: value });
   const meals = planMeals(plan, today);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -77,7 +85,7 @@ export default function Meals() {
         </View>
 
         <Button title="Done" onPress={() => { if (n) add(); router.back(); }} style={{ marginTop: S[7] }} />
-        {!meals.length ? (
+        {!meals.length && today === now ? (
           <Button title="No meals to plan today" kind="link" onPress={() => { patchPrime({ mealsAcknowledged: true }); router.back(); }} style={{ marginTop: S[2] }} />
         ) : null}
       </ScrollView>

@@ -1,5 +1,6 @@
 // The small pieces every screen shares: the completion circle, section headers, buttons,
 // chips, the sheet header and the toast. One shape each, as in the web app.
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -89,8 +90,11 @@ export function SheetHead({ title, sub, onClose, closeLabel = 'Close' }: { title
 
 export interface ToastMsg { text: string; undo?: () => void; key: number }
 
-export function Toast({ msg, onDone }: { msg: ToastMsg | null; onDone: () => void }) {
+// aboveTabs: on a tab's screen the tab bar floats over the bottom of it, so the toast sits
+// above the bar (its height plus the home indicator's)
+export function Toast({ msg, onDone, aboveTabs }: { msg: ToastMsg | null; onDone: () => void; aboveTabs?: boolean }) {
   const a = useRef(new Animated.Value(0)).current;
+  const inset = useSafeAreaInsets();
   useEffect(() => {
     if (!msg) return;
     Animated.timing(a, { toValue: 1, duration: 180, useNativeDriver: true }).start();
@@ -103,7 +107,7 @@ export function Toast({ msg, onDone }: { msg: ToastMsg | null; onDone: () => voi
   return (
     <Animated.View
       accessibilityLiveRegion="polite"
-      style={[st.toast, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}
+      style={[st.toast, aboveTabs ? { bottom: inset.bottom + 64 } : null, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}
     >
       <Text style={{ color: C.text, flex: 1, fontSize: 15 }} numberOfLines={2}>{msg.text}</Text>
       {msg.undo ? (

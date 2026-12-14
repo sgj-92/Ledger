@@ -47,6 +47,8 @@ let older: Action[] = /empty/.test(q) ? [] : [
     createdAt: new Date(Date.now() - 2 * 864e5).toISOString() },
   { id: 'b3', title: 'Order the new school shoes', date: D(5), status: 'disrupted', disruptionReason: 'ill', category: 'family',
     createdAt: new Date(Date.now() - 5 * 864e5).toISOString() },
+  { id: 'f1', title: 'Henderson pitch deck', date: D(-1), status: 'planned', category: 'work', isKeyTask: true, outcomeId: 'o1', createdAt: '6' },
+  { id: 'f2', title: 'Dentist', date: D(-1), status: 'planned', category: 'personal', time: '16:00', createdAt: '7' },
 ];
 const hm = (h: number, m = 0) => ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2);
 const events = /empty/.test(q) ? [] : [
@@ -73,11 +75,26 @@ export async function signOut(): Promise<void> { user = null; }
 export async function roleOf(): Promise<string | null> { return 'owner'; }
 export async function deviceId(): Promise<string> { return 'npreview'; }
 
-export function watchDayActions(_d: string, cb: (l: Action[]) => void): () => void {
-  subs.actions.add(cb); setTimeout(() => cb(actions.filter((c) => c.date === T0)), 0); return () => subs.actions.delete(cb);
+export function watchDayActions(d: string, cb: (l: Action[]) => void): () => void {
+  if (d === T0) { subs.actions.add(cb); setTimeout(() => cb(actions.filter((c) => c.date === T0)), 0); return () => subs.actions.delete(cb); }
+  const f = () => cb([...actions, ...older].filter((c) => c.date === d));
+  subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
 }
-export function watchPlan(_d: string, cb: (p: Plan | null) => void): () => void {
-  subs.plan.add(cb); setTimeout(() => cb(plan), 0); return () => subs.plan.delete(cb);
+export function watchRangeActions(from: string, to: string, cb: (l: Action[]) => void): () => void {
+  const f = () => cb([...actions, ...older].filter((c) => c.date >= from && c.date <= to));
+  subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
+}
+export function watchOutcomeActions(id: string, cb: (l: Action[]) => void): () => void {
+  const f = () => cb([...actions, ...older].filter((c) => c.outcomeId === id));
+  subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
+}
+export function watchCalendarDays(_from: string, _to: string, cb: (days: Record<string, unknown[]>) => void): () => void {
+  setTimeout(() => cb({ [T0]: events, [D(-1)]: [{ id: 'm9', src: 'microsoft', title: 'Henderson pitch', start: '10:00', end: '11:00' }] }), 0); return () => {};
+}
+export function watchPlan(d: string, cb: (p: Plan | null) => void): () => void {
+  if (d === T0) { subs.plan.add(cb); setTimeout(() => cb(plan), 0); return () => subs.plan.delete(cb); }
+  const f = () => cb(pastPlans[d] || null);
+  planSubs.add(f); setTimeout(f, 0); return () => planSubs.delete(f);
 }
 export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) => void): () => void {
   if (id === 'presets') { setTimeout(() => cb(presets as T | null), 0); return () => {}; }
@@ -140,19 +157,34 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 's3', kind: 'team', name: 'Tom', status: 'active' }, { id: 's4', kind: 'team', name: 'Priya', status: 'active' },
   ],
   ledger_weeks: [{ id: wk, outcomes: [
-    { id: 'o1', text: 'Henderson signed', order: 1 }, { id: 'o2', text: 'Mortgage sorted', order: 2 }, { id: 'o3', text: 'Two padel sessions', order: 3, result: 'hit' },
+    { id: 'o1', text: 'Henderson signed', order: 1, goalId: 'p1' }, { id: 'o2', text: 'Mortgage sorted', order: 2, area: 'personal' }, { id: 'o3', text: 'Two padel sessions', order: 3, result: 'done', area: 'personal' },
   ] }],
   ledger_priorities: [
-    { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1' },
+    { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1', area: 'business' },
     { id: 'p2', title: 'Be home for bedtime four nights a week', horizon: 'year', period: '2026', status: 'active', createdAt: '2' },
   ],
+  ledger_meals: [{ id: 'mi1', text: 'Salmon traybake\nwith greens and new potatoes', createdAt: '1' }, { id: 'mi2', text: 'Chicken fajitas', createdAt: '2' }],
   ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'active' }, { id: 'm2', title: 'Lisbon offsite', status: 'active' }],
   ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya' }], matterId: 'm2' }],
 };
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals';
+const listSubs = new Set<() => void>();
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void): () => void {
-  setTimeout(() => cb((lists[name] || []) as unknown as (T & { id: string })[]), 0); return () => {};
+  const f = () => cb((lists[name] || []) as unknown as (T & { id: string })[]);
+  listSubs.add(f); setTimeout(f, 0); return () => listSubs.delete(f);
 }
+const setList = (name: string, rows: ({ id: string } & Record<string, unknown>)[]) => { lists[name] = rows; listSubs.forEach((f) => f()); };
+export async function saveWeekOutcomes(ws: string, outcomes: unknown[]): Promise<void> {
+  const rows = (lists.ledger_weeks || []).filter((r) => r.id !== ws);
+  const cur = (lists.ledger_weeks || []).find((r) => r.id === ws) || { id: ws };
+  setList('ledger_weeks', [...rows, { ...cur, outcomes }]);
+}
+export async function patchAction(id: string, patch: Record<string, unknown>): Promise<void> { await saveActionChange('', id, patch, []); }
+export async function saveMealIdea(id: string | null, rec: { text: string; createdAt: string }): Promise<void> {
+  const nid = id || 'mi' + Date.now();
+  setList('ledger_meals', [...(lists.ledger_meals || []).filter((r) => r.id !== nid), { ...rec, id: nid }]);
+}
+export async function deleteMealIdea(id: string): Promise<void> { setList('ledger_meals', (lists.ledger_meals || []).filter((r) => r.id !== id)); }
 export interface RawUpdate { id: string; type: string; actorRole?: string; text?: string | null; metadata?: Record<string, unknown>; at: number }
 const updates: (RawUpdate & { actionId: string })[] = /empty/.test(q) ? [] : [
   { id: 'u1', actionId: 'a1', type: 'status', actorRole: 'system', metadata: { toStatus: 'in_progress' }, at: Date.now() - 26 * 3600e3 },
@@ -193,6 +225,7 @@ export async function patchRecord(name: RecName, id: string, patch: Record<strin
 }
 
 let pastPlans: Record<string, Plan> = /empty/.test(q) ? {} : {
+  [D(-1)]: { date: D(-1), trainingTypes: ['resistance'], trainingDetails: { resistance: { activityTime: '07:00', durationMin: 60 } }, planReviewedAt: iso, roadblocks: 'Client day in town' },
   [D(2)]: { date: D(2), sweep: { items: [{ id: 'w0', name: 'Dan (padel)', channel: 'Text', done: false, doneAt: null, at: iso }] } },
 };
 const planSubs = new Set<() => void>();

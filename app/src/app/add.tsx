@@ -2,30 +2,34 @@
 // new Action (onActionCreatedWhy).
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../data/store';
 import { Button, Chip, SheetHead } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
 import { CATEGORIES } from '../core/actions';
+import { relativeDayLabel } from '../core/dates';
 
 export default function Add() {
-  const { addAction } = useStore();
+  // a day other than today (the Day Plan) and an outcome it moves (the Outcome sheet) come as params
+  const p = useLocalSearchParams<{ date?: string; outcomeId?: string; category?: string }>();
+  const { addAction, today } = useStore();
+  const date = String(p.date || today);
   const [title, setTitle] = useState('');
-  const [cat, setCat] = useState('work');
+  const [cat, setCat] = useState(String(p.category || 'work'));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   async function add() {
     const t = title.trim();
     if (!t) return;
     setBusy(true); setErr('');
-    try { await addAction(t, { category: cat }); router.back(); }
+    try { await addAction(t, { category: cat, date, originalDate: date, ...(p.outcomeId ? { outcomeId: String(p.outcomeId) } : {}) }); router.back(); }
     catch { setErr('Couldn’t add it. Check your connection and try again.'); }
     finally { setBusy(false); }
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-        <SheetHead title="Add to today" onClose={() => router.back()} />
+        <SheetHead title={date === today ? 'Add to today' : 'Add to ' + relativeDayLabel(date, today)} onClose={() => router.back()} />
         <TextInput
           style={s.input} value={title} onChangeText={setTitle} placeholder="What needs doing?" placeholderTextColor={C.text3}
           autoFocus returnKeyType="done" onSubmitEditing={add} maxLength={200} accessibilityLabel="What needs doing"
