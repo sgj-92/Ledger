@@ -1,6 +1,6 @@
 // Today: the focus now, the focus block, Morning Prime and the day's Actions.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
@@ -72,16 +72,6 @@ function Today() {
     });
   }, [toggle]);
 
-  function more() {
-    const opts = ['Open Ledger', 'Sign out', 'Cancel'];
-    const run = (i: number) => {
-      if (i === 0) openInLedger();
-      if (i === 1) store.signOut();
-    };
-    if (Platform.OS === 'ios') ActionSheetIOS.showActionSheetWithOptions({ options: opts, cancelButtonIndex: 2, destructiveButtonIndex: 1 }, run);
-    else Alert.alert('Ledger Native', undefined, [{ text: opts[0], onPress: () => run(0) }, { text: opts[1], onPress: () => run(1) }, { text: 'Cancel', style: 'cancel' }]);
-  }
-
   return (
     <SafeAreaView style={s.fill} edges={['top']}>
       <ScrollView contentContainerStyle={s.scroll}>
@@ -90,7 +80,7 @@ function Today() {
             <Text style={T.title} accessibilityRole="header">Today</Text>
             <Text style={[T.sub, { marginTop: 2 }]}>{longDayLabel(today)}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={more} hitSlop={8} style={s.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={8} style={s.iconBtn}>
             <Text style={{ color: C.text2, fontSize: 22, lineHeight: 22 }}>•••</Text>
           </Pressable>
         </View>

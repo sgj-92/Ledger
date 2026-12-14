@@ -147,6 +147,11 @@ Most changes reach the phone without a new build, as aCcountable's do.
 - **The plist on EAS:** the `eas-build-pre-install` script copies the file variable
   `GOOGLE_SERVICES_PLIST` to `./GoogleService-Info.plist`. The config, and so the
   fingerprint, is then the same on the Mac, on EAS and in GitHub.
+- **Settings → Check for updates** (2026-12-14, as aCcountable has it): ••• on Today opens
+  Settings, which says what's running (the TestFlight build, or an update and its date).
+  Check for updates fetches the latest and restarts into it. When one has already downloaded
+  in the background, the button is **Restart to update**. Settings also has Open Ledger and
+  Sign out.
 - **Set up (2026-12-14):** the Ledger repository has the secret `EXPO_TOKEN` (an Expo
   personal access token, `ledger-github`), and `eas.json` has the app's Apple ID as
   `ascAppId`, so TestFlight builds started here submit themselves.
