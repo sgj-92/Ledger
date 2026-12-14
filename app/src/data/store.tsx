@@ -6,11 +6,13 @@ import { AppState } from 'react-native';
 
 import { Action, FocusDoc, MorningPrimeRecord, Plan, Presets } from '../core/types';
 import { todayStr } from '../core/dates';
-import { changeAction, newAction, toggleDone } from '../core/actions';
+import { backlogList, changeAction, moveToDate, newAction, toggleDone } from '../core/actions';
+import { calEvents, CalEvent } from '../core/flow';
 import { clearedFocusDoc, focusActive, focusDoc, focusIsAction, FocusTarget, withTimer, extendTimer } from '../core/focus';
 import { mergedPrime } from '../core/prime';
 import * as fb from './firebase';
 import { syncFocusAlert } from './notify';
+import lockScreen from '../widgets/lockscreen';
 
 export type Gate = 'loading' | 'signedOut' | 'checking' | 'notOwner' | 'ready';
 
@@ -23,6 +25,9 @@ interface Store {
   presets: Presets | null;
   focus: FocusDoc | null;
   sessionTypes: string[];
+  events: CalEvent[];
+  backlog: Action[];
+  findAction: (id: string) => Action | null;
   loaded: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
@@ -30,6 +35,7 @@ interface Store {
   toggle: (c: Action) => Promise<void>;
   editAction: (c: Action, changes: Partial<Action>) => Promise<void>;
   addAction: (title: string, extra?: Partial<Action>) => Promise<void>;
+  moveTo: (c: Action, dateStr: string) => Promise<void>;
   setFocus: (t: FocusTarget | null, timerMin?: number | null) => Promise<void>;
   setTimer: (min: number | null) => Promise<void>;
   extend: (min: number) => Promise<void>;
@@ -67,6 +73,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [presets, setPresets] = useState<Presets | null>(null);
   const [focus, setFocusState] = useState<FocusDoc | null>(null);
   const [sessionTypes, setSessionTypes] = useState<string[]>([]);
+  const [rawEvents, setRawEvents] = useState<unknown[]>([]);
+  const [unfinished, setUnfinished] = useState<Action[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dev = useRef<string>('');
@@ -100,12 +108,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       fb.watchMeta<Presets>('presets', setPresets, onErr),
       fb.watchMeta<FocusDoc>('currentFocus', setFocusState, onErr),
       fb.watchDaySessions(today, setSessionTypes, onErr),
+      // the calendar is a nice-to-have: its errors never block Today
+      fb.watchCalendarDay(today, setRawEvents, () => setRawEvents([])),
+      fb.watchUnfinished(setUnfinished, onErr),
     ];
     return () => stops.forEach((s) => s());
   }, [gate, today]);
 
   // the timer's end rings on this phone, whichever device set it
   useEffect(() => { syncFocusAlert(focusActive(focus)); }, [focus]);
+
+  // the Lock Screen (docs/NATIVE_EXPO.md §7): the focus pinned while it's set, and the day's
+  // intention; both cleared when signed out
+  useEffect(() => {
+    const f = gate === 'ready' ? focusActive(focus) : null;
+    const since = f ? Date.parse(String(f.setAt || '')) : NaN;
+    const ends = f && f.endsAt ? Date.parse(String(f.endsAt)) : NaN;
+    lockScreen.showFocus(f ? { title: String(f.title || 'Focus'), since: isNaN(since) ? Date.now() : since, endsAt: isNaN(ends) ? 0 : ends } : null);
+  }, [gate, focus]);
+  const intention = gate === 'ready' && plan && plan.morningPrime && typeof plan.morningPrime.intention === 'string' ? plan.morningPrime.intention : '';
+  useEffect(() => {
+    if (gate === 'ready' && !loaded) return;   // not yet known: leave what's there
+    lockScreen.showIntention({ date: gate === 'ready' ? today : '', intention: intention.slice(0, 140) });
+  }, [gate, loaded, today, intention]);
+
+  const events = useMemo(() => calEvents(rawEvents), [rawEvents]);
+  const backlog = useMemo(() => backlogList(unfinished, today), [unfinished, today]);
+  const findAction = useCallback((id: string) => actions.find((c) => c.id === id) || unfinished.find((c) => c.id === id) || null,
+    [actions, unfinished]);
 
   const uid = user ? user.uid : '';
   const now = () => new Date().toISOString();
@@ -137,6 +167,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await fb.createAction(newAction(today, title, now(), extra));
   }, [today]);
 
+  // the one record moves on (no copy); something not done is planned again
+  const moveTo = useCallback(async (c: Action, dateStr: string) => {
+    const ch = changeAction(c, moveToDate(c, dateStr, today, now()));
+    await fb.saveActionChange(uid, c.id, ch.patch, ch.events);
+  }, [uid, today]);
+
   const setFocus = useCallback(async (t: FocusTarget | null, timerMin?: number | null) => {
     if (!t) { await writeFocusDoc(clearedFocusDoc(uid, dev.current, now())); return; }
     let d = focusDoc(t, uid, dev.current, today, now());
@@ -163,11 +199,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [today, plan]);
 
   const value = useMemo<Store>(() => ({
-    gate, user, today, actions, plan, presets, focus, sessionTypes, loaded, error,
-    signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, setFocus, setTimer, extend,
+    gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error,
+    signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, moveTo, setFocus, setTimer, extend,
     writeFocusDoc, patchPrime, saveFocusBlock,
-  }), [gate, user, today, actions, plan, presets, focus, sessionTypes, loaded, error, toggle, editAction, addAction,
-    setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
+  }), [gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
+    addAction, moveTo, setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

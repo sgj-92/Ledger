@@ -34,6 +34,19 @@ const config: ExpoConfig = {
     // the focus timer's end, as a notification scheduled on the phone. Local only: no push,
     // so no Push Notifications capability (aps-environment) is asked of the App ID
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // the Lock Screen (docs/NATIVE_EXPO.md §7): a widget extension with the day's intention, and
+    // the focus as a Live Activity. The extension's signing and App Group are made once, by an
+    // interactive EAS build from the Mac; after that GitHub's builds and updates carry on
+    ['expo-widgets', {
+      bundleIdentifier: 'luxe.sgj.ledger.native.widgets',
+      groupIdentifier: 'group.luxe.sgj.ledger.native',
+      widgets: [{
+        name: 'Intention',
+        displayName: 'Intention',
+        description: 'Today’s one-line intention, from Morning Prime.',
+        ios: { supportedFamilies: ['accessoryRectangular', 'accessoryInline'], initialLayout: 'src/widgets/lockscreen.ios.tsx' },
+      }],
+    }],
   ],
   experiments: { typedRoutes: false },
   owner: 'sgj-92',

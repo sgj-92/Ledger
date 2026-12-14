@@ -17,14 +17,14 @@ import { Loading } from '../../ui/Gate';
 
 export default function ActionSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { actions, loaded } = useStore();
+  const { findAction, loaded } = useStore();
   if (!loaded) return <Loading />;
-  const a = actions.find((c) => c.id === id) || null;
+  const a = findAction(String(id)) || null;
   if (!a) {
     return (
       <View style={s.wrap}>
         <SheetHead title="Action" onClose={() => router.back()} />
-        <Text style={T.sub}>This Action isn’t on today any more.</Text>
+        <Text style={T.sub}>This Action isn’t here any more. It may have been moved or deleted in Ledger.</Text>
       </View>
     );
   }

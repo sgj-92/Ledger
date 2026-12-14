@@ -4,7 +4,7 @@
 // field-level update, so fields this app doesn't know about are never touched.
 
 import { Action, Plan } from './types';
-import { addDays, clipText, hhmm } from './dates';
+import { addDays, clipText, fmtDate, hhmm } from './dates';
 
 export const KEY_TASK_MAX = 3;
 
@@ -194,4 +194,50 @@ export const CATEGORIES: { key: string; label: string; color: string }[] = [
 
 export function categoryOf(key: string | null | undefined) {
   return CATEGORIES.find((c) => c.key === key) || null;
+}
+
+// ---- the Backlog (index.html isBacklogAction, backlogActions, movedToDate) ----
+// Unfinished, in the past, still real. Roadblocks are day-bound risks, so they stay out.
+export function isBacklog(c: Action, today: string): boolean {
+  return !!c && !!c.date && !!c.title && c.category !== 'roadblock' && c.status !== 'completed' && c.date < today;
+}
+export function backlogList(all: Action[], today: string): Action[] {
+  return all.filter((c) => isBacklog(c, today)).sort((a, b) => {
+    const da = actionOriginalDate(a) || '', db = actionOriginalDate(b) || '';
+    return da === db ? (a.title || '').localeCompare(b.title || '') : da < db ? -1 : 1;
+  });
+}
+// Moving one forward changes the one record: something not done is simply planned again.
+// changeAction adds the rest (originalDate, the move count, key-task standing).
+export function moveToDate(c: Action, dateStr: string, today: string, nowIso: string): Partial<Action> {
+  const ch: Partial<Action> = { date: dateStr, movedFromBacklogAt: nowIso };
+  if ((c.status === 'not_done' || c.status === 'disrupted') && dateStr >= today) { ch.status = 'planned'; ch.disruptionReason = null; }
+  return ch;
+}
+
+// What state it's in, in words (actionStateLabel): a waiting Action still says so in the Backlog
+export function actionStateLabel(c: Action): string {
+  const st = actionExecState(c), x = String(c.statusContext || '').trim();
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  if (st === 'waiting') return x ? (/^waiting\b/i.test(x) ? cap(x) : 'Waiting on ' + x) : 'Waiting';
+  if (st === 'blocked') return x ? (/^blocked\b/i.test(x) ? cap(x) : 'Blocked by ' + x) : 'Blocked';
+  if (st === 'in_progress') return c.execState === 'in_progress' ? 'In progress' : 'Partially completed';
+  if (st === 'disrupted') return 'Disrupted' + (c.disruptionReason ? ' · ' + String(c.disruptionReason) : '');
+  if (st === 'not_done') return 'Not done';
+  return '';
+}
+
+// How long an unfinished Action has existed, in whole local days from createdAt (actionAgeDays);
+// none for a done one or one without a trustworthy createdAt
+export function actionAgeDays(c: Action, today: string, now: Date = new Date()): number | null {
+  if (!c || c.status === 'completed' || typeof c.createdAt !== 'string') return null;
+  const d = new Date(c.createdAt);
+  if (isNaN(d.getTime()) || d.getTime() > now.getTime() + 5 * 60000) return null;
+  const local = (s: string) => { const [y, m, dd] = s.split('-').map(Number); return new Date(y, m - 1, dd).getTime(); };
+  const n = Math.round((local(today) - local(fmtDate(d))) / 86400000);
+  return n > 0 ? n : null;
+}
+export function actionAgeLabel(c: Action, today: string, now?: Date): string {
+  const n = actionAgeDays(c, today, now);
+  return n ? n + (n === 1 ? ' day old' : ' days old') : '';
 }

@@ -762,6 +762,18 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-14 — Ledger Native: Today finished (Shaun's answer: "Finish Today")
+
+- **Flow, the Backlog and the Lock Screen come to Ledger Native,** following Ledger's rules
+  (`docs/NATIVE_EXPO.md` §2, §7). Events are read only there, as in Ledger; training is
+  logged in Ledger.
+- **The focus block sits before the first calendar event at or after its start, and counts
+  as time taken** for "free" time. It used to land after an event in its window. Changed in
+  Ledger's Flow and in Ledger Native together, so the two stay the same.
+- **The Lock Screen in Ledger Native follows the focus while the app is open.** A focus set
+  on another device shows there once the app is next opened. A server push to the Live
+  Activity is a later step (it is the same open item as Ledger's).
+
 ### 2026-12-11 — Reset Sprint: rename or remove a thing (Shaun's answer: tap the name)
 
 Shaun: "Can I edit the names of a task inside a reset sprint?"
@@ -3168,6 +3180,13 @@ Owner: Shaun (two things, once)
 - add an Expo access token as the Ledger repo's GitHub secret `EXPO_TOKEN`;
 - send Claude the app's Apple ID (App Store Connect → Ledger Native → App Information).
 
+Owner: Shaun (on the Mac, once)
+**Ledger Native: one build for the Lock Screen** (`docs/NATIVE_EXPO.md` §7). Flow, the Backlog
+and the Lock Screen are on `main`. The widget is a new app extension, so this needs one build
+from the Mac: `cd ~/Ledger && git pull && cd app && npm install`, then
+`npx eas-cli build --platform ios --profile production` (yes to the new target's
+credentials and the App Group), then `npx eas-cli submit --platform ios --latest`.
+
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
 TestFlight, built on EAS (project `sgj-92/ledger-native`), and he's signed in (2026-12-10).
@@ -3509,6 +3528,18 @@ minutes before", recurring/accountability).
 ---
 
 ## Recently Completed
+
+- (2026-12-14) — **Ledger Native: Today finished** (decision above).
+  - **Flow:** an Overview / Flow switch on Today, with the calendar's events among the
+    Actions, all-day chips, the focus block, free time and the now line. An event opens read
+    only, with a link to Google Calendar or Outlook.
+  - **The Backlog:** a row on Today, and a sheet to bring things to today, tick them off or
+    open them.
+  - **The Lock Screen:** the Intention widget and the focus as a Live Activity
+    (`expo-widgets`). It needs one build from the Mac.
+  - **In Ledger too:** the focus block's place among events (decision above).
+  - Tests: Ledger Native 49 (Jest), typecheck, e2e calendar 20, coach 29. The screens were
+    checked in the design preview.
 
 - (2026-12-11) — **The two-way calendar** (`docs/CALENDAR.md`; decision 2026-12-11).
   - Google and Outlook events show in Today's Flow (in their places, all-day ones as chips)

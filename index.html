@@ -10804,7 +10804,11 @@
     function pushCalUntil(minute){
       while (ci < calTimed.length && (minute == null || timeToMin(calTimed[ci].start) <= minute)){
         var e = calTimed[ci++], st = timeToMin(e.start);
-        if (isToday && nowAt > -1 && !nowPlaced && st > nowMin) pushNow();
+        // the focus block goes before the first event at or after its start too, on the right side of now
+        var fbDue = !fbDone && st >= timeToMin(fbF.time), nowDue = isToday && nowAt > -1 && !nowPlaced && st > nowMin;
+        if (fbDue && !(nowDue && timeToMin(fbF.time) > nowMin)) pushFb();
+        if (nowDue) pushNow();
+        if (!fbDone && st >= timeToMin(fbF.time)) pushFb();
         if (prevEnd != null && st - prevEnd >= 30){
           parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
             '<span class="tl-gap-text">' + fmtDuration(st - prevEnd) + ' free</span></div>');
@@ -10815,6 +10819,16 @@
     }
     // the focus block (2026-11-25): a protected band on the line, before the first timed item at or after its start
     var fbF = focusBlockOf(dateStr), fbDone = !fbF || (isToday && focusBlockPhase(fbF, dateStr) === 'after');
+    // the block is time taken: free time is counted up to it and on from its end
+    function pushFb(){
+      var bs = timeToMin(fbF.time);
+      if (prevEnd != null && bs - prevEnd >= 30){
+        parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
+          '<span class="tl-gap-text">' + fmtDuration(bs - prevEnd) + ' free</span></div>');
+      }
+      parts.push(fbHtml());
+      prevEnd = Math.max(prevEnd || 0, bs + (Number(fbF.durationMin) || 0));
+    }
     function fbHtml(){
       fbDone = true;
       return '<div class="tl-block"><span class="tl-time">' + fbF.time + '</span><span class="tl-rail"></span>' +
@@ -10823,7 +10837,7 @@
     shown.forEach(function(it, i){
       var t = itemTime(it);
       if (t) pushCalUntil(timeToMin(t));
-      if (!fbDone && t && timeToMin(t) >= timeToMin(fbF.time)) parts.push(fbHtml());
+      if (!fbDone && t && timeToMin(t) >= timeToMin(fbF.time)) pushFb();
       if (i === nowAt) pushNow();
       if (t){
         var start = timeToMin(t);
@@ -10840,7 +10854,7 @@
     if (nowAt === shown.length && (!calTimed.length || ci >= calTimed.length || timeToMin(calTimed[ci].start) > nowMin)) pushNow();
     pushCalUntil(null);
     if (isToday && nowAt === shown.length) pushNow();
-    if (!fbDone) parts.push(fbHtml());
+    if (!fbDone) pushFb();
     var allDayHtml = calAllDay.length ? '<div class="tl-allday" aria-label="All day">' + calAllDay.map(function(e){
       return '<button type="button" class="tl-allday-chip" data-cal-ev="' + calEvs.indexOf(e) + '"' + (e.color ? ' style="--ev:' + e.color + '"' : '') + '><span data-cal-title="' + calEvs.indexOf(e) + '"></span></button>';
     }).join('') + '</div>' : '';

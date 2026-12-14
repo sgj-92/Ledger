@@ -24,7 +24,7 @@ let actions: Action[] = /empty/.test(q) ? [] : [
   { id: 'a5', title: 'Payroll export is blocked on the new codes', date: T0, status: 'planned', category: 'roadblock', createdAt: '5' },
 ];
 let plan: Plan | null = /empty/.test(q) ? null : {
-  date: T0, meals: ['Oats', 'Chicken salad'],
+  date: T0, meals: ['Oats', 'Chicken salad'], trainingTypes: ['padel'], trainingDetails: { padel: { activityTime: '18:00', durationMin: 90 } },
   focusBlock: /block/.test(q) ? { time: '09:30', durationMin: 90, actionId: 'a1', lockedAt: iso } : null,
   morningPrime: { intention: 'Calm, then decisive.', checks: { move: { 'move-water': iso } } },
 };
@@ -33,11 +33,29 @@ let focus: FocusDoc | null = /focus/.test(q)
     sourceDeviceId: 'web', timerMin: 25, endsAt: new Date(Date.now() + 18 * 60000 + 42000).toISOString() }
   : null;
 const presets: Presets | null = null;
+const D = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); };
+let older: Action[] = /empty/.test(q) ? [] : [
+  { id: 'b1', title: 'Renew the car insurance', date: D(3), status: 'not_done', category: 'personal', createdAt: new Date(Date.now() - 9 * 864e5).toISOString() },
+  { id: 'b2', title: 'Reply to Priya about the Lisbon offsite', date: D(1), status: 'planned', category: 'work', execState: 'waiting', statusContext: 'the venue',
+    createdAt: new Date(Date.now() - 2 * 864e5).toISOString() },
+  { id: 'b3', title: 'Order the new school shoes', date: D(5), status: 'disrupted', disruptionReason: 'ill', category: 'family',
+    createdAt: new Date(Date.now() - 5 * 864e5).toISOString() },
+];
+const hm = (h: number, m = 0) => ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2);
+const events = /empty/.test(q) ? [] : [
+  { id: 'g1', src: 'google', cal: 'Family', title: 'Abi’s birthday', allDay: true, color: '#c97b9c' },
+  { id: 'g2', src: 'google', cal: 'Personal', title: 'School run', start: hm(8, 15), end: hm(8, 45), color: '#5ea3cf' },
+  { id: 'm1', src: 'microsoft', cal: 'Calendar', title: 'Board prep with Tom', start: hm(10), end: hm(11), location: 'Teams', color: '#7b8fd6',
+    link: 'https://outlook.office.com/calendar/item/x' },
+  { id: 'm2', src: 'microsoft', cal: 'Calendar', title: 'Client review', start: hm(14), end: hm(15, 30), location: 'Henderson & Co, 12 King St', color: '#7b8fd6' },
+];
 
 type L<T> = (v: T) => void;
-const subs = { actions: new Set<L<Action[]>>(), plan: new Set<L<Plan | null>>(), focus: new Set<L<FocusDoc | null>>() };
+const subs = { actions: new Set<L<Action[]>>(), plan: new Set<L<Plan | null>>(), focus: new Set<L<FocusDoc | null>>(), older: new Set<L<Action[]>>() };
+const unfinished = () => [...actions, ...older].filter((c) => c.status !== 'completed');
 const emit = () => {
-  subs.actions.forEach((f) => f(actions.slice()));
+  subs.actions.forEach((f) => f(actions.filter((c) => c.date === T0)));
+  subs.older.forEach((f) => f(unfinished()));
   subs.plan.forEach((f) => f(plan));
   subs.focus.forEach((f) => f(focus));
 };
@@ -49,7 +67,7 @@ export async function roleOf(): Promise<string | null> { return 'owner'; }
 export async function deviceId(): Promise<string> { return 'npreview'; }
 
 export function watchDayActions(_d: string, cb: (l: Action[]) => void): () => void {
-  subs.actions.add(cb); setTimeout(() => cb(actions.slice()), 0); return () => subs.actions.delete(cb);
+  subs.actions.add(cb); setTimeout(() => cb(actions.filter((c) => c.date === T0)), 0); return () => subs.actions.delete(cb);
 }
 export function watchPlan(_d: string, cb: (p: Plan | null) => void): () => void {
   subs.plan.add(cb); setTimeout(() => cb(plan), 0); return () => subs.plan.delete(cb);
@@ -63,8 +81,18 @@ export function watchDaySessions(_d: string, cb: (types: string[]) => void): () 
   setTimeout(() => cb(['weight']), 0); return () => {};
 }
 
+export function watchCalendarDay(_d: string, cb: (events: unknown[]) => void): () => void {
+  setTimeout(() => cb(events), 0); return () => {};
+}
+export function watchUnfinished(cb: (l: Action[]) => void): () => void {
+  subs.older.add(cb); setTimeout(() => cb(unfinished()), 0); return () => subs.older.delete(cb);
+}
+
 export async function saveActionChange(_u: string, id: string, patch: Record<string, unknown>, _e: TimelineEvent[]): Promise<void> {
-  actions = actions.map((c) => (c.id === id ? { ...c, ...patch } : c)).filter((c) => c.date === T0); emit();
+  const all = [...actions, ...older].map((c) => (c.id === id ? { ...c, ...patch } as Action : c));
+  actions = all.filter((c) => c.date === T0);
+  older = all.filter((c) => c.date !== T0);
+  emit();
 }
 export async function createAction(item: Omit<Action, 'id'>): Promise<string> {
   const id = 'n' + Date.now(); actions = [...actions, { ...item, id } as Action]; emit(); return id;

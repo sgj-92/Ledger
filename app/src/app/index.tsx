@@ -14,6 +14,8 @@ import { fmtDuration, longDayLabel, timeRangeLabel } from '../core/dates';
 import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../core/focus';
 import { primeState, progressLabel } from '../core/prime';
 import { openInLedger } from '../data/links';
+import { buildFlow } from '../core/flow';
+import { FlowView } from '../ui/Flow';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -31,9 +33,11 @@ export default function Index() {
 
 function Today() {
   const store = useStore();
-  const { today, actions, plan, presets, focus, sessionTypes, loaded, error, toggle } = store;
+  const { today, actions, plan, presets, focus, sessionTypes, events, backlog, loaded, error, toggle } = store;
   const [toast, setToast] = useState<ToastMsg | null>(null);
+  const [mode, setMode] = useState<'overview' | 'flow'>('overview');
   const now = useNow(1000);
+  const minute = Math.floor(now / 60000);
   const live = useRef(actions);
   live.current = actions;
 
@@ -41,6 +45,8 @@ function Today() {
   const prime = useMemo(() => primeState(presets, {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);
+  // the line moves on with the minute, not the second
+  const flow = useMemo(() => buildFlow(actions, plan, events, today, today, new Date(minute * 60000)), [actions, plan, events, today, minute]);
   const fb = focusBlockOf(plan);
   const fbPhase = fb ? focusBlockPhase(fb, today, today, new Date(now)) : null;
   const fbAction = fb && fb.actionId ? actions.find((c) => c.id === fb.actionId) || null : null;
@@ -91,6 +97,17 @@ function Today() {
 
         {error ? <Text style={[T.sub, { color: C.danger, marginTop: S[3] }]}>{'Can’t reach Ledger right now. ' + error}</Text> : null}
 
+        <View style={s.seg} accessibilityRole="tablist">
+          {(['overview', 'flow'] as const).map((m) => (
+            <Pressable
+              key={m} accessibilityRole="tab" accessibilityState={{ selected: mode === m }}
+              onPress={() => setMode(m)} style={[s.segBtn, mode === m && s.segOn]}
+            >
+              <Text style={[s.segText, mode === m && { color: C.text }]}>{m === 'overview' ? 'Overview' : 'Flow'}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         {cur ? (
           <Pressable accessibilityRole="button" accessibilityLabel={'Focus now: ' + (cur.title || '')} onPress={() => router.push('/focus')} style={({ pressed }) => [s.card, s.nowCard, pressed && s.pressed]}>
             <Text style={[T.label, { color: C.gold }]}>Now</Text>
@@ -99,6 +116,13 @@ function Today() {
           </Pressable>
         ) : null}
 
+        {mode === 'flow' ? (
+          !loaded ? <Text style={[T.meta, { marginTop: S[5] }]}>Loading…</Text> : (
+            <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick}
+              focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
+          )
+        ) : (
+          <>
         {fb && fbPhase !== 'after' ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
             <Text style={T.label}>{'Focus block · ' + timeRangeLabel(fb.time, fb.durationMin)}</Text>
@@ -147,6 +171,23 @@ function Today() {
         {list.open.map((c, i) => <Row key={c.id} c={c} seq={i + 1} onTick={onTick} focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />)}
         {list.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
         {list.done.map((c) => <Row key={c.id} c={c} onTick={onTick} focusId={null} />)}
+
+        {backlog.length ? (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={'Backlog, ' + backlog.length + ' unfinished from earlier days'}
+            onPress={() => router.push('/backlog')}
+            style={({ pressed }) => [s.card, s.primeCard, { marginTop: S[5] }, pressed && s.pressed]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[T.body, { fontWeight: '600' }]}>Backlog</Text>
+              <Text style={T.meta}>Unfinished from earlier days</Text>
+            </View>
+            <Text style={[T.meta, { color: C.text2, fontSize: 15 }]}>{backlog.length}</Text>
+            <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
+          </Pressable>
+        ) : null}
+          </>
+        )}
       </ScrollView>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </SafeAreaView>
@@ -182,6 +223,10 @@ const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
   scroll: { paddingHorizontal: S[4], paddingBottom: 120 },
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: S[4], paddingBottom: S[4] },
+  seg: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 12, padding: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  segBtn: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: C.surface3 },
+  segText: { fontSize: 14, fontWeight: '600', color: C.text3 },
   iconBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S[4], marginTop: S[3], borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   nowCard: { backgroundColor: C.surface3, borderColor: C.gold2 },

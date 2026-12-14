@@ -151,6 +151,15 @@ async function oobLink(email){
   check(await S.evaluate(() => { const c = document.querySelector('#todayFlow .tl-allday-chip'); return !!c && c.textContent === 'Leo\'s sports day'; }), 'Flow: an all-day event is a chip above the line');
   const meta = await S.evaluate(() => [...document.querySelectorAll('#todayFlow .tl-event .tl-meta')].map(e => e.textContent));
   check(meta[0] === 'Shaun · High St' && /12:30–13:15/.test(await S.evaluate(() => document.querySelectorAll('#todayFlow .tl-event .tl-when')[1].textContent)), 'Flow: its calendar, place and time', meta.join(' | '));
+  // the focus block sits before the first event at or after its start, not after it (2026-12-14);
+  // a long block, so it's still running whatever time the test runs
+  await put(`ledger_plans/${TODAY}`, { date: TODAY, restDay: false, trainingTypes: [], meals: [], focusBlock: { time: '12:20', durationMin: 700, actionId: null, lockedAt: TODAY + 'T07:00:00Z' } });
+  check(await until(S, () => {
+    const rows = [...document.querySelectorAll('#flowList > .tl-row, #flowList > .tl-event, #flowList > .tl-block')];
+    const b = rows.findIndex(e => e.classList.contains('tl-block')), c = rows.findIndex(e => e.classList.contains('tl-event') && /Client call/.test(e.textContent));
+    return b > -1 && c === b + 1;
+  }), 'Flow: the focus block sits before the event at or after its start');
+  await put(`ledger_plans/${TODAY}`, { date: TODAY, restDay: false, trainingTypes: [], meals: [], focusBlock: null });
   await S.screenshot({ path: path.join(shots, 'cal-flow.png'), fullPage: false });
   // the event sheet: read only, a link only when it's https
   await tap(S, '#todayFlow .tl-event [data-cal-ev]');

@@ -28,6 +28,9 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, choosing key tasks and the focus block happen here. Save completes it only when every step is resolved. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
+| **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens Ledger to log it. |
+| **The Backlog** (2026-12-14) | A row on Today when anything from earlier days is unfinished, opening the Backlog: oldest first, each with its kind, its state (waiting, disrupted, not done) and how old it is. **Today** moves the one record to today (something not done is planned again); the circle ticks it off; tapping it opens the Action sheet. What you tick or move stays in place until the sheet closes. |
+| **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
@@ -62,7 +65,14 @@ from `index.html` into `app/src/core/` and unit-tested.
   says `owner`. Anyone else sees "Ledger Native is the owner's Today" and can sign out.
 - **What it reads:**
   - the day's Actions, plan and sessions (for the weigh-in and the photo);
-  - `ledger_meta/presets` (the routines) and `ledger_meta/currentFocus`.
+  - `ledger_meta/presets` (the routines) and `ledger_meta/currentFocus`;
+  - `ledger_calendar_days/<today>`, the server's copy of the day's calendar events
+    (`docs/CALENDAR.md`), read only;
+  - unfinished Actions (`status` planned, partial, not done or disrupted), for the Backlog,
+    which keeps those from earlier days (as Ledger's `isBacklogAction`).
+- **Moving a Backlog Action to today** changes the one record, as Ledger's `movedToDate`:
+  the date, `movedFromBacklogAt`, `originalDate` and `moveCount`, the key-task place ended,
+  and a not-done or disrupted one planned again.
 - **Rules:** no changes.
 
 ## 4. How it's built
@@ -140,7 +150,29 @@ Most changes reach the phone without a new build, as aCcountable's do.
   - for automatic TestFlight submissions, give Claude the app's Apple ID: App Store Connect
     → the app → App Information → Apple ID. It goes in `eas.json` as `ascAppId`.
 
-## 7. What next could look like
+## 7. The Lock Screen (2026-12-14)
+
+Built with `expo-widgets` and Expo UI's SwiftUI components, as aCcountable's widget is
+(`app/src/widgets/lockscreen.ios.tsx`; `lockscreen.tsx` does nothing on the web and in tests).
+
+- **Intention:** a Lock Screen widget (rectangular and inline). It shows today's intention
+  from Morning Prime and, from midnight, "Set today's intention" until the app next updates
+  it. Add it: long-press the Lock Screen → Customise → Lock Screen → add widget → Ledger
+  Native.
+- **The focus, as a Live Activity:** started when a focus is set, updated when it changes,
+  ended when it's cleared. With no timer it is pinned and counts up ("On it for"); with one,
+  it counts down to the end. In the Dynamic Island it's the time on the right.
+- **From another device:** the app follows `ledger_meta/currentFocus` while it's open, so a
+  focus set in Ledger on the Mac reaches the Lock Screen the next time Ledger Native is
+  opened. Updating it with the app closed needs a push from the server to the Live
+  Activity; that is not built.
+- **Signed out:** both are cleared.
+- **One build first:** the widget is an app extension with its own signing and an App Group
+  (`group.luxe.sgj.ledger.native`). Both are created once by an interactive EAS build from
+  the Mac (§5), answering yes to the new target's credentials. After that, updates work as
+  before.
+
+## 8. What next could look like
 
 Nothing beyond this slice is agreed. If the prototype earns it, the obvious next questions are:
 

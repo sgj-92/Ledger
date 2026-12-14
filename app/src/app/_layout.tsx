@@ -18,6 +18,8 @@ export default function Layout() {
           <Stack.Screen name="prime" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="keys" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="focus-block" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="backlog" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="event" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />
         </Stack>
       </StoreProvider>

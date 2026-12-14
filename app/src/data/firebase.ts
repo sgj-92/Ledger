@@ -83,6 +83,22 @@ export function watchDaySessions(dateStr: string, cb: (types: string[]) => void,
   }, onErr);
 }
 
+// the day's calendar events, written by Ledger's server (ledger_calendar_days, read only)
+export function watchCalendarDay(dateStr: string, cb: (events: unknown[]) => void, onErr: OnErr): Stop {
+  return onSnapshot(doc(db(), 'ledger_calendar_days', dateStr), (snap) => {
+    const data = snap.data() as { events?: unknown[] } | undefined;
+    cb(data && Array.isArray(data.events) ? data.events : []);
+  }, onErr);
+}
+
+// Unfinished Actions, for the Backlog (the screen keeps the ones from earlier days)
+export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_commitments'), where('status', 'in', ['planned', 'partial', 'not_done', 'disrupted']));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
+  }, onErr);
+}
+
 export type { Presets, FocusDoc };
 
 // ---- writes ----
