@@ -762,6 +762,17 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-14 — Ledger Native: no need to open Ledger, Today first, then Plan (Shaun)
+
+Shaun: "flesh out the rest of the action sections similar to how it is in the original
+Ledger app. work through not needing to open ledger for the rest of the features."
+- **This phase:** Ledger's full Action sheet in Ledger Native, and everything Today still
+  hands to Ledger, done natively: finishing Replies, conversation and matter Actions; the
+  Morning Prime steps with their own records; Later and skipping Prime; logging training.
+- **Then the other tabs, one phase each,** starting with **Plan** (Shaun's pick).
+- Ledger Native writes the same records in the same shapes as Ledger (`docs/NATIVE_EXPO.md`
+  §3), so the two stay interchangeable.
+
 ### 2026-12-14 — Ledger Native: Today finished (Shaun's answer: "Finish Today")
 
 - **Flow, the Backlog and the Lock Screen come to Ledger Native,** following Ledger's rules
