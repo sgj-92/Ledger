@@ -83,6 +83,17 @@ jobs:
 
       - name: Start a new TestFlight build (native code changed)
         if: env.EXPO_TOKEN != '' && steps.build.outputs.count == '0'
+        # eas-cli reads the app config here first, and Expo's Google plugin opens
+        # GoogleService-Info.plist to do it. The real one is EAS's file variable
+        # GOOGLE_SERVICES_PLIST, copied in on EAS (eas-build-pre-install); this stand-in is
+        # gitignored, so it's never uploaded and only lets the config load on this runner.
         run: |
+          if [ ! -f GoogleService-Info.plist ]; then
+            printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+              '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+              '<plist version="1.0"><dict><key>BUNDLE_ID</key><string>luxe.sgj.ledger.native</string></dict></plist>' \
+              > GoogleService-Info.plist
+          fi
+          git check-ignore -q GoogleService-Info.plist
           npx --yes eas-cli@latest build --platform ios --profile production --auto-submit \
             --non-interactive --no-wait
