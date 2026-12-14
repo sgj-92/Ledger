@@ -104,7 +104,7 @@ export function watchCalendarDays(from: string, to: string, cb: (days: Record<st
   }, onErr);
 }
 
-export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) => void, onErr: OnErr): Stop {
+export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders', cb: (v: T | null) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_meta', id), (snap) => cb((snap.data() as T) || null), onErr);
 }
 
@@ -277,6 +277,10 @@ export async function restoreAction(a: Action): Promise<void> {
 }
 
 // reminders go off in the timezone he's in (saveRemindCfg brings the device's along)
+// the daily reminders (Morning Prime's among them), whole: the caller builds on the stored record
+export async function saveReminders(cfg: Record<string, unknown>): Promise<void> {
+  await queued(setDoc(doc(db(), 'ledger_meta', 'reminders'), cfg));
+}
 export async function ensureReminderTz(tz: string): Promise<void> {
   try {
     const snap = await getDoc(doc(db(), 'ledger_meta', 'reminders'));

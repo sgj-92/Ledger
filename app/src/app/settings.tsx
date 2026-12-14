@@ -1,15 +1,20 @@
-// Settings: which version is running, a way to get the latest now (as aCcountable has it),
-// Ledger itself, and signing out. Updates arrive on their own at launch (docs/NATIVE_EXPO.md
+// Settings: Morning Prime's daily reminder (shared with Ledger's Reminders), which version is
+// running, a way to get the latest now (as aCcountable has it), Ledger itself, and signing out. Updates arrive on their own at launch (docs/NATIVE_EXPO.md
 // §6); this is for not waiting.
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 
 import { useStore } from '../data/store';
 import { openInLedger } from '../data/links';
-import { Button, SectionHead, SheetHead } from '../ui/parts';
+import * as fb from '../data/firebase';
+import { useReminders } from '../data/live';
+import { askNotifyPermission } from '../data/notify';
+import { Button, Chip, SectionHead, SheetHead } from '../ui/parts';
+import { TimePicker } from '../ui/Pickers';
+import { daysLabel, PrimeReminder, primeReminderOf, WEEK_DAYS, withPrimeReminder } from '../core/primeReminder';
 import { C, S, T } from '../ui/theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -48,6 +53,8 @@ export default function Settings() {
     <ScrollView contentContainerStyle={s.wrap}>
       <SheetHead title="Settings" onClose={() => router.back()} />
 
+      <PrimeReminderSettings />
+
       <SectionHead label="Version" />
       <Text style={T.body}>{'Ledger Native ' + version}</Text>
       <Text style={[T.sub, { marginTop: 2 }]}>{running}</Text>
@@ -75,6 +82,60 @@ export default function Settings() {
   );
 }
 
+// Morning Prime's reminder: on, the time, the days. The same setting as Ledger's Reminders,
+// which also sends it to his other devices.
+function PrimeReminderSettings() {
+  const { cfg, loaded } = useReminders(true);
+  const r = primeReminderOf(cfg);
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London'; } catch { return 'Europe/London'; } })();
+  const save = (patch: Partial<PrimeReminder>) => {
+    // first turned on here: every day, rather than Ledger's weekday suggestion
+    const stored = !!(cfg && Array.isArray(cfg.items) && cfg.items.some((x) => x && x.kind === 'prime'));
+    const next = { ...r, ...(patch.on && !stored ? { days: [] } : {}), ...patch };
+    if (patch.on) askNotifyPermission();
+    fb.saveReminders(withPrimeReminder(cfg, next, tz, new Date().toISOString()));
+  };
+  const toggleDay = (d: number) => {
+    const all = r.days.length ? r.days : WEEK_DAYS.map((x) => x.v);
+    const days = all.includes(d) ? all.filter((x) => x !== d) : [...all, d];
+    if (days.length) save({ days: days.length === 7 ? [] : days });
+  };
+  return (
+    <>
+      <SectionHead label="Morning Prime" />
+      <View style={s.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={T.body}>Daily reminder</Text>
+          <Text style={T.meta}>{r.on ? daysLabel(r.days) + ' at ' + r.time : 'Off'}</Text>
+        </View>
+        <Switch
+          value={r.on} disabled={!loaded} onValueChange={(on) => save({ on })}
+          trackColor={{ true: C.gold, false: C.surface3 }} thumbColor={C.text} accessibilityLabel="Morning Prime daily reminder"
+        />
+      </View>
+      {r.on ? (
+        <>
+          <View style={s.row}>
+            <Text style={[T.body, { flex: 1 }]}>Time</Text>
+            <TimePicker label="Reminder time" value={r.time} onChange={(time) => save({ time })} />
+          </View>
+          <View style={s.days}>
+            <Chip title="Every day" on={!r.days.length} onPress={() => save({ days: [] })} />
+            {WEEK_DAYS.map((d) => (
+              <Chip key={d.v} title={d.l} on={!r.days.length || r.days.includes(d.v)} onPress={() => toggleDay(d.v)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+      <Text style={[T.meta, { marginTop: S[3] }]}>
+        A notification at this time, and Prime opens by itself when you open the app after it, until it’s done. It’s the same reminder as in Ledger’s Settings › Reminders, which also sends it to your other devices.
+      </Text>
+    </>
+  );
+}
+
 const s = StyleSheet.create({
   wrap: { padding: S[5], paddingBottom: S[8] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 48 },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2], marginTop: S[2] },
 });

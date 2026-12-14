@@ -96,8 +96,12 @@ export function watchPlan(d: string, cb: (p: Plan | null) => void): () => void {
   const f = () => cb(pastPlans[d] || null);
   planSubs.add(f); setTimeout(f, 0); return () => planSubs.delete(f);
 }
-export function watchMeta<T>(id: 'presets' | 'currentFocus', cb: (v: T | null) => void): () => void {
+let reminders: Record<string, unknown> | null = /remind/.test(q) ? { tz: 'Europe/London', items: [{ id: 'prime', kind: 'prime', time: '00:01', days: [], on: true }] } : null;
+const remSubs = new Set<(v: unknown) => void>();
+export async function saveReminders(cfg: Record<string, unknown>): Promise<void> { reminders = cfg; remSubs.forEach((f) => f(cfg)); }
+export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders', cb: (v: T | null) => void): () => void {
   if (id === 'presets') { setTimeout(() => cb(presets as T | null), 0); return () => {}; }
+  if (id === 'reminders') { const f = cb as (v: unknown) => void; remSubs.add(f); setTimeout(() => f(reminders), 0); return () => remSubs.delete(f); }
   const f = cb as unknown as L<FocusDoc | null>;
   subs.focus.add(f); setTimeout(() => f(focus), 0); return () => subs.focus.delete(f);
 }

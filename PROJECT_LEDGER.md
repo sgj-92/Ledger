@@ -762,6 +762,15 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-14 — Ledger Native: Morning Prime's daily pop-up shares Ledger's reminder (Shaun)
+
+Shaun asked for Prime to pop up every day at a set time, and chose (2026-12-14):
+- **Notification and auto-open:** a phone notification at the time (a tap opens Prime), and
+  Prime opens by itself when the app is opened after it, once a day, until it's done.
+- **One setting:** Ledger's own Morning Prime reminder (`ledger_meta/reminders`), editable in
+  Ledger Native's Settings too; Ledger's server keeps pushing it to his other devices.
+- **Prime's sections fold when complete**, and open or fold with a tap.
+
 ### 2026-12-14 — Ledger Native: no need to open Ledger, Today first, then Plan (Shaun)
 
 Shaun: "flesh out the rest of the action sections similar to how it is in the original
@@ -3199,7 +3208,8 @@ planning training (from Health & fitness or Flow). And now **Plan**, a tab (iOS'
 bar): the week with its switcher, Outcomes, the seven days and Meal ideas, each day opening its
 Day Plan. And **photos and PDFs** (a new TestFlight build, 2026-12-14): Prime's body photo
 (camera or library), and Photos and Files on the Action sheet (a PDF opens in iOS's viewer).
-Install the new build from TestFlight; iOS asks for the camera the first time. Left in
+Install the new build from TestFlight; iOS asks for the camera the first time. Prime's
+Plan and Move now fold, and Settings → Morning Prime sets a daily reminder that pops Prime up. Left in
 Ledger: the weekly reviews, and the Me, Comms, S&J and Home tabs.
 
 Owner: Shaun (on the Mac, then use it for a few days)
@@ -3544,6 +3554,10 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-14) — **Ledger Native: Prime's folding sections and daily reminder**
+  (`app/src/core/primeReminder.ts`, tested). Plan and Move fold once resolved; Settings sets the
+  shared Morning Prime reminder (first on: every day); the phone schedules its notifications
+  two weeks ahead (none today once done) and opens Prime itself once a day. Ships as an update.
 - (2026-12-14) — **Ledger Native: photos and PDFs** (`app/src/core/media.ts`, tested). Prime's
   body photo (a `photo` session, 900px JPEG as the web makes it), and an Action's Photos (up to
   four, full-screen viewer with Delete) and Files (PDFs to 5 MB in 700,000-character parts,

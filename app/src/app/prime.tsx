@@ -1,8 +1,8 @@
 // Morning Prime: Plan and Move. The intention, key tasks, the focus block, meals, the Comms
 // sweep, the plan review, the weigh-in and the body photo are done here.
 // A step can wait for later (it becomes one of today's Actions), be skipped, or the whole of
-// Prime skipped for the day. Completion is earned when both halves are resolved — never
-// asserted by tapping.
+// Prime skipped for the day. Plan and Move each fold once they're resolved, and open with a tap.
+// Completion is earned when both halves are resolved — never asserted by tapping.
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -19,6 +19,8 @@ export default function Prime() {
   const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say } = useStore();
   const [draft, setDraft] = useState<string | null>(null);
   const [skipMode, setSkipMode] = useState(false);
+  // each half folds itself once every step in it is resolved; a tap on its header opens or folds it
+  const [fold, setFold] = useState<{ plan?: boolean; move?: boolean }>({});
   const [busy, setBusy] = useState(false);
   const rec = (plan && plan.morningPrime) || {};
   const st = useMemo(() => primeState(presets, {
@@ -100,10 +102,21 @@ export default function Prime() {
           onSubmitEditing={() => { if (draft != null) patchPrime({ intention: draft.trim() }); }}
         />
 
-        {st.plan.total ? <SectionHead label="Plan" value={st.plan.complete ? 'Complete' : st.plan.resolved + ' of ' + st.plan.total} /> : null}
-        {rows(st.plan)}
-        {st.move.total ? <SectionHead label="Move" value={st.move.complete ? 'Complete' : st.move.resolved + ' of ' + st.move.total} /> : null}
-        {rows(st.move)}
+        {(['plan', 'move'] as const).map((k) => {
+          const sec = st[k];
+          if (!sec.total) return null;
+          const open = fold[k] ?? !sec.complete;
+          return (
+            <View key={k}>
+              <FoldHead
+                label={k === 'plan' ? 'Plan' : 'Move'} open={open}
+                value={sec.complete ? 'Complete' : sec.resolved + ' of ' + sec.total}
+                onPress={() => setFold({ ...fold, [k]: !open })}
+              />
+              {open ? rows(sec) : null}
+            </View>
+          );
+        })}
 
         <Button title={st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime'} onPress={save} disabled={busy} style={{ marginTop: S[7] }} />
         {!st.complete ? (
@@ -122,6 +135,20 @@ export default function Prime() {
         ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+function FoldHead({ label, value, open, onPress }: { label: string; value: string; open: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={label + ', ' + value}
+      style={({ pressed }) => [pressed && { opacity: 0.6 }]} hitSlop={{ top: 6, bottom: 6 }}
+    >
+      <SectionHead
+        label={label} value={value}
+        right={<Text style={[s.chev, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>}
+      />
+    </Pressable>
   );
 }
 
@@ -176,4 +203,5 @@ const s = StyleSheet.create({
   rowMain: { flex: 1, paddingVertical: S[3] },
   mark: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.4, borderColor: C.line2, alignItems: 'center', justifyContent: 'center' },
   small: { color: C.gold, fontWeight: '600', fontSize: 15, paddingHorizontal: 4 },
+  chev: { color: C.text3, fontSize: 18, lineHeight: 20, width: 14, textAlign: 'center', marginLeft: S[2] },
 });

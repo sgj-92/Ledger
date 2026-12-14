@@ -25,7 +25,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Tick off** | The 44pt circle. A haptic, then a toast with Undo. |
 | **The Action sheet** (in full, 2026-12-14) | As Ledger's, in Ledger's order: the Action and why it matters (with "Suggested by Claude"); Status (not started, in progress, waiting or blocked with a few words, done; for a past day, disrupted with a reason, or not done); Scheduled for (quick days, or any day from iOS's calendar) and key task; Time, Duration and Remind me (at its time, 10 minutes before, or any time); where it came from; its own checklist (ticks, edits and additions save as you make them; paste several lines for several items); Category; Smith & Johnson with client and who it's with; Moves; Goal, Part of (matter), Conversation and Minimum version; the private updates, with a note box; then focus with a timer, Pin now and Delete (with Undo on Today). Save at the foot; Cancel asks before throwing changes away. |
 | **Add to today** | A title and its kind. Claude's why line follows from the server, as for any new Action. |
-| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals, the plan review, the weigh-in and the body photo happen here. Save completes it only when every step is resolved. |
+| **Morning Prime** | Plan and Move, with today's intention. Ticks, skips, Later, choosing key tasks, the focus block, the sweep, meals, the plan review, the weigh-in and the body photo happen here. Save completes it only when every step is resolved. Plan and Move each fold once every step in it is resolved, and open or fold with a tap on the header. **The daily reminder** (Settings): on, the time and the days; a notification on the phone at that time (a tap opens Prime), and Prime opens by itself when the app is opened after it, once a day, until it's done. It's Ledger's own Morning Prime reminder (`ledger_meta/reminders`), so Ledger's server also pushes it to his other devices, and both go quiet once Prime is done. |
 | **The focus block** | When, how long, on what. Start runs the timer for the time the block has left. |
 | **The focus timer** | The same timer as Ledger's, on `ledger_meta/currentFocus`. It counts down full screen, with +5 and +15. A notification on the phone rings when it ends, even with the app closed. |
 | **Flow** (2026-12-14) | Today's Overview / Flow switch. The day on a line, as in Ledger: Actions and training in the day's order, timed ones by time; the calendar's events in their places (read only; tap one for its details and a link to it in Google Calendar or Outlook); all-day events as chips above the line; the focus block's band; free time; and where now is. Tick an Action there, or tap it for the Action sheet. Training opens its form to log it. |
@@ -66,6 +66,11 @@ from `index.html` into `app/src/core/` and unit-tested.
   way Ledger's web app does. A write the server refuses shows one "Couldn't save" alert.
 - **Not loaded before the role check:** no owner data is read until `ledger_users/<uid>`
   says `owner`. Anyone else sees "Ledger Native is the owner's Today" and can sign out.
+- **Morning Prime's reminder** (2026-12-14): Settings writes `ledger_meta/reminders` whole,
+  built on the stored record: the `prime` item (`time`, `days`, `on`) and `tz`; his other
+  reminders stay as they are. First turned on here, it starts as every day. The phone keeps a
+  notification for each reminder day two weeks ahead, none today once Prime has
+  `completedAt`; the day Prime last opened itself is a preference on the phone.
 - **What it reads:**
   - the day's Actions, plan and sessions (for the weigh-in and the photo);
   - `ledger_meta/presets` (the routines) and `ledger_meta/currentFocus`;

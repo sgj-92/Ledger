@@ -34,3 +34,34 @@ export async function syncFocusAlert(f: FocusDoc | null): Promise<void> {
     });
   } catch { /* no permission: the open app still shows it */ }
 }
+
+// ---- Morning Prime's daily reminder (core/primeReminder.ts) ----
+// One notification for each coming reminder day, up to two weeks ahead, rescheduled whenever
+// the reminder, the day or Prime's state changes, so today's goes once Prime is done.
+const PRIME = 'ledger-prime-';
+let primeKey = '';
+
+export async function syncPrimeAlerts(times: Date[]): Promise<void> {
+  const key = times.map((d) => d.getTime()).join(',');
+  if (key === primeKey) return;
+  primeKey = key;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(all.filter((n) => n.identifier.startsWith(PRIME)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+    for (const at of times) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: PRIME + at.getTime(),
+        content: { title: 'Morning Prime', body: 'Set up the day: plan, move, and one line of intention.', sound: true, data: { open: 'prime' } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+      });
+    }
+  } catch { primeKey = ''; /* no permission: Prime still opens itself in the app */ }
+}
+
+// the notification that opened the app, when it was Prime's: its id, once
+export function usePrimeTap(): string | null {
+  const r = Notifications.useLastNotificationResponse();
+  if (!r || r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
+  const data = r.notification.request.content.data as { open?: string } | undefined;
+  return data && data.open === 'prime' ? r.notification.request.identifier + '@' + r.notification.date : null;
+}
