@@ -4,14 +4,16 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../data/store';
 import { HomeProvider } from '../data/homeStore';
+import { MeProvider } from '../data/meStore';
 import { C } from '../ui/theme';
 
-// The tabs (Plan, Today, Comms, Home) are the screens; everything else is a sheet over them, as in the web app
+// The tabs (Plan, Today, Me, Comms, S&J, Home) are the screens; everything else is a sheet over them, as in the web app
 export default function Layout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
         <HomeProvider>
+        <MeProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
             <Stack.Screen name="(tabs)" />
@@ -44,9 +46,18 @@ export default function Layout() {
             <Stack.Screen name="home-ongoing" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="sj-record" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="sj-form" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="goal" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="goal-edit" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="focus-area" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="target-weight" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="stat-detail" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="training-target" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="life-context" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="steps" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="settings" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />
           </Stack>
+        </MeProvider>
         </HomeProvider>
       </StoreProvider>
     </SafeAreaProvider>

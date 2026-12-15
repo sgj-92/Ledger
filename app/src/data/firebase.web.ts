@@ -40,7 +40,8 @@ let focus: FocusDoc | null = /focus/.test(q)
   ? { ownerUid: 'preview-owner', status: 'active', type: 'action', sourceId: 'a1', title: 'Send the Henderson proposal', setAt: iso, updatedAt: iso,
     sourceDeviceId: 'web', timerMin: 25, endsAt: new Date(Date.now() + 18 * 60000 + 42000).toISOString() }
   : null;
-const presets: Presets | null = null;
+let presets: Presets | null = /empty/.test(q) ? null : ({ trainingTarget: { daysPerWeek: 4, modalities: { padel: { weeklyTarget: 2 } } }, targetWeightKg: 80 } as unknown as Presets);
+const preSubs = new Set<(v: unknown) => void>();
 let older: Action[] = /empty/.test(q) ? [] : [
   { id: 'b1', title: 'Renew the car insurance', date: D(3), status: 'not_done', category: 'personal', createdAt: new Date(Date.now() - 9 * 864e5).toISOString() },
   { id: 'b2', title: 'Reply to Priya about the Lisbon offsite', date: D(1), status: 'planned', category: 'work', execState: 'waiting', statusContext: 'the venue', conversationId: 'c1',
@@ -109,16 +110,29 @@ let reminders: Record<string, unknown> | null = /remind/.test(q) ? { tz: 'Europe
 const remSubs = new Set<(v: unknown) => void>();
 export async function saveReminders(cfg: Record<string, unknown>): Promise<void> { reminders = cfg; remSubs.forEach((f) => f(cfg)); }
 export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders', cb: (v: T | null) => void): () => void {
-  if (id === 'presets') { setTimeout(() => cb(presets as T | null), 0); return () => {}; }
+  if (id === 'presets') { const f = cb as (v: unknown) => void; preSubs.add(f); setTimeout(() => f(presets), 0); return () => preSubs.delete(f); }
   if (id === 'reminders') { const f = cb as (v: unknown) => void; remSubs.add(f); setTimeout(() => f(reminders), 0); return () => remSubs.delete(f); }
   const f = cb as unknown as L<FocusDoc | null>;
   subs.focus.add(f); setTimeout(() => f(focus), 0); return () => subs.focus.delete(f);
 }
 export interface Session { id: string; type: string; date: string; [k: string]: unknown }
-let sessions: Session[] = /empty/.test(q) ? [] : [{ id: 's-w', type: 'weight', date: T0, weightKg: 82.4, activityTime: '07:05', notes: '', createdAt: iso }];
+let sessions: Session[] = /empty/.test(q) ? [] : [
+  { id: 's-w', type: 'weight', date: T0, weightKg: 82.4, activityTime: '07:05', notes: '', createdAt: iso },
+  // the last few weeks, for Me (Calendar, Progress, Goals)
+  ...[1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 26, 30, 33, 40].map((n, i) => ({ id: 'sw' + n, type: 'weight', date: D(n), weightKg: Math.round((82.6 + n * 0.08 + (i % 3) * 0.2) * 10) / 10, createdAt: iso })),
+  ...[2, 6, 9, 13, 16, 20, 23, 27].map((n) => ({ id: 'sp' + n, type: 'padel', date: D(n), durationMin: 90, padelType: n % 2 ? 'match' : 'drill', result: n % 3 ? 'win' : 'loss', activityTime: '18:00', createdAt: iso })),
+  ...[1, 4, 8, 11, 15, 18, 25].map((n) => ({ id: 'sr' + n, type: 'resistance', date: D(n), durationMin: 50, bodyweight: n === 4 ? 82.9 : null, activityTime: '07:00', createdAt: iso })),
+  ...[3, 10, 17].map((n) => ({ id: 'sc' + n, type: 'cardio', date: D(n), cardioType: 'Running', durationMin: 35, distanceKm: 6, createdAt: iso })),
+  ...[5, 19].map((n) => ({ id: 'sh' + n, type: 'hiit', date: D(n), durationMin: 25, createdAt: iso })),
+  ...[2, 12].map((n) => ({ id: 'sy' + n, type: 'yoga', date: D(n), durationMin: 30, createdAt: iso })),
+  ...[0, 1, 2, 3, 4, 6, 7, 9, 10].map((n) => ({ id: 'st' + n, type: 'steps', date: D(n), steps: 7000 + ((n * 1337) % 6000), createdAt: iso })),
+  ...[1, 2, 3, 5, 6, 8].map((n) => ({ id: 'sn' + n, type: 'nutrition', date: D(n), dayRating: n % 3 === 0 ? 'off-track' : n % 2 ? 'good' : 'neutral', glutenFree: n !== 5,
+    sufficientWater: n % 2 === 1, foodDiary: 'Oats; chicken salad; salmon', createdAt: iso })),
+  ...[1, 4, 7].map((n) => ({ id: 'sph' + n, type: 'photo', date: D(n), createdAt: iso })),
+];
 const sesSubs = new Set<() => void>();
-export function watchDaySessions(_d: string, cb: (list: Session[]) => void): () => void {
-  const f = () => cb(sessions.filter((x) => x.date === T0));
+export function watchDaySessions(d: string, cb: (list: Session[]) => void): () => void {
+  const f = () => cb(sessions.filter((x) => x.date === d));
   sesSubs.add(f); setTimeout(f, 0); return () => sesSubs.delete(f);
 }
 export async function saveSession(id: string | null, rec: Record<string, unknown>): Promise<string> {
@@ -130,6 +144,21 @@ export async function saveSession(id: string | null, rec: Record<string, unknown
 export async function deleteSession(id: string): Promise<void> {
   sessions = sessions.filter((x) => x.id !== id); sesSubs.forEach((f) => f());
 }
+export const SESSION_TYPES = ['padel', 'resistance', 'cardio', 'hiit', 'yoga', 'weight', 'steps', 'nutrition', 'symptom', 'gluten', 'running', 'gym'];
+export function watchSessionsNoPhotos(cb: (list: Session[]) => void): () => void {
+  const f = () => cb(sessions.filter((x) => SESSION_TYPES.includes(x.type)));
+  sesSubs.add(f); setTimeout(f, 0); return () => sesSubs.delete(f);
+}
+export function watchRangeSessions(from: string, to: string, cb: (list: Session[]) => void): () => void {
+  const f = () => cb(sessions.filter((x) => x.date >= from && x.date <= to));
+  sesSubs.add(f); setTimeout(f, 0); return () => sesSubs.delete(f);
+}
+export async function countSessions(type: string): Promise<number> { return sessions.filter((x) => x.type === type).length + 40; }
+export function watchDayStatus(_from: string, _to: string, cb: (days: Record<string, Record<string, unknown>>) => void): () => void {
+  setTimeout(() => cb({ [D(1)]: { status: 'completed', closedAt: D(1) + 'T21:40:00' }, [D(2)]: { status: 'partial' }, [D(4)]: { status: 'disrupted' } }), 0);
+  return () => {};
+}
+export async function moveCounts(): Promise<Record<string, number>> { return { b1: 3, b2: 1 }; }
 
 export function watchCalendarDay(_d: string, cb: (events: unknown[]) => void): () => void {
   setTimeout(() => cb(events), 0); return () => {};
@@ -175,13 +204,33 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 's3', kind: 'team', name: 'Tom', status: 'active', detail: 'Bookkeeper' }, { id: 's4', kind: 'team', name: 'Priya', status: 'active' },
     { id: 's5', kind: 'client', name: 'Old Mill Bakery', status: 'archived' },
   ],
-  ledger_weeks: [{ id: wk, outcomes: [
+  ledger_weeks: [{ id: D(((new Date().getDay() + 6) % 7) + 7), outcomes: [{ id: 'o0', text: 'Send Henderson the proposal', order: 1, goalId: 'p1', result: 'partly' }],
+    reviews: { business: { at: D(10) + 'T16:00:00Z', summary: 'Grow S&J: proposal drafted, two calls booked.' } } }, { id: wk, outcomes: [
     { id: 'o1', text: 'Henderson signed', order: 1, goalId: 'p1' }, { id: 'o2', text: 'Mortgage sorted', order: 2, area: 'personal' }, { id: 'o3', text: 'Two padel sessions', order: 3, result: 'done', area: 'personal' },
   ] }],
   ledger_priorities: [
-    { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1', area: 'business' },
+    { id: 'p1', title: 'Grow S&J to ten clients', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '1', area: 'business', parentId: 'p3',
+      why: 'Ten is the point where it pays for a second hire.', measure: { kind: 'number', unit: 'clients', start: 4, target: 10 },
+      values: [{ date: D(40), value: 5 }, { date: D(20), value: 6 }, { date: D(3), value: 7 }] },
     { id: 'p2', title: 'Be home for bedtime four nights a week', horizon: 'year', period: '2026', status: 'active', createdAt: '2' },
+    { id: 'p3', title: '£250k revenue this year', horizon: 'year', period: '2026', status: 'active', createdAt: '3', area: 'business',
+      measure: { kind: 'number', unit: '£', start: 0, target: 250000 }, values: [{ date: D(30), value: 180000 }, { date: D(5), value: 212000 }] },
+    { id: 'p4', title: 'Get to 80kg', horizon: 'year', period: '2026', status: 'active', createdAt: '4', area: 'personal', evidenceType: 'weight' },
+    { id: 'p5', title: 'Train four days a week', horizon: 'quarter', period: '2026-Q4', status: 'active', createdAt: '5', area: 'personal', evidenceType: 'training', parentId: 'p4' },
+    { id: 'p6', title: 'Launch the newsletter', horizon: 'quarter', period: '2026-Q3', status: 'achieved', closedAt: '2026-09-28T10:00:00Z', createdAt: '0', area: 'business' },
   ],
+  ledger_life_context: [
+    { id: 'lc1', category: 'illness', startDate: D(5), endDate: D(4), status: 'resolved', areas: ['training'], note: 'Head cold' },
+    { id: 'lc2', category: 'travel', startDate: D(2), status: 'active', areas: [], note: '' },
+  ],
+  ledger_focus: [
+    { id: 'f1', category: 'technique', text: 'Bent-knee volleys at the net', done: false, createdAt: '1', priorityId: 'p5' },
+    { id: 'f2', category: 'physical', text: 'Hip mobility before every session', done: true, createdAt: '0' },
+  ],
+  ledger_challenges: [
+    { id: 'ch1', title: '30 days of 10k steps', kicker: 'Steps', status: 'active', startDate: D(12), endDate: D(-17), tasks: [{ id: 't1', kind: 'steps', target: 10000 }] },
+  ],
+  ledger_quarters: [],
   ledger_meals: [{ id: 'mi1', text: 'Salmon traybake\nwith greens and new potatoes', createdAt: '1' }, { id: 'mi2', text: 'Chicken fajitas', createdAt: '2' }],
   ledger_matters: [
     { id: 'm1', title: 'Henderson contract', status: 'active', area: 'business', summary: 'Terms agreed in principle; contract with their legal.', updatedAt: D(1) + 'T10:00:00Z',
@@ -205,7 +254,8 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 'pp3', name: 'Marcus', everyDays: 7, category: 'business', note: 'Ex-colleague, now at Marlow' },
   ],
 };
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals'
+  | 'ledger_life_context' | 'ledger_focus' | 'ledger_challenges' | 'ledger_quarters';
 const listSubs = new Set<() => void>();
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void): () => void {
   const f = () => cb((lists[name] || []) as unknown as (T & { id: string })[]);
@@ -284,7 +334,7 @@ export function watchRecord<T>(name: RecName, id: string, cb: (v: (T & { id: str
 export async function getRecord<T>(name: RecName, id: string): Promise<(T & { id: string }) | null> {
   return ((lists[name] || []).find((r) => r.id === id) as unknown as T & { id: string }) || null;
 }
-export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj';
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj' | 'ledger_priorities' | 'ledger_focus' | 'ledger_life_context';
 export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
   lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f()); listSubs.forEach((f) => f());
 }
@@ -293,7 +343,7 @@ export function newRecordId(_n: CommsName): string { return 'r' + Date.now().toS
 export async function setRecord(name: CommsName, id: string, rec: Record<string, unknown>): Promise<void> {
   lists[name] = [...(lists[name] || []).filter((r) => r.id !== id), { ...rec, id }]; recSubs.forEach((f) => f()); listSubs.forEach((f) => f());
 }
-export async function deleteRecord(name: 'ledger_people', id: string): Promise<void> {
+export async function deleteRecord(name: 'ledger_people' | 'ledger_priorities' | 'ledger_focus' | 'ledger_life_context', id: string): Promise<void> {
   lists[name] = (lists[name] || []).filter((r) => r.id !== id); listSubs.forEach((f) => f());
 }
 
@@ -313,4 +363,6 @@ export async function setAction(id: string, rec: Omit<Action, 'id'>): Promise<vo
   all.push({ ...rec, id } as Action);
   actions = all.filter((c) => c.date === T0); older = all.filter((c) => c.date !== T0); emit();
 }
-export async function setPresetField(): Promise<void> {}
+export async function setPresetField(field: string, value: unknown): Promise<void> {
+  presets = { ...((presets || {}) as object), [field]: value } as Presets; preSubs.forEach((f) => f(presets));
+}

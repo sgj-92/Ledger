@@ -762,6 +762,7 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- (2026-12-15) **Ledger Native's Me reads sessions without the body photos.** A photo session carries its image inside the record, so reading every session (as the web does) would pull every photo. Native reads every other type with one `type in` query (no new index), a month's photos by date, and the all-time photo count from the server. Six tabs in Ledger's order, with iOS's More for the last three (Shaun's choice). The reviews, Catch-up, the nutrition log and the challenge's detail open in Ledger.
 ### 2026-12-14 — Ledger Native: Morning Prime's daily pop-up shares Ledger's reminder (Shaun)
 
 Shaun asked for Prime to pop up every day at a set time, and chose (2026-12-14):
@@ -3220,8 +3221,14 @@ tasks. Setting Home up and the recurring and ongoing forms stay in Ledger. And *
 tab (2026-12-15, an update; with six tabs iOS puts S&J and Home behind its own More): the three
 counts, Today, Overdue, Waiting on others, Coming up, business Comms, Clients and Team, each
 client's or team member's page (open Actions, linked conversations, notes, Edit details, Archive),
-New client… / Someone new… in the Action sheet, and "Client · with Name" on Today's rows. Left in
-Ledger: the weekly reviews, and the Me tab.
+New client… / Someone new… in the Action sheet, and "Client · with Name" on Today's rows. And
+**Me** (2026-12-15, an update; Plan, Today, Me, Comms, S&J, Home, with the last three behind
+More): Calendar (the month, Show, the summary and weekly target, a day's Actions, plan, records,
+life context and outcome, and logging weight, steps or training for any day), Progress (your
+goals, following through, last 7 days, training frequency, steps, the health cards and their
+details) and Goals (this week, goals and their pages, new and edit goal, focus areas, the target
+weight). Left in Ledger: the weekly and quarter reviews, Review day's Catch-up, the nutrition
+log and the challenge's detail.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3565,6 +3572,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-15) — **Ledger Native: the Me tab**, everything natively but the reviews, Catch-up, the nutrition log and the challenge's detail (`docs/NATIVE_EXPO.md` §2–3). Calendar, Progress and Goals behind one switch, as Ledger's; new goal, focus area, target weight, training target, life context and steps sheets; the weigh-in takes any day. Rules ported to `app/src/core/me.ts`, `goals.ts`, `progress.ts` and `calendar.ts`, with tests (164 in the app). A training session logged from the Calendar for an unplanned day no longer touches that day's plan, and a recorded session opens by its id.
 - (2026-12-15) — **Ledger Native: the S&J tab** (`app/src/core/sj.ts`, tested; `(tabs)/sj.tsx`,
   `sj-record.tsx`, `sj-form.tsx`, `ui/ActionRow.tsx` shared with Today). Web rules and strings
   (index.html's Smith & Johnson block); `ledger_sj` writes build on the record; a page reads its

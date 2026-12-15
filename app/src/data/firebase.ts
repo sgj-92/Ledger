@@ -11,8 +11,8 @@ import {
 } from '@react-native-firebase/auth';
 import type { User as AuthUser } from '@react-native-firebase/auth';
 import {
-  collection, deleteDoc, doc, documentId, getDoc, getDocs, getFirestore, onSnapshot, query, serverTimestamp, setDoc,
-  updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, documentId, getCountFromServer, getDoc, getDocs, getFirestore, onSnapshot, query, serverTimestamp, setDoc,
+  updateDoc, where, writeBatch, limit,
 } from '@react-native-firebase/firestore';
 import * as Application from 'expo-application';
 import { Alert } from 'react-native';
@@ -137,6 +137,37 @@ export async function deleteSession(id: string): Promise<void> {
 }
 
 // the day's calendar events, written by Ledger's server (ledger_calendar_days, read only)
+// Me: every session but the body photos (each carries its picture), live; a photo's day and
+// counts come from the month's own sessions and a count (sessions by type: one field, no index)
+export const SESSION_TYPES = ['padel', 'resistance', 'cardio', 'hiit', 'yoga', 'weight', 'steps', 'nutrition', 'symptom', 'gluten', 'running', 'gym'];
+export function watchSessionsNoPhotos(cb: (list: Session[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_sessions'), where('type', 'in', SESSION_TYPES));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id }) as Session)), onErr);
+}
+export function watchRangeSessions(from: string, to: string, cb: (list: Session[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_sessions'), where('date', '>=', from), where('date', '<=', to));
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id }) as Session)), onErr);
+}
+export async function countSessions(type: string): Promise<number> {
+  const snap = await getCountFromServer(query(collection(db(), 'ledger_sessions'), where('type', '==', type)));
+  return snap.data().count;
+}
+// the days' outcomes (ledger_day_status/<date>), keyed by date
+export function watchDayStatus(from: string, to: string, cb: (days: Record<string, Record<string, unknown>>) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_day_status'), where(documentId(), '>=', from), where(documentId(), '<=', to));
+  return onSnapshot(q, (snap) => {
+    const out: Record<string, Record<string, unknown>> = {};
+    snap.docs.forEach((d) => { out[d.id] = d.data() as Record<string, unknown>; });
+    cb(out);
+  }, onErr);
+}
+// how many times each Action has moved (Progress → Following through); a one-off read
+export async function moveCounts(uid: string): Promise<Record<string, number>> {
+  const snap = await getDocs(query(collection(db(), 'ledger_action_updates'), where('ownerUid', '==', uid), where('type', '==', 'moved'), limit(3000)));
+  const out: Record<string, number> = {};
+  snap.docs.forEach((d) => { const a = String((d.data() as { actionId?: string }).actionId || ''); if (a) out[a] = (out[a] || 0) + 1; });
+  return out;
+}
 export function watchCalendarDay(dateStr: string, cb: (events: unknown[]) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_calendar_days', dateStr), (snap) => {
     const data = snap.data() as { events?: unknown[] } | undefined;
@@ -154,7 +185,8 @@ export function watchUnfinished(cb: (list: Action[]) => void, onErr: OnErr): Sto
 
 // A whole small collection, live, with each record's id (the sheet's pick lists:
 // ledger_sj, ledger_weeks, ledger_priorities, ledger_matters, ledger_conversations)
-export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals';
+export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals'
+  | 'ledger_life_context' | 'ledger_focus' | 'ledger_challenges' | 'ledger_quarters';
 export function watchList<T>(name: ListName, cb: (list: (T & { id: string })[]) => void, onErr: OnErr): Stop {
   return onSnapshot(collection(db(), name), (snap) => {
     cb(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })));
@@ -299,7 +331,7 @@ export async function ensureReminderTz(tz: string): Promise<void> {
 }
 
 // the changed fields of a conversation, a matter, a person or an S&J record; the rest of the record stays
-export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj';
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj' | 'ledger_priorities' | 'ledger_focus' | 'ledger_life_context';
 export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
   await queued(updateDoc(doc(db(), name, id), patch));
 }
@@ -316,7 +348,7 @@ export async function setRecord(name: CommsName, id: string, rec: Record<string,
   const { id: _drop, ...data } = rec;
   await queued(setDoc(doc(db(), name, id), data));
 }
-export async function deleteRecord(name: 'ledger_people', id: string): Promise<void> {
+export async function deleteRecord(name: 'ledger_people' | 'ledger_priorities' | 'ledger_focus' | 'ledger_life_context', id: string): Promise<void> {
   await queued(deleteDoc(doc(db(), name, id)));
 }
 export async function setAction(id: string, rec: Omit<Action, 'id'>): Promise<void> {

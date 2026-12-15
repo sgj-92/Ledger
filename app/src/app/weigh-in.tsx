@@ -1,29 +1,39 @@
-// Today's weigh-in (Ledger's weight session): the weight, the time and a note. Saving writes
-// the day's ledger_sessions record, which Morning Prime reads and aCcountable receives.
+// A weigh-in (Ledger's weight session): the weight, the time and a note, today's unless the
+// Calendar asks for another day (?date=). Saving writes that day's ledger_sessions record, built
+// on it, which Morning Prime reads and aCcountable receives.
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useStore } from '../data/store';
+import { useDaySessions } from '../data/day';
 import { Button, SheetHead } from '../ui/parts';
 import { TimePicker } from '../ui/Pickers';
 import { C, R, S, T } from '../ui/theme';
+import { niceDate } from '../core/me';
 
 const nowHm = () => { const d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
 
 export default function WeighIn() {
-  const { sessions, today, saveSession, say } = useStore();
+  const p = useLocalSearchParams<{ date?: string }>();
+  const { today, saveSession, say } = useStore();
+  const date = String(p.date || today);
+  const sessions = useDaySessions(date);
   const rec = sessions.find((x) => x.type === 'weight') || null;
-  const [kg, setKg] = useState(rec && rec.weightKg != null ? String(rec.weightKg) : '');
-  const [time, setTime] = useState(String((rec && rec.activityTime) || nowHm()));
-  const [notes, setNotes] = useState(String((rec && rec.notes) || ''));
+  // another day's record arrives after the sheet opens, so each field follows it until edited
+  const [kgIn, setKg] = useState<string | null>(null);
+  const [timeIn, setTime] = useState<string | null>(null);
+  const [notesIn, setNotes] = useState<string | null>(null);
+  const kg = kgIn != null ? kgIn : rec && rec.weightKg != null ? String(rec.weightKg) : '';
+  const time = timeIn != null ? timeIn : String((rec && rec.activityTime) || nowHm());
+  const notes = notesIn != null ? notesIn : String((rec && rec.notes) || '');
   const num = Number(kg.replace(',', '.'));
   const ok = kg.trim() !== '' && isFinite(num) && num > 20 && num < 400;
 
   async function save() {
     if (!ok) return;
     const out = {
-      ...(rec || {}), type: 'weight', date: today, weightKg: Math.round(num * 10) / 10, activityTime: time, notes: notes.trim(),
+      ...(rec || {}), type: 'weight', date, weightKg: Math.round(num * 10) / 10, activityTime: time, notes: notes.trim(),
       createdAt: (rec && rec.createdAt) || new Date().toISOString(),
     };
     router.back();
@@ -34,7 +44,7 @@ export default function WeighIn() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-        <SheetHead title="Weigh-in" sub={rec ? 'Logged today' : undefined} onClose={() => router.back()} />
+        <SheetHead title="Weigh-in" sub={date !== today ? niceDate(date) + (rec ? ' · logged' : '') : rec ? 'Logged today' : undefined} onClose={() => router.back()} />
         <Text style={s.label}>Weight</Text>
         <View style={s.kgRow}>
           <TextInput

@@ -22,7 +22,7 @@ const UNIT_OPTIONS = ['kg', 'lb', 'reps', 'sec', 'm'];
 const nowHm = () => { const d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
 
 export default function Training() {
-  const p = useLocalSearchParams<{ type: string; date?: string; mode?: string }>();
+  const p = useLocalSearchParams<{ type: string; date?: string; mode?: string; id?: string }>();
   const { today, presets, say } = useStore();
   const type = String(p.type || 'padel');
   const date = String(p.date || today);
@@ -31,7 +31,10 @@ export default function Training() {
   const det = ((plan && plan.trainingDetails) || {}) as Record<string, Record<string, unknown>>;
   const entry = det[type] || {};
   const done = !!entry.completed;
-  const session = done && entry.sessionId ? sessions.find((x) => x.id === entry.sessionId) || null : null;
+  // a session the plan didn't have (logged from the Calendar) leaves the plan alone, as on the web
+  const planned = !!det[type] || (Array.isArray(plan && plan.trainingTypes) && (plan!.trainingTypes as string[]).includes(type));
+  // ?id= opens a recorded session the plan may not know (a Calendar or Progress row)
+  const session = p.id ? sessions.find((x) => x.id === p.id) || null : done && entry.sessionId ? sessions.find((x) => x.id === entry.sessionId) || null : null;
   const planning = p.mode === 'plan';
   const knownEx = (Array.isArray(presets && presets.exercises) ? presets!.exercises : DEFAULT_EXERCISES) as { name: string; unit: string }[];
   const cardioTypes = (Array.isArray(presets && presets.cardioTypes) ? presets!.cardioTypes : DEFAULT_CARDIO_TYPES) as string[];
@@ -51,7 +54,7 @@ export default function Training() {
   const [newCardio, setNewCardio] = useState<string | null>(null);
 
   const label = TYPE_LABEL[type] || 'Training';
-  const sub = planning ? 'Planning' : done ? 'Recorded' : entry.inProgress ? 'In progress' : 'From plan';
+  const sub = planning ? 'Planning' : done || session ? 'Recorded' : entry.inProgress ? 'In progress' : planned ? 'From plan' : undefined;
   const canLog = date <= today;
 
   function fields() {
@@ -79,7 +82,7 @@ export default function Training() {
     const rec = { ...keep, ...out, type, date, createdAt: (session && session.createdAt) || t };
     router.back();
     const id = await fb.saveSession(session ? session.id : null, rec);
-    if (!session) await fb.setPlanFields(date, plan, { ...(fromPlanning ? { trainingTypes: base!.trainingTypes } : {}), trainingDetails: completedDetails(base, type, id, t) });
+    if (!session && (planned || fromPlanning)) await fb.setPlanFields(date, plan, { ...(fromPlanning ? { trainingTypes: base!.trainingTypes } : {}), trainingDetails: completedDetails(base, type, id, t) });
     afterSave(out);
     say(session ? label + ' updated' : label + ' logged');
   }
@@ -273,7 +276,7 @@ export default function Training() {
         ) : (
           <>
             <Button title={session ? 'Save' : 'Log activity'} onPress={() => log(false)} disabled={!canLog} style={{ marginTop: S[7] }} />
-            {!done ? <Button title={canLog ? 'Save and finish later' : 'Save to plan'} kind="quiet" onPress={canLog ? later : savePlan} style={{ marginTop: S[3] }} /> : null}
+            {!done && !session && planned ? <Button title={canLog ? 'Save and finish later' : 'Save to plan'} kind="quiet" onPress={canLog ? later : savePlan} style={{ marginTop: S[3] }} /> : null}
           </>
         )}
       </ScrollView>
