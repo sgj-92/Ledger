@@ -3212,7 +3212,12 @@ Install the new build from TestFlight; iOS asks for the camera the first time. P
 Plan and Move now fold, and Settings → Morning Prime sets a daily reminder that pops Prime up. And
 **Comms**, a third tab (2026-12-15, an update): Replies, then the Communications Centre with its
 filters and counts, conversation, matter and person sheets, + Conversation, + Matter and Quick
-capture. Left in Ledger: the weekly reviews, and the Me, S&J and Home tabs (Home is next).
+capture. And **Home**, a fourth tab (2026-12-15, an update): the pinned meals, lists and daily
+tasks, the counts that filter, Today, Upcoming, Ongoing, Recurring, Lists and Recent updates;
+ticking a row off (with Undo), a request's sheet (take it on, onto his day, done, can't do, pass
+on, edit, checklist, updates), new requests, lists, daily tasks, the week's meals and ongoing
+tasks. Setting Home up and the recurring and ongoing forms stay in Ledger. Left in Ledger: the
+weekly reviews, and the Me and S&J tabs.
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3556,6 +3561,12 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-15) — **Ledger Native: the Home tab** (`app/src/core/home.ts`, tested;
+  `app/src/data/home.ts`, `homeStore.tsx`). Membership confirmed from the server before anything
+  at Home is read; the overview, filters, row ticks with Undo, the request sheet with Ledger's
+  actions, new requests, lists, daily tasks, meals and ongoing tasks, each write key for key as
+  Ledger's; his requests follow his Actions (live or fresh from the server only). No rules or
+  server changes. Ships as an update.
 - (2026-12-15) — **Ledger Native: the Comms tab** (`app/src/core/commsCentre.ts`, tested). Replies
   (today's sweep, add a name), the Communications Centre (search, Personal/Business, Needs me,
   Waiting, Follow-up, People, All with Closed), the conversation, matter, new-record and person

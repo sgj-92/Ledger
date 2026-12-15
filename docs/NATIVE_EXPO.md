@@ -17,7 +17,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
   - That is still true. Ledger Native is a prototype for one slice: a way to feel the
     difference before deciding anything bigger.
 
-## 2. The slice: Today, Plan and Comms
+## 2. The slice: Today, Plan, Comms and Home
 
 | Here, natively | What it does |
 | --- | --- |
@@ -37,11 +37,12 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Plan** (2026-12-14, a tab) | iOS's own tab bar, Plan then Today, as in Ledger. The week, one row a day: a switcher (step a week, choose one from four back to eight ahead, "Back to this week"), the week's **Outcomes** by area (each with its goal and its Actions; add one, or open one to change it, set how the week went, add an Action to it or remove it), the seven days (Planned, Draft or Unplanned; what's planned; the calendar's first event; a constraint mark; today's row with its strip of actions, training, nutrition, meals and the roadblock), and **Meal ideas** (add, change, delete). A day opens its Day Plan, which works for any day: its Actions (add one to that day), training, Food Plan and the rest. The week's Friday and Sunday reviews are still Ledger's. |
 | **Photos and PDFs** (2026-12-14, a native build) | Morning Prime's **Body photo** step: take one or choose one, see it, the time, and Log photo (Save, or Delete, once there is one). On the **Action sheet**, Photos (up to four: Add photo takes one or chooses several; a photo opens full screen, with Delete) and Files (up to five PDFs of 5 MB: Add a PDF from Files; a PDF opens in iOS's own viewer; touch and hold, or ···, for Delete). The same ones Ledger shows. |
 | **Comms** (2026-12-15, a tab) | Plan, Today, then Comms in the tab bar. **Replies** at the top (who still needs a reply today, folding with its count; + opens the sweep; add a name with its channel). Then the Communications Centre: search, All / Personal / Business, and Needs me, Waiting, Follow-up, People and All, each with its count. All shows each open matter with its conversations, then the ones in no matter, then Closed behind a toggle. A **conversation** opens its sheet: its name, Personal or Business, who has the ball (one tap, logged), who it's waiting on, a follow-up day, the matter it's part of (or a new one), S&J for business, the current position, its Actions (+ Add action: any day, Communicate, linked to it, its matter and its S&J client or team), its movement (log Received, Sent, Call or a Note), then people, channel, notes and who it keeps in touch with; Mark closed or Reopen. A **matter**: its name, status, position, its conversations (+ Conversation), Actions, one timeline, area and the goal it supports. **People**: who's due a check-in, Spoke today, and a person's sheet (how often, Personal or Business, a note, the conversations that count, Pause, Stop keeping in touch). **+ Conversation** and **+ Matter** ask for a name first. **Quick capture**: one person per line ("James — reply about accounts"), where from and the category; each line shows whether it's someone new or goes into a conversation already here (the same name only; tap a line to change it); every line becomes Needs me, and it never makes an Action. |
+| **Home** (2026-12-15, a tab) | Plan, Today, Comms, then Home in the tab bar, once Home's membership is confirmed from the server (not at Home: "Set up Home", which opens Ledger). The pinned tiles (the week's meals, pinned lists, each person's daily tasks), then For me, Others and Overdue (each a filter) and + Add, then **Today** (with an admin's "Chase …" rows), **Upcoming**, **Ongoing** (Finished behind a toggle), **Recurring**, **Lists**, **Recent updates** (All activity) and People. A row's circle marks it done at once, written after Undo has passed (one on his day is ticked through his Action). A **request** opens its sheet: from and for, why, where it stands, then what can happen next as Ledger has it (I'll do it, Today or Choose day onto his day as one private Action, Done, Can't do with a reason, Pass on, Reopen, an admin's Mark done), his Action, Edit, Withdraw, its checklist (tick, star, rename, paste a list), Everyone at Home can see it, Delete, and its updates with Add an update. **+ Add**: a new request, something I'll do, or one with a checklist. A **list** (tick, add, clear ticked, an admin's pin), someone's **daily tasks** (by day; the day's list is made with the first task), the week's **meals** (this week or next; a meal for each of them with "Same for", a note, who's cooking) and an **ongoing** task (its steps, They replied, Mark finished or Reopen, its updates). His requests follow his Actions here too (Ledger's reconcileHome). |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- The weekly reviews, and everything outside Today, Plan and Comms (Me, S&J and Home; on Comms, Outlook & Teams for the sweep, the Focus on Replies button, and Quick capture's per-line source, category, follow-up and matter).
+- The weekly reviews, and everything outside Today, Plan, Comms and Home (Me and S&J; on Comms, Outlook & Teams for the sweep, the Focus on Replies button, and Quick capture's per-line source, category, follow-up and matter; at Home, setting it up, the people and notifications, recurring and ongoing forms (new, edit, steps, waiting on), new lists and daily tasks, adding several at once, moving checklist items to another day, photos on a request, Move to Ongoing and Tell me when it's done).
 
 ## 3. The data contract
 
@@ -154,6 +155,19 @@ from `index.html` into `app/src/core/` and unit-tested.
   conversation whole, built on the stored record (`cqSave`), the same records again on a retry.
   An Action added from a record carries `conversationId`, `matterId` and, for an S&J client or
   team, `sj`, `clientId` and `teamId`.
+- **Home** (as Ledger's; a shared namespace under `firestore.rules` ledger_home_*). Its own
+  member record first, from the server; nothing else at Home is read until it says he's an
+  active member. Then, for his home: the members, the requests (an admin reads all of them),
+  ongoing tasks, recurring templates, daily-task settings, the two weeks' meals, and the items
+  of open checklists, today's daily lists and the standing lists (a request's updates and items
+  while its sheet is open). Every write is Ledger's own, key for key (`hrWrite`, `hrAccept`,
+  `hrClaim`, `hrPassOn`, `hrDelete`, `hrMarkRead`, `ogPost`, `ogWrite`, `mealsWrite`, a daily
+  list made with its first item): a change goes with its history entry in one batch, the entry's
+  `createdAt` the server's time; taking one onto his day is one transaction that makes the
+  private Action and tells the request only where it went. Server-only fields are never written.
+  His requests follow his Actions (`reconcileHome`): only from today's Actions, the unfinished
+  ones, or the Action read fresh from the server, never a remembered copy, so it never undoes
+  the web's own sync. Everything at Home is shown as text.
 - **Rules:** no changes.
 
 ## 4. How it's built
@@ -262,6 +276,6 @@ Nothing beyond this slice is agreed. If the prototype earns it, the obvious next
 
 - Does it replace the Capacitor app for Today, or stay a second app?
 - Do the widgets move to it? They share a Keychain group with `native/` today.
-- Which tab comes next? (Comms came 2026-12-15; Home is being built.)
+- Which tab comes next? (Comms and Home came 2026-12-15; Me and S&J are left.)
 
 Those are Shaun's calls, after using it.
