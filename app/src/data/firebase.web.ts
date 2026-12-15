@@ -84,6 +84,10 @@ export function watchRangeActions(from: string, to: string, cb: (l: Action[]) =>
   const f = () => cb([...actions, ...older].filter((c) => c.date >= from && c.date <= to));
   subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
 }
+export function watchLinkedActions(field: 'conversationId' | 'matterId', id: string, cb: (l: Action[]) => void): () => void {
+  const f = () => cb([...actions, ...older].filter((c) => (c as unknown as Record<string, unknown>)[field] === id));
+  subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
+}
 export function watchOutcomeActions(id: string, cb: (l: Action[]) => void): () => void {
   const f = () => cb([...actions, ...older].filter((c) => c.outcomeId === id));
   subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
@@ -172,8 +176,27 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 'p2', title: 'Be home for bedtime four nights a week', horizon: 'year', period: '2026', status: 'active', createdAt: '2' },
   ],
   ledger_meals: [{ id: 'mi1', text: 'Salmon traybake\nwith greens and new potatoes', createdAt: '1' }, { id: 'mi2', text: 'Chicken fajitas', createdAt: '2' }],
-  ledger_matters: [{ id: 'm1', title: 'Henderson contract', status: 'active' }, { id: 'm2', title: 'Lisbon offsite', status: 'active' }],
-  ledger_conversations: [{ id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya' }], matterId: 'm2' }],
+  ledger_matters: [
+    { id: 'm1', title: 'Henderson contract', status: 'active', area: 'business', summary: 'Terms agreed in principle; contract with their legal.', updatedAt: D(1) + 'T10:00:00Z',
+      log: [{ at: D(5) + 'T09:00:00Z', kind: 'state', text: 'Opened' }] },
+    { id: 'm2', title: 'Lisbon offsite', status: 'active', area: 'business', updatedAt: D(2) + 'T10:00:00Z' },
+    { id: 'm3', title: 'Kitchen leak', status: 'closed', area: 'family', updatedAt: D(20) + 'T10:00:00Z' },
+  ],
+  ledger_conversations: [
+    { id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya', role: 'Team' }], matterId: 'm2', category: 'business',
+      summary: 'Needs the venue shortlist by Friday', lastActivityAt: D(1) + 'T15:00:00Z', channel: 'whatsapp',
+      log: [{ at: D(3) + 'T09:00:00Z', kind: 'state', text: 'Started · Needs me' }, { at: D(1) + 'T15:00:00Z', kind: 'received', text: 'WhatsApp: venue shortlist?' }] },
+    { id: 'c2', title: 'Henderson legal', attentionState: 'waiting_on_third_party', waitingOn: 'Their solicitor', matterId: 'm1', category: 'business',
+      lastActivityAt: D(6) + 'T11:00:00Z', nextFollowUpAt: T0, log: [{ at: D(6) + 'T11:00:00Z', kind: 'sent', text: 'Sent the redlines' }] },
+    { id: 'c3', title: 'Clem', attentionState: 'waiting_on_person', waitingOn: 'Clem', category: 'personal', personId: 'pp1', lastActivityAt: D(4) + 'T19:00:00Z',
+      log: [{ at: D(4) + 'T19:00:00Z', kind: 'call', text: 'Birthday plans' }] },
+    { id: 'c4', title: 'Plumber', attentionState: 'closed', matterId: 'm3', category: 'personal', lastActivityAt: D(20) + 'T10:00:00Z' },
+  ],
+  ledger_people: [
+    { id: 'pp1', name: 'Clem', everyDays: 14, category: 'personal' },
+    { id: 'pp2', name: 'Uncle Ray', everyDays: 30, category: 'personal', spoke: [D(45)] },
+    { id: 'pp3', name: 'Marcus', everyDays: 7, category: 'business', note: 'Ex-colleague, now at Marlow' },
+  ],
 };
 export type ListName = 'ledger_sj' | 'ledger_weeks' | 'ledger_priorities' | 'ledger_matters' | 'ledger_conversations' | 'ledger_people' | 'ledger_meals';
 const listSubs = new Set<() => void>();
@@ -254,8 +277,17 @@ export function watchRecord<T>(name: RecName, id: string, cb: (v: (T & { id: str
 export async function getRecord<T>(name: RecName, id: string): Promise<(T & { id: string }) | null> {
   return ((lists[name] || []).find((r) => r.id === id) as unknown as T & { id: string }) || null;
 }
-export async function patchRecord(name: RecName, id: string, patch: Record<string, unknown>): Promise<void> {
-  lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f());
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people';
+export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
+  lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f()); listSubs.forEach((f) => f());
+}
+let nextId = 1;
+export function newRecordId(_n: CommsName): string { return 'r' + Date.now().toString(36) + (nextId++); }
+export async function setRecord(name: CommsName, id: string, rec: Record<string, unknown>): Promise<void> {
+  lists[name] = [...(lists[name] || []).filter((r) => r.id !== id), { ...rec, id }]; recSubs.forEach((f) => f()); listSubs.forEach((f) => f());
+}
+export async function deleteRecord(name: 'ledger_people', id: string): Promise<void> {
+  lists[name] = (lists[name] || []).filter((r) => r.id !== id); listSubs.forEach((f) => f());
 }
 
 let pastPlans: Record<string, Plan> = /empty/.test(q) ? {} : {

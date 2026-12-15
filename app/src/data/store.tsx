@@ -37,6 +37,8 @@ interface Store {
   savePlanField: (field: string, value: unknown) => Promise<void>;
   events: CalEvent[];
   backlog: Action[];
+  // every unfinished Action, whatever its day (Comms shows each record's next step)
+  unfinished: Action[];
   findAction: (id: string) => Action | null;
   loaded: boolean;
   error: string | null;
@@ -380,10 +382,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [uid, focus, writeFocusDoc, say]);
 
   const value = useMemo<Store>(() => ({
-    gate, user, today, actions, plan, presets, focus, sessionTypes, sessions, saveSession: fb.saveSession, savePlanField, events, backlog, findAction, loaded, error,
+    gate, user, today, actions, plan, presets, focus, sessionTypes, sessions, saveSession: fb.saveSession, savePlanField, events, backlog, unfinished, findAction, loaded, error,
     signIn: fb.signIn, signOut: fb.signOut, toggle, editAction, addAction, moveTo, setFocus, setTimer, extend,
     writeFocusDoc, patchPrime, sendLater, undoLater, saveFocusBlock, plans: live.current.plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice,
-  }), [sendLater, undoLater, sessions, savePlanField, plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, findAction, loaded, error, toggle, editAction,
+  }), [sendLater, undoLater, sessions, savePlanField, plans, sweepEdit, sweepDone, addNote, saveChecklist, pinNow, removeAction, notice, say, clearNotice, gate, user, today, actions, plan, presets, focus, sessionTypes, events, backlog, unfinished, findAction, loaded, error, toggle, editAction,
     addAction, moveTo, setFocus, setTimer, extend, writeFocusDoc, patchPrime, saveFocusBlock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

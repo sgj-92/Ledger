@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../data/store';
 import { C } from '../ui/theme';
 
-// The tabs (Plan, Today) are the screens; everything else is a sheet over them, as in the web app
+// The tabs (Plan, Today, Comms) are the screens; everything else is a sheet over them, as in the web app
 export default function Layout() {
   return (
     <SafeAreaProvider>
@@ -29,6 +29,11 @@ export default function Layout() {
           <Stack.Screen name="outcome" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="meal-idea" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="next-step" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="conversation" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="matter" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="comms-new" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="capture" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+          <Stack.Screen name="person" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="settings" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />
         </Stack>

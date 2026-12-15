@@ -3209,8 +3209,10 @@ bar): the week with its switcher, Outcomes, the seven days and Meal ideas, each 
 Day Plan. And **photos and PDFs** (a new TestFlight build, 2026-12-14): Prime's body photo
 (camera or library), and Photos and Files on the Action sheet (a PDF opens in iOS's viewer).
 Install the new build from TestFlight; iOS asks for the camera the first time. Prime's
-Plan and Move now fold, and Settings → Morning Prime sets a daily reminder that pops Prime up. Left in
-Ledger: the weekly reviews, and the Me, Comms, S&J and Home tabs.
+Plan and Move now fold, and Settings → Morning Prime sets a daily reminder that pops Prime up. And
+**Comms**, a third tab (2026-12-15, an update): Replies, then the Communications Centre with its
+filters and counts, conversation, matter and person sheets, + Conversation, + Matter and Quick
+capture. Left in Ledger: the weekly reviews, and the Me, S&J and Home tabs (Home is next).
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3554,6 +3556,11 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-15) — **Ledger Native: the Comms tab** (`app/src/core/commsCentre.ts`, tested). Replies
+  (today's sweep, add a name), the Communications Centre (search, Personal/Business, Needs me,
+  Waiting, Follow-up, People, All with Closed), the conversation, matter, new-record and person
+  sheets, and Quick capture, writing Ledger's records in Ledger's shapes; Add action from a
+  record links it (and its S&J client or team). No rules or server changes. Ships as an update.
 - (2026-12-14) — **Ledger Native: Prime's folding sections and daily reminder**
   (`app/src/core/primeReminder.ts`, tested). Plan and Move fold once resolved; Settings sets the
   shared Morning Prime reminder (first on: every day); the phone schedules its notifications

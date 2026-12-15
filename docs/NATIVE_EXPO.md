@@ -17,7 +17,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
   - That is still true. Ledger Native is a prototype for one slice: a way to feel the
     difference before deciding anything bigger.
 
-## 2. The slice: Today, then Plan
+## 2. The slice: Today, Plan and Comms
 
 | Here, natively | What it does |
 | --- | --- |
@@ -36,11 +36,12 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **The Day Plan and training** (2026-12-14) | Morning Prime's "Review today's plan", and "Edit plan" under Today's new **Health & fitness** section, open the Day Plan as Ledger has it: Direction (the intention), the day's Actions, Health & fitness (rest day, the training planned with its details, the Nutrition Plan including "TBD by aCcountable", the Food Plan), Constraints and Day notes, each folding with what it holds in its header; Save draft, or Finish planning to declare the day planned. Planned training opens Ledger's activity form here, in both modes: log what happened (padel's result, sets and players; exercises and sets, or a class; cardio's type and distance; mobility's focus; HIIT's outline; time, duration, place and notes), or save and finish later; or plan its details, log from there, or remove it from the plan. Flow's training rows open the same form. |
 | **Plan** (2026-12-14, a tab) | iOS's own tab bar, Plan then Today, as in Ledger. The week, one row a day: a switcher (step a week, choose one from four back to eight ahead, "Back to this week"), the week's **Outcomes** by area (each with its goal and its Actions; add one, or open one to change it, set how the week went, add an Action to it or remove it), the seven days (Planned, Draft or Unplanned; what's planned; the calendar's first event; a constraint mark; today's row with its strip of actions, training, nutrition, meals and the roadblock), and **Meal ideas** (add, change, delete). A day opens its Day Plan, which works for any day: its Actions (add one to that day), training, Food Plan and the rest. The week's Friday and Sunday reviews are still Ledger's. |
 | **Photos and PDFs** (2026-12-14, a native build) | Morning Prime's **Body photo** step: take one or choose one, see it, the time, and Log photo (Save, or Delete, once there is one). On the **Action sheet**, Photos (up to four: Add photo takes one or chooses several; a photo opens full screen, with Delete) and Files (up to five PDFs of 5 MB: Add a PDF from Files; a PDF opens in iOS's own viewer; touch and hold, or ···, for Delete). The same ones Ledger shows. |
+| **Comms** (2026-12-15, a tab) | Plan, Today, then Comms in the tab bar. **Replies** at the top (who still needs a reply today, folding with its count; + opens the sweep; add a name with its channel). Then the Communications Centre: search, All / Personal / Business, and Needs me, Waiting, Follow-up, People and All, each with its count. All shows each open matter with its conversations, then the ones in no matter, then Closed behind a toggle. A **conversation** opens its sheet: its name, Personal or Business, who has the ball (one tap, logged), who it's waiting on, a follow-up day, the matter it's part of (or a new one), S&J for business, the current position, its Actions (+ Add action: any day, Communicate, linked to it, its matter and its S&J client or team), its movement (log Received, Sent, Call or a Note), then people, channel, notes and who it keeps in touch with; Mark closed or Reopen. A **matter**: its name, status, position, its conversations (+ Conversation), Actions, one timeline, area and the goal it supports. **People**: who's due a check-in, Spoke today, and a person's sheet (how often, Personal or Business, a note, the conversations that count, Pause, Stop keeping in touch). **+ Conversation** and **+ Matter** ask for a name first. **Quick capture**: one person per line ("James — reply about accounts"), where from and the category; each line shows whether it's someone new or goes into a conversation already here (the same name only; tap a line to change it); every line becomes Needs me, and it never makes an Action. |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
-- The weekly reviews, and everything outside Today and Plan.
+- The weekly reviews, and everything outside Today, Plan and Comms (Me, S&J and Home; on Comms, Outlook & Teams for the sweep, the Focus on Replies button, and Quick capture's per-line source, category, follow-up and matter).
 
 ## 3. The data contract
 
@@ -141,6 +142,18 @@ from `index.html` into `app/src/core/` and unit-tested.
 - **Moving a Backlog Action to today** changes the one record, as Ledger's `movedToDate`:
   the date, `movedFromBacklogAt`, `originalDate` and `moveCount`, the key-task place ended,
   and a not-done or disrupted one planned again.
+- **Comms** (as Ledger's): `ledger_conversations`, `ledger_matters`, `ledger_people` and
+  `ledger_sj` while the tab or a Comms sheet is shown, and the Actions linked to a record (by
+  `conversationId` or `matterId`) while its sheet is open. A new conversation, matter or
+  person is the whole record under a new id, in Ledger's shape (`openNewCommsSheet`,
+  `savePerson`); a change writes only its fields with `updatedAt`, so the rest stays; a state,
+  a category change and a logged line add to `log` (the latest 80), and anything but a state
+  sets `lastActivityAt`. A matter's status sets `closedAt`. A person's links are `personId` on
+  the conversations; Spoke today adds the day to `spoke` (the latest 60); Stop keeping in touch
+  removes the person, and the conversations stay. Quick capture writes each touched
+  conversation whole, built on the stored record (`cqSave`), the same records again on a retry.
+  An Action added from a record carries `conversationId`, `matterId` and, for an S&J client or
+  team, `sj`, `clientId` and `teamId`.
 - **Rules:** no changes.
 
 ## 4. How it's built
@@ -249,6 +262,6 @@ Nothing beyond this slice is agreed. If the prototype earns it, the obvious next
 
 - Does it replace the Capacitor app for Today, or stay a second app?
 - Do the widgets move to it? They share a Keychain group with `native/` today.
-- Which tab comes next?
+- Which tab comes next? (Comms came 2026-12-15; Home is being built.)
 
 Those are Shaun's calls, after using it.

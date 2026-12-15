@@ -89,6 +89,13 @@ export function watchRangeActions(from: string, to: string, cb: (list: Action[])
     cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
   }, onErr);
 }
+// the Actions linked to a conversation or a matter (the Comms detail)
+export function watchLinkedActions(field: 'conversationId' | 'matterId', id: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
+  const q = query(collection(db(), 'ledger_commitments'), where(field, '==', id));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
+  }, onErr);
+}
 export function watchOutcomeActions(outcomeId: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
   const q = query(collection(db(), 'ledger_commitments'), where('outcomeId', '==', outcomeId));
   return onSnapshot(q, (snap) => {
@@ -291,7 +298,8 @@ export async function ensureReminderTz(tz: string): Promise<void> {
 }
 
 // the changed fields of a conversation or a matter; the rest of the record stays
-export async function patchRecord(name: 'ledger_conversations' | 'ledger_matters', id: string, patch: Record<string, unknown>): Promise<void> {
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people';
+export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
   await queued(updateDoc(doc(db(), name, id), patch));
 }
 
@@ -299,6 +307,16 @@ export async function patchRecord(name: 'ledger_conversations' | 'ledger_matters
 // known id such as the Replies Action, sweep-<date>)
 export async function createRecord(name: 'ledger_conversations' | 'ledger_people', rec: Record<string, unknown>): Promise<void> {
   await queued(setDoc(doc(collection(db(), name)), rec));
+}
+// a new id for a record, so a sheet can open what it has just made
+export function newRecordId(name: CommsName): string { return doc(collection(db(), name)).id; }
+// a whole record under its id (a new conversation or matter, Quick capture's lines, a person)
+export async function setRecord(name: CommsName, id: string, rec: Record<string, unknown>): Promise<void> {
+  const { id: _drop, ...data } = rec;
+  await queued(setDoc(doc(db(), name, id), data));
+}
+export async function deleteRecord(name: 'ledger_people', id: string): Promise<void> {
+  await queued(deleteDoc(doc(db(), name, id)));
 }
 export async function setAction(id: string, rec: Omit<Action, 'id'>): Promise<void> {
   await queued(setDoc(doc(db(), 'ledger_commitments', id), rec));
