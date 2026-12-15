@@ -9,9 +9,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../data/store';
 import { useActionUpdates, useList } from '../../data/live';
+import * as fb from '../../data/firebase';
 import { Button, Check, Chip, SheetHead, Tick } from '../../ui/parts';
 import { DayPicker, TimePicker } from '../../ui/Pickers';
-import { choose } from '../../ui/choose';
+import { askText, choose } from '../../ui/choose';
+import { newSJ, SJ_KIND, SJKind } from '../../core/sj';
 import { C, R, S, T } from '../../ui/theme';
 import { Action } from '../../core/types';
 import { actionOriginalDate, CATEGORIES, KEY_TASK_MAX, keyTaskCount, moveTargets, whyChange } from '../../core/actions';
@@ -171,6 +173,21 @@ function Editor({ a }: { a: Action }) {
     if (i === 0) set(null); else if (i > 0) set(list[i - 1].id);
   }
 
+  // Client and With, with a new one at the end (the web's "New client" / "Someone new")
+  async function pickSJ(kind: SJKind, list: SJRecord[], cur: string | null, set: (v: string | null) => void) {
+    const k = SJ_KIND[kind];
+    const i = await choose(kind === 'client' ? 'Client' : 'With', [k.none, ...list.map((r) => String(r.name || 'Unnamed')), kind === 'client' ? 'New client…' : 'Someone new…'],
+      cur ? list.findIndex((x) => x.id === cur) + 1 : 0);
+    if (i < 0) return;
+    if (i === 0) { set(null); return; }
+    if (i <= list.length) { set(list[i - 1].id); return; }
+    const name = await askText(kind === 'client' ? 'New client' : 'Someone new', k.namePh);
+    if (!name) return;
+    const id = fb.newRecordId('ledger_sj');
+    fb.setRecord('ledger_sj', id, newSJ(kind, name, '', new Date().toISOString()) as Record<string, unknown>).catch(() => {});
+    set(id);
+  }
+
   const origin = actionOriginalDate(a);
   const notes = [
     origin && origin !== a.date ? addedLabel(origin) : '',
@@ -313,9 +330,9 @@ function Editor({ a }: { a: Action }) {
         {sjOn ? (
           <View style={s.group}>
             <SelectRow label="Client" value={nameOf(clients, client, (r) => String(r.name || ''), 'No client')}
-              onPress={() => pick('Client', clients, (r) => String(r.name || ''), client, 'No client', setClient)} />
+              onPress={() => pickSJ('client', clients, client, setClient)} />
             <SelectRow label="With" value={nameOf(teamList, team, (r) => String(r.name || ''), 'Nobody')} last
-              onPress={() => pick('With', teamList, (r) => String(r.name || ''), team, 'Nobody', setTeam)} />
+              onPress={() => pickSJ('team', teamList, team, setTeam)} />
           </View>
         ) : null}
 

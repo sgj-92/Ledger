@@ -109,7 +109,9 @@ export interface Conversation {
   id: string; title?: string; participants?: { name?: string }[]; attentionState?: string; matterId?: string | null;
   waitingOn?: string; log?: LogEntry[]; nextFollowUpAt?: string | null;
 }
-export interface SJRecord { id: string; kind?: string; name?: string; status?: string }
+export interface SJRecord {
+  id: string; kind?: string; name?: string; status?: string; detail?: string | null; notes?: string; createdAt?: string; updatedAt?: string;
+}
 export function convName(v: Conversation): string {
   const t = String(v.title || '').trim();
   if (t) return t;

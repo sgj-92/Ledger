@@ -1,14 +1,17 @@
 // Today: the focus now, the focus block, Morning Prime and the day's Actions.
-import { useOpenAction } from '../../ui/openAction';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { useStore } from '../../data/store';
-import { SectionHead, Tick, Toast, ToastMsg } from '../../ui/parts';
+import { SectionHead, Toast, ToastMsg } from '../../ui/parts';
+import { ActionRow } from '../../ui/ActionRow';
+import { useList } from '../../data/live';
 import { C, R, S, T } from '../../ui/theme';
-import { categoryOf, todayActions } from '../../core/actions';
+import { todayActions } from '../../core/actions';
+import { sjBits } from '../../core/sj';
+import type { SJRecord } from '../../core/sheet';
 import { Action } from '../../core/types';
 import { fmtDuration, longDayLabel, timeRangeLabel } from '../../core/dates';
 import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../../core/focus';
@@ -31,6 +34,7 @@ export default function Today() {
   const [mode, setMode] = useState<'overview' | 'flow'>('overview');
   const now = useNow(1000);
   const minute = Math.floor(now / 60000);
+  const sjRecs = useList<SJRecord>('ledger_sj');
   const live = useRef(actions);
   live.current = actions;
 
@@ -45,6 +49,7 @@ export default function Today() {
   const fbAction = fb && fb.actionId ? actions.find((c) => c.id === fb.actionId) || null : null;
   const cur = focusActive(focus);
   const left = focusLeftMs(cur, now);
+  const focusId = cur && cur.type === 'action' ? cur.sourceId || null : null;
 
   const onTick = useCallback((c: Action) => {
     const wasDone = c.status === 'completed';
@@ -142,10 +147,10 @@ export default function Today() {
         ) : null}
 
         {list.roadblocks.length ? <Text style={[T.label, { color: C.danger, marginBottom: S[2] }]}>Roadblocks</Text> : null}
-        {list.roadblocks.map((c) => <Row key={c.id} c={c} onTick={onTick} focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />)}
-        {list.open.map((c, i) => <Row key={c.id} c={c} seq={i + 1} onTick={onTick} focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />)}
+        {list.roadblocks.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+        {list.open.map((c, i) => <ActionRow key={c.id} c={c} seq={i + 1} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
         {list.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
-        {list.done.map((c) => <Row key={c.id} c={c} onTick={onTick} focusId={null} />)}
+        {list.done.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
 
         {loaded ? <Health /> : null}
 
@@ -172,32 +177,6 @@ export default function Today() {
   );
 }
 
-function Row({ c, seq, onTick, focusId }: { c: Action; seq?: number; onTick: (c: Action) => void; focusId: string | null }) {
-  const openAction = useOpenAction();
-  const done = c.status === 'completed';
-  const cat = categoryOf(c.category);
-  const meta = [c.isKeyTask ? '★ Key task' : '', c.time ? String(c.time) + (c.durationMin ? ' · ' + fmtDuration(Number(c.durationMin)) : '') : '', cat ? cat.label : '']
-    .filter(Boolean).join(' · ');
-  return (
-    <View style={[s.row, focusId === c.id && { borderColor: C.gold2 }]}>
-      <View style={{ paddingTop: 11 }}>
-        <Tick done={done} onPress={() => onTick(c)} label={(done ? 'Reopen ' : 'Complete ') + c.title} />
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Opens the Action"
-        onPress={() => openAction(c)}
-        style={({ pressed }) => [{ flex: 1, paddingVertical: S[3] }, pressed && { opacity: 0.6 }]}
-      >
-        <Text style={[T.body, done && s.doneText]} numberOfLines={3}>{(seq ? seq + '. ' : '') + c.title}</Text>
-        {c.why && !done ? <Text style={[T.why, { marginTop: 3 }]} numberOfLines={2}>{c.why}</Text> : null}
-        {meta ? <Text style={[T.meta, { marginTop: 4 }]} numberOfLines={1}>{meta}</Text> : null}
-      </Pressable>
-      {cat ? <View style={[s.dot, { backgroundColor: cat.color }]} /> : null}
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
   scroll: { paddingHorizontal: S[4], paddingBottom: 120 },
@@ -214,10 +193,4 @@ const s = StyleSheet.create({
   primeMark: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.4, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   addBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   empty: { backgroundColor: C.surface, borderRadius: R.md, padding: S[5], alignItems: 'center' },
-  row: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: S[3], backgroundColor: C.surface, borderRadius: R.md,
-    paddingLeft: S[4], paddingRight: S[4], marginBottom: S[2], borderWidth: StyleSheet.hairlineWidth, borderColor: C.line,
-  },
-  doneText: { color: C.text3, textDecorationLine: 'line-through' },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 20 },
 });

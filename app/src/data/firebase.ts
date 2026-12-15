@@ -89,8 +89,9 @@ export function watchRangeActions(from: string, to: string, cb: (list: Action[])
     cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
   }, onErr);
 }
-// the Actions linked to a conversation or a matter (the Comms detail)
-export function watchLinkedActions(field: 'conversationId' | 'matterId', id: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
+// the Actions linked to a conversation or a matter (the Comms detail), or to an S&J client or team
+// member (its page; one field, so no composite index)
+export function watchLinkedActions(field: 'conversationId' | 'matterId' | 'clientId' | 'teamId', id: string, cb: (list: Action[]) => void, onErr: OnErr): Stop {
   const q = query(collection(db(), 'ledger_commitments'), where(field, '==', id));
   return onSnapshot(q, (snap) => {
     cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Action, 'id'>), id: d.id }) as Action));
@@ -297,8 +298,8 @@ export async function ensureReminderTz(tz: string): Promise<void> {
   } catch { /* the server falls back to its own zone */ }
 }
 
-// the changed fields of a conversation or a matter; the rest of the record stays
-export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people';
+// the changed fields of a conversation, a matter, a person or an S&J record; the rest of the record stays
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj';
 export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
   await queued(updateDoc(doc(db(), name, id), patch));
 }

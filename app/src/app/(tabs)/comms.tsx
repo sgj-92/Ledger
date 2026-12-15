@@ -2,10 +2,10 @@
 // Search, Personal or Business, and the five questions: who needs me, who am I waiting on,
 // what follow-ups are due, who should I check in with, and everything (matters with their
 // conversations, then the loose ones, then what's closed). A row opens its sheet.
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { useStore } from '../../data/store';
 import { useList } from '../../data/live';
@@ -35,6 +35,8 @@ export default function CommsTab() {
   const [query, setQuery] = useState('');
   const [showClosed, setShowClosed] = useState(false);
   const setCat = (c: Cat) => { setCatS(c); setPref('commsCat', c); };
+  // S&J's "Business in Comms" sets the category, then comes here
+  useFocusEffect(useCallback(() => { setCatS((getPref('commsCat') as Cat) || 'all'); }, []));
   const setFilter = (f: Filter) => { setFilterS(f); setPref('commsFilter', f); };
 
   // each record's Actions, from what's open (and today's, done or not)

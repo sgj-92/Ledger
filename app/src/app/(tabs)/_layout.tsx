@@ -1,4 +1,5 @@
-// The tabs, in Ledger's order: Plan, Today, Comms, then Home. iOS's own tab bar (expo-router's NativeTabs,
+// The tabs, in Ledger's order: Plan, Today, Comms, S&J, then Home (with six, iOS puts the fifth
+// and sixth behind its own More tab). iOS's own tab bar (expo-router's NativeTabs,
 // react-native-screens' native tabs, already in the app). Until the owner is confirmed, the
 // sign-in gate stands in for the tabs, so no tab and no owner data shows before the role check.
 // Morning Prime's daily reminder runs here too, behind the gate (ui/PrimeReminder.tsx).
@@ -30,6 +31,10 @@ export default function TabsLayout() {
         <NativeTabs.Trigger name="comms">
           <NativeTabs.Trigger.Label>Comms</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="sj">
+          <NativeTabs.Trigger.Label>S&amp;J</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf={{ default: 'briefcase', selected: 'briefcase.fill' }} />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="home">
           <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>

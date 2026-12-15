@@ -14,7 +14,7 @@ import { relativeDayLabel } from '../core/dates';
 export default function Add() {
   // a day other than today (the Day Plan) and an outcome it moves (the Outcome sheet) come as params
   const p = useLocalSearchParams<{
-    date?: string; outcomeId?: string; category?: string; pick?: string; conversationId?: string; matterId?: string; clientId?: string; teamId?: string;
+    date?: string; outcomeId?: string; category?: string; pick?: string; conversationId?: string; matterId?: string; clientId?: string; teamId?: string; sj?: string;
   }>();
   const { addAction, today } = useStore();
   const [date, setDate] = useState(String(p.date || today));
@@ -22,7 +22,8 @@ export default function Add() {
   const links: Record<string, unknown> = {};
   if (p.conversationId) links.conversationId = String(p.conversationId);
   if (p.matterId) links.matterId = String(p.matterId);
-  if (p.clientId || p.teamId) Object.assign(links, { sj: true, clientId: p.clientId ? String(p.clientId) : null, teamId: p.teamId ? String(p.teamId) : null });
+  // the S&J tab's + marks it S&J with neither (sj=1)
+  if (p.clientId || p.teamId || p.sj === '1') Object.assign(links, { sj: true, clientId: p.clientId ? String(p.clientId) : null, teamId: p.teamId ? String(p.teamId) : null });
   const [title, setTitle] = useState('');
   const [cat, setCat] = useState(String(p.category || 'work'));
   const [busy, setBusy] = useState(false);

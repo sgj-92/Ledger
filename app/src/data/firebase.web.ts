@@ -49,6 +49,11 @@ let older: Action[] = /empty/.test(q) ? [] : [
     createdAt: new Date(Date.now() - 5 * 864e5).toISOString() },
   { id: 'f1', title: 'Henderson pitch deck', date: D(-1), status: 'planned', category: 'work', isKeyTask: true, outcomeId: 'o1', createdAt: '6' },
   { id: 'f2', title: 'Dentist', date: D(-1), status: 'planned', category: 'personal', time: '16:00', createdAt: '7' },
+  { id: 'j1', title: 'Chase Marlow for the signed SOW', date: D(2), status: 'planned', category: 'work', sj: true, clientId: 's2',
+    createdAt: new Date(Date.now() - 4 * 864e5).toISOString() },
+  { id: 'j2', title: 'Tom to reconcile November', date: D(1), status: 'planned', category: 'work', sj: true, teamId: 's3', execState: 'waiting', statusContext: 'Tom' },
+  { id: 'j3', title: 'Henderson quarterly review', date: D(-3), status: 'planned', category: 'work', sj: true, clientId: 's1', time: '10:00' },
+  { id: 'j4', title: 'Henderson invoice', date: D(6), status: 'completed', category: 'work', sj: true, clientId: 's1' },
 ];
 const hm = (h: number, m = 0) => ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2);
 const events = /empty/.test(q) ? [] : [
@@ -84,7 +89,7 @@ export function watchRangeActions(from: string, to: string, cb: (l: Action[]) =>
   const f = () => cb([...actions, ...older].filter((c) => c.date >= from && c.date <= to));
   subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
 }
-export function watchLinkedActions(field: 'conversationId' | 'matterId', id: string, cb: (l: Action[]) => void): () => void {
+export function watchLinkedActions(field: 'conversationId' | 'matterId' | 'clientId' | 'teamId', id: string, cb: (l: Action[]) => void): () => void {
   const f = () => cb([...actions, ...older].filter((c) => (c as unknown as Record<string, unknown>)[field] === id));
   subs.older.add(f); setTimeout(f, 0); return () => subs.older.delete(f);
 }
@@ -165,8 +170,10 @@ export async function saveFocusBlock(_d: string, _p: Plan | null, fb: object | n
 const wk = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return todayStr(d); })();
 const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /empty/.test(q) ? {} : {
   ledger_sj: [
-    { id: 's1', kind: 'client', name: 'Henderson & Co', status: 'active' }, { id: 's2', kind: 'client', name: 'Marlow Foods', status: 'active' },
-    { id: 's3', kind: 'team', name: 'Tom', status: 'active' }, { id: 's4', kind: 'team', name: 'Priya', status: 'active' },
+    { id: 's1', kind: 'client', name: 'Henderson & Co', status: 'active', detail: 'Sarah Jones, Finance Director', notes: 'Prefers calls before 10.' },
+    { id: 's2', kind: 'client', name: 'Marlow Foods', status: 'active' },
+    { id: 's3', kind: 'team', name: 'Tom', status: 'active', detail: 'Bookkeeper' }, { id: 's4', kind: 'team', name: 'Priya', status: 'active' },
+    { id: 's5', kind: 'client', name: 'Old Mill Bakery', status: 'archived' },
   ],
   ledger_weeks: [{ id: wk, outcomes: [
     { id: 'o1', text: 'Henderson signed', order: 1, goalId: 'p1' }, { id: 'o2', text: 'Mortgage sorted', order: 2, area: 'personal' }, { id: 'o3', text: 'Two padel sessions', order: 3, result: 'done', area: 'personal' },
@@ -186,7 +193,7 @@ const lists: Record<string, ({ id: string } & Record<string, unknown>)[]> = /emp
     { id: 'c1', title: 'Priya — Lisbon offsite', attentionState: 'needs_me', participants: [{ name: 'Priya', role: 'Team' }], matterId: 'm2', category: 'business',
       summary: 'Needs the venue shortlist by Friday', lastActivityAt: D(1) + 'T15:00:00Z', channel: 'whatsapp',
       log: [{ at: D(3) + 'T09:00:00Z', kind: 'state', text: 'Started · Needs me' }, { at: D(1) + 'T15:00:00Z', kind: 'received', text: 'WhatsApp: venue shortlist?' }] },
-    { id: 'c2', title: 'Henderson legal', attentionState: 'waiting_on_third_party', waitingOn: 'Their solicitor', matterId: 'm1', category: 'business',
+    { id: 'c2', title: 'Henderson legal', attentionState: 'waiting_on_third_party', waitingOn: 'Their solicitor', matterId: 'm1', category: 'business', sjId: 's1',
       lastActivityAt: D(6) + 'T11:00:00Z', nextFollowUpAt: T0, log: [{ at: D(6) + 'T11:00:00Z', kind: 'sent', text: 'Sent the redlines' }] },
     { id: 'c3', title: 'Clem', attentionState: 'waiting_on_person', waitingOn: 'Clem', category: 'personal', personId: 'pp1', lastActivityAt: D(4) + 'T19:00:00Z',
       log: [{ at: D(4) + 'T19:00:00Z', kind: 'call', text: 'Birthday plans' }] },
@@ -277,7 +284,7 @@ export function watchRecord<T>(name: RecName, id: string, cb: (v: (T & { id: str
 export async function getRecord<T>(name: RecName, id: string): Promise<(T & { id: string }) | null> {
   return ((lists[name] || []).find((r) => r.id === id) as unknown as T & { id: string }) || null;
 }
-export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people';
+export type CommsName = 'ledger_conversations' | 'ledger_matters' | 'ledger_people' | 'ledger_sj';
 export async function patchRecord(name: CommsName, id: string, patch: Record<string, unknown>): Promise<void> {
   lists[name] = (lists[name] || []).map((r) => (r.id === id ? { ...r, ...patch } : r)); recSubs.forEach((f) => f()); listSubs.forEach((f) => f());
 }
