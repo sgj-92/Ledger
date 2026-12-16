@@ -19,6 +19,8 @@ import { primeState, progressLabel } from '../../core/prime';
 import { buildFlow } from '../../core/flow';
 import { FlowView } from '../../ui/Flow';
 import { Health } from '../../ui/Health';
+import { WindDownCard } from '../../ui/WindDownCard';
+import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -50,6 +52,9 @@ export default function Today() {
   const cur = focusActive(focus);
   const left = focusLeftMs(cur, now);
   const focusId = cur && cur.type === 'action' ? cur.sourceId || null : null;
+  const sp = useSprints(today);
+  // in Overview a sprint's thing already shows as the running sprint's Next, just below
+  const sprintNow = !!cur && cur.type === 'sprint_item' && mode === 'overview' && !!sp.active && sp.active.id === cur.sourceId;
 
   const onTick = useCallback((c: Action) => {
     const wasDone = c.status === 'completed';
@@ -70,6 +75,9 @@ export default function Today() {
             <Text style={T.title} accessibilityRole="header">Today</Text>
             <Text style={[T.sub, { marginTop: 2 }]}>{longDayLabel(today)}</Text>
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Focus timer" onPress={() => router.push('/focus-timer')} hitSlop={8} style={s.iconBtn}>
+            <Text style={{ color: C.gold, fontSize: 20, lineHeight: 22 }}>◷</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Ask Claude" onPress={() => router.push('/ask')} hitSlop={8} style={s.iconBtn}>
             <Text style={{ color: C.gold, fontSize: 20, lineHeight: 22 }}>✦</Text>
           </Pressable>
@@ -90,8 +98,9 @@ export default function Today() {
             </Pressable>
           ))}
         </View>
+        <SprintEntry sp={sp} />
 
-        {cur ? (
+        {cur && !sprintNow ? (
           <Pressable accessibilityRole="button" accessibilityLabel={'Focus now: ' + (cur.title || '')} onPress={() => router.push('/focus')} style={({ pressed }) => [s.card, s.nowCard, pressed && s.pressed]}>
             <Text style={[T.label, { color: C.gold }]}>Now</Text>
             <Text style={[T.body, { fontSize: 18, marginTop: 6 }]} numberOfLines={2}>{cur.title}</Text>
@@ -101,11 +110,15 @@ export default function Today() {
 
         {mode === 'flow' ? (
           !loaded ? <Text style={[T.meta, { marginTop: S[5] }]}>Loading…</Text> : (
+            <>
             <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick}
               focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
+            <WindDownCard flow now={now} />
+            </>
           )
         ) : (
           <>
+        {sp.active ? <SprintPanel s={sp.active} /> : null}
         {fb && fbPhase !== 'after' ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
             <Text style={T.label}>{'Focus block · ' + timeRangeLabel(fb.time, fb.durationMin)}</Text>
@@ -154,6 +167,7 @@ export default function Today() {
         {list.open.map((c, i) => <ActionRow key={c.id} c={c} seq={i + 1} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
         {list.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
         {list.done.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
+        <SprintHistory sp={sp} today={today} />
 
         {loaded ? <Health /> : null}
 
@@ -171,6 +185,7 @@ export default function Today() {
             <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
           </Pressable>
         ) : null}
+        {loaded ? <WindDownCard now={now} /> : null}
           </>
         )}
       </ScrollView>

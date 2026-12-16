@@ -1,15 +1,16 @@
 // The Comms sweep's channels (index.html openSweepChannelsSheet): the places he checks for
 // messages, one per line, in the order he goes through them; and Outlook & Teams (2026-11-11):
 // Connect or Disconnect Microsoft 365, and which channel its mail and its chats go under.
-// Connecting opens Microsoft's sign-in in the browser; the server keeps the sign-in, and this
-// sheet sees it arrive (ledger_meta/connections). Names only ever come back, never messages.
+// Connecting opens Microsoft's sign-in in an in-app browser (data/signIn.ts); the server keeps the
+// sign-in, and this sheet sees it arrive (ledger_meta/connections) and closes the browser. Names only ever come back, never messages.
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { useStore } from '../data/store';
 import * as fb from '../data/firebase';
 import { msDisconnect, msStart } from '../data/commsMs';
+import { useSignIn } from '../data/signIn';
 import { Button, SheetHead } from '../ui/parts';
 import { choose } from '../ui/choose';
 import { useMsConn, s as cs } from '../ui/Comms';
@@ -27,12 +28,13 @@ export default function CommsConnect() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const on = !!(conn && conn.connected);
+  const signIn = useSignIn(on);
 
   async function connect() {
     setBusy(true); setMsg('');
     const res = await msStart();
     setBusy(false);
-    if (res.ok && res.body.url && MS_SIGN_IN.test(res.body.url)) Linking.openURL(res.body.url).catch(() => setMsg('Couldn’t start the sign-in.'));
+    if (res.ok && res.body.url && MS_SIGN_IN.test(res.body.url)) { if (!(await signIn(res.body.url))) setMsg('Couldn’t start the sign-in.'); }
     else setMsg(res.body.error || 'Couldn’t start the sign-in.');
   }
   async function disconnect() {
@@ -94,7 +96,7 @@ export default function CommsConnect() {
         {msg ? <Text style={[T.sub, { marginTop: S[2], color: C.text }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
         <Text style={[T.meta, { marginTop: S[2] }]}>
           Adds who’s waiting for a reply — names only, never what they wrote. WhatsApp, Instagram and LinkedIn can’t be read by any app, so they stay yours to note.
-          {!on ? ' Connect opens Microsoft’s sign-in in Safari; come back here once it’s done.' : ''}
+          {!on ? ' Connect opens Microsoft’s sign-in here; it closes by itself once you’re connected.' : ''}
         </Text>
 
         <Button title="Save" onPress={save} style={{ marginTop: S[6] }} />

@@ -1,7 +1,7 @@
 // Settings, as Ledger's (index.html openSettingsSheet): the account and aCcountable, Home's
 // people, the look (this phone's own), week start, training targets, Morning Prime's routines
 // and reminder, the wind-down routine, and which version is running with a way to get the latest
-// now. Reminders, calendars and the wind-down hour are Ledger's still (docs/NATIVE_EXPO.md). Updates arrive on their own
+// now, with Reminders, Calendars and the wind-down hour. Updates arrive on their own
 // at launch (§6); Check for updates is for not waiting.
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -21,6 +21,11 @@ import { TimePicker } from '../ui/Pickers';
 import { daysLabel, PrimeReminder, primeReminderOf, WEEK_DAYS, withPrimeReminder } from '../core/primeReminder';
 import { PALETTES } from '../core/appearance';
 import { editableRoutine } from '../core/primeRoutine';
+import { remindSummary } from '../core/reminders';
+import { calSummary } from '../core/calendars';
+import { hourLabel, routinesWithHour, WIND_DOWN_HOURS, windDownHour } from '../core/windDown';
+import { useCalMeta } from '../ui/useCalMeta';
+import { choose } from '../ui/choose';
 import { sweepChannels } from '../core/sweep';
 import { startsOnOf, trainingTarget, TYPE_COLOR, TYPE_LABEL } from '../core/me';
 import {
@@ -41,6 +46,14 @@ export default function Settings() {
   const [acc, setAcc] = useState<AccSync | null>(null);
   const [typesOpen, setTypesOpen] = useState(false);
   const [modOpen, setModOpen] = useState<string | null>(null);
+  const reminders = useReminders(true);
+  const calMeta = useCalMeta();
+  // Wind-down's hour, kept with the routines (saveWindDownHour)
+  const pickWdHour = async () => {
+    const cur = windDownHour(presets);
+    const i = await choose('Wind-down hour', WIND_DOWN_HOURS.map(hourLabel), Math.max(0, WIND_DOWN_HOURS.indexOf(cur)));
+    if (i >= 0 && WIND_DOWN_HOURS[i] !== cur) fb.setPresetField('routines', routinesWithHour(presets, WIND_DOWN_HOURS[i]));
+  };
   useEffect(() => watchAccountable(setAcc), []);
 
   const target = trainingTarget(p);
@@ -75,10 +88,12 @@ export default function Settings() {
           <Pressable accessibilityRole="button" onPress={confirmSignOut} hitSlop={8}><Text style={s.link}>Sign out</Text></Pressable>
         </View>
         <Row label="Notifications" onPress={() => router.push('/home-notify')} />
+        <Row label="Reminders" value={reminders.loaded ? remindSummary(reminders.cfg) : ''} onPress={() => router.push('/reminders')} />
         <View style={[s.row, s.static, s.divider]}>
           <Text style={[T.body, { flex: 1 }]}>aCcountable</Text>
           <Text style={s.val}>{accSyncText(acc, new Date())}</Text>
         </View>
+        <Row label="Calendars" value={calSummary(calMeta)} onPress={() => router.push('/calendars')} />
       </View>
 
       {h.state === 'ready' ? (
@@ -168,6 +183,7 @@ export default function Settings() {
       <SectionHead label="Evening Wind-down" />
       <View style={s.card}>
         <Row first label="Routine" value={routineSummary(editableRoutine('windDown', presets))} onPress={() => router.push({ pathname: '/routine-edit', params: { section: 'windDown' } })} />
+        <Row label="Becomes prominent at" value={hourLabel(windDownHour(presets))} onPress={pickWdHour} />
       </View>
 
       <Version />

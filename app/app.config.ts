@@ -13,7 +13,8 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
+  // Settings › Appearance chooses (ui/theme.ts); 'automatic' lets System follow the device
+  userInterfaceStyle: 'automatic',
   backgroundColor: '#0e0b08',
   ios: {
     bundleIdentifier: 'luxe.sgj.ledger.native',
