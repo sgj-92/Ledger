@@ -19711,6 +19711,7 @@
     if (active && wrap.contains(active) && active.classList.contains('hl-edit')) return;   // never under someone typing
     var keepDraft = wrap.querySelector('#hlAdd') ? wrap.querySelector('#hlAdd').value : '';
     var hadFocus = active && active.id === 'hlAdd';
+    var shopDraft = wrap.querySelector('.hl-shop-add-in'), saDraft = shopDraft ? shopDraft.value : '', saFocus = !!(shopDraft && (active === shopDraft || shopDraft.dataset.wantFocus));
     var items = hrItems(rid), open = items.filter(function(i){ return !i.done; }), done = items.filter(function(i){ return i.done; });
     if (!r.hasChecklist && !editor){ wrap.innerHTML = ''; return; }
     wrap.innerHTML = '';
@@ -19724,8 +19725,7 @@
     // a standing list with shops: what's left under each shop, A–Z, then "Any shop"
     var groups = r.kind === 'list' && open.some(function(it){ return !!shopClean(it.shop); }) ? groupByShop(open) : null;
     if (groups){
-      var shopDraft = wrap.querySelector('.hl-shop-add-in'), sa = home.shopAdd && home.shopAdd.rid === rid ? home.shopAdd : null;
-      var saDraft = shopDraft ? shopDraft.value : '', saFocus = !!(shopDraft && active === shopDraft);
+      var sa = home.shopAdd && home.shopAdd.rid === rid ? home.shopAdd : null;
       list.className = 'hl-groups';
       groups.forEach(function(g){ list.appendChild(hlShopGroup(r, g, editor, sa, saDraft, saFocus)); });
     } else {
@@ -19815,7 +19815,7 @@
       var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hl-shop-add-in'; inp.maxLength = 4000; inp.enterKeyHint = 'done';
       inp.placeholder = 'Add to ' + g.shop; inp.setAttribute('aria-label', 'Add to ' + g.shop); inp.value = saDraft || '';
       inp.addEventListener('keydown', function(e){
-        if (e.key === 'Escape'){ e.preventDefault(); inp.value = ''; inp.blur(); return; }
+        if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.blur(); return; }   // the field, not the sheet
         if (e.key !== 'Enter' || e.isComposing) return;
         e.preventDefault();
         var lines = hbParse(inp.value);
@@ -19834,7 +19834,12 @@
       });
       f.appendChild(inp);
       box.appendChild(f);
-      if (saFocus) setTimeout(function(){ try { inp.focus(); } catch(e){} }, 0);
+      // focus follows it to the new field, even through a second re-render before it lands
+      if (saFocus){
+        inp.dataset.wantFocus = '1';
+        inp.addEventListener('focus', function(){ delete inp.dataset.wantFocus; });
+        setTimeout(function(){ if (document.body.contains(inp)) try { inp.focus(); } catch(e){} }, 0);
+      }
     }
     return box;
   }
