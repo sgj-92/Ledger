@@ -22,6 +22,8 @@ import { Health } from '../../ui/Health';
 import { WindDownCard } from '../../ui/WindDownCard';
 import { DayUtils, ShareFoot } from '../../ui/DayUtils';
 import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
+import { EverythingElse, MinimumBar } from '../../ui/Minimum';
+import { isMinimumAction, isMinimumDay } from '../../core/minimum';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -42,6 +44,15 @@ export default function Today() {
   live.current = actions;
 
   const list = useMemo(() => todayActions(actions, today, plan), [actions, today, plan]);
+  // a minimum day: the minimums' Actions lead; everything else folds away, untouched
+  const minDay = isMinimumDay(plan);
+  const [elseOpen, setElseOpen] = useState(false);
+  const minOpen = minDay ? list.open.filter(isMinimumAction) : [];
+  const minDone = minDay ? list.done.filter(isMinimumAction) : [];
+  const rest = minDay
+    ? { ...list, open: list.open.filter((c) => !isMinimumAction(c)), done: list.done.filter((c) => !isMinimumAction(c)), outstanding: Math.max(0, list.outstanding - minOpen.length) }
+    : list;
+  const restCount = rest.open.length + rest.roadblocks.length;
   const prime = useMemo(() => primeState(presets, {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);
@@ -99,7 +110,7 @@ export default function Today() {
             </Pressable>
           ))}
         </View>
-        <SprintEntry sp={sp} />
+        {!(minDay && mode === 'overview') ? <SprintEntry sp={sp} /> : null}
 
         {cur && !sprintNow ? (
           <Pressable accessibilityRole="button" accessibilityLabel={'Focus now: ' + (cur.title || '')} onPress={() => router.push('/focus')} style={({ pressed }) => [s.card, s.nowCard, pressed && s.pressed]}>
@@ -119,7 +130,10 @@ export default function Today() {
           )
         ) : (
           <>
+        <MinimumBar />
         {sp.active ? <SprintPanel s={sp.active} /> : null}
+{!minDay ? (
+          <>
         {fb && fbPhase !== 'after' ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
             <Text style={T.label}>{'Focus block · ' + timeRangeLabel(fb.time, fb.durationMin)}</Text>
@@ -128,6 +142,8 @@ export default function Today() {
           </Pressable>
         ) : null}
 
+          </>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={'Morning Prime, ' + (prime.completedAt ? 'complete' : progressLabel(prime))}
@@ -139,15 +155,42 @@ export default function Today() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, { fontWeight: '600' }]}>Morning Prime</Text>
-            <Text style={T.meta}>{prime.skippedDay ? 'Skipped today' : prime.completedAt ? 'Complete' : progressLabel(prime)}</Text>
+            <Text style={T.meta}>{prime.skippedDay ? 'Skipped today' : prime.completedAt ? 'Complete' : minDay ? 'Minimum day · just the intention' : progressLabel(prime)}</Text>
           </View>
           <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
         </Pressable>
         {prime.intention.trim() ? <Text style={[T.why, { marginTop: S[3], fontSize: 16 }]}>{'“' + prime.intention.trim() + '”'}</Text> : null}
 
+        {minDay ? (
+          <>
+            <SectionHead label="Minimum" value="One is enough."
+              right={(
+                <Pressable accessibilityRole="button" accessibilityLabel="Add an Action" onPress={() => router.push('/add')} hitSlop={10} style={s.addBtn}>
+                  <Text style={{ color: C.gold, fontSize: 24, lineHeight: 26 }}>+</Text>
+                </Pressable>
+              )}
+            />
+            {loaded && !minOpen.length && !minDone.length ? (
+              <View style={s.empty}>
+                <Text style={T.sub}>No minimums set yet.</Text>
+                <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600', marginTop: S[2] }}>Set them in Settings</Text></Pressable>
+              </View>
+            ) : null}
+            {minOpen.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+            {minDone.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
+            <EverythingElse count={restCount} open={elseOpen} onToggle={() => setElseOpen(!elseOpen)}>
+              <SprintEntry sp={sp} />
+        {fb && fbPhase !== 'after' ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
+            <Text style={T.label}>{'Focus block · ' + timeRangeLabel(fb.time, fb.durationMin)}</Text>
+            <Text style={[T.body, { marginTop: 6 }]} numberOfLines={2}>{fbAction ? fbAction.title : 'Deep work, nothing else'}</Text>
+            <Text style={[T.meta, { marginTop: 4 }]}>{fbPhase === 'now' ? 'Now · ' + fmtDuration(focusBlockLeft(fb, new Date(now))) + ' left' : 'Protected'}</Text>
+          </Pressable>
+        ) : null}
+
         <SectionHead
           label="Actions"
-          value={!list.open.length && !list.done.length ? '' : list.outstanding ? list.outstanding + ' outstanding' : 'All done'}
+          value={!rest.open.length && !rest.done.length ? '' : rest.outstanding ? rest.outstanding + ' outstanding' : 'All done'}
           right={(
             <Pressable accessibilityRole="button" accessibilityLabel="Add an Action" onPress={() => router.push('/add')} hitSlop={10} style={s.addBtn}>
               <Text style={{ color: C.gold, fontSize: 24, lineHeight: 26 }}>+</Text>
@@ -156,18 +199,18 @@ export default function Today() {
         />
 
         {!loaded ? <Text style={T.meta}>Loading…</Text> : null}
-        {loaded && !list.open.length && !list.done.length && !list.roadblocks.length ? (
+        {loaded && !rest.open.length && !rest.done.length && !rest.roadblocks.length ? (
           <View style={s.empty}>
             <Text style={T.sub}>No Actions yet today.</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push('/add')} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600', marginTop: S[2] }}>Add one</Text></Pressable>
           </View>
         ) : null}
 
-        {list.roadblocks.length ? <Text style={[T.label, { color: C.danger, marginBottom: S[2] }]}>Roadblocks</Text> : null}
-        {list.roadblocks.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
-        {list.open.map((c, i) => <ActionRow key={c.id} c={c} seq={i + 1} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
-        {list.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
-        {list.done.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
+        {rest.roadblocks.length ? <Text style={[T.label, { color: C.danger, marginBottom: S[2] }]}>Roadblocks</Text> : null}
+        {rest.roadblocks.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+        {rest.open.map((c, i) => <ActionRow key={c.id} c={c} seq={i + 1} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+        {rest.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
+        {rest.done.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
         <SprintHistory sp={sp} today={today} />
 
         {loaded ? <Health /> : null}
@@ -187,6 +230,54 @@ export default function Today() {
             <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
           </Pressable>
         ) : null}
+            </EverythingElse>
+          </>
+        ) : (
+          <>
+        <SectionHead
+          label="Actions"
+          value={!rest.open.length && !rest.done.length ? '' : rest.outstanding ? rest.outstanding + ' outstanding' : 'All done'}
+          right={(
+            <Pressable accessibilityRole="button" accessibilityLabel="Add an Action" onPress={() => router.push('/add')} hitSlop={10} style={s.addBtn}>
+              <Text style={{ color: C.gold, fontSize: 24, lineHeight: 26 }}>+</Text>
+            </Pressable>
+          )}
+        />
+
+        {!loaded ? <Text style={T.meta}>Loading…</Text> : null}
+        {loaded && !rest.open.length && !rest.done.length && !rest.roadblocks.length ? (
+          <View style={s.empty}>
+            <Text style={T.sub}>No Actions yet today.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/add')} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600', marginTop: S[2] }}>Add one</Text></Pressable>
+          </View>
+        ) : null}
+
+        {rest.roadblocks.length ? <Text style={[T.label, { color: C.danger, marginBottom: S[2] }]}>Roadblocks</Text> : null}
+        {rest.roadblocks.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+        {rest.open.map((c, i) => <ActionRow key={c.id} c={c} seq={i + 1} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
+        {rest.done.length ? <Text style={[T.label, { marginTop: S[5], marginBottom: S[2] }]}>Done</Text> : null}
+        {rest.done.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
+        <SprintHistory sp={sp} today={today} />
+
+        {loaded ? <Health /> : null}
+        {loaded ? <DayUtils /> : null}
+
+        {backlog.length ? (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={'Backlog, ' + backlog.length + ' unfinished from earlier days'}
+            onPress={() => router.push('/backlog')}
+            style={({ pressed }) => [s.card, s.primeCard, { marginTop: S[5] }, pressed && s.pressed]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[T.body, { fontWeight: '600' }]}>Backlog</Text>
+              <Text style={T.meta}>Unfinished from earlier days</Text>
+            </View>
+            <Text style={[T.meta, { color: C.text2, fontSize: 15 }]}>{backlog.length}</Text>
+            <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
+          </Pressable>
+        ) : null}
+          </>
+        )}
         {loaded ? <WindDownCard now={now} /> : null}
         {loaded ? <ShareFoot /> : null}
           </>

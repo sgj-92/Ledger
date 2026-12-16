@@ -1358,6 +1358,7 @@
   .cal-cell.status-completed { box-shadow: inset 0 0 0 1px rgba(var(--day-good-rgb),0.5); }
   .cal-cell.status-partial { box-shadow: inset 0 0 0 1px rgba(var(--day-neutral-rgb),0.5); }
   .cal-cell.status-disrupted { box-shadow: inset 0 0 0 1px rgba(var(--day-bad-rgb),0.45); }
+  .cal-cell.status-minimum { box-shadow: inset 0 0 0 1px rgba(var(--gold-rgb),0.45); }
   .cal-cell .cal-action-mark { position: absolute; top: 5px; right: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
   .cal-cell.selected .cal-action-mark { background: var(--ink); opacity: 0.5; }
   /* Life Context: a quiet champagne ring beside the day's activity dots — hollow, so it
@@ -6380,11 +6381,16 @@
       <button type="button" role="tab" data-today-mode="overview">Overview</button>
       <button type="button" role="tab" data-today-mode="flow">Flow</button>
     </div>
+    <button type="button" class="sprint-entry min-toggle" id="minimumToggle" aria-pressed="false" hidden>Minimum day</button>
     <button type="button" class="sprint-entry" id="sprintEntry">Reset sprint</button>
     </div>
     <div class="today-flow" id="todayFlow" hidden></div>
 
     <div class="today-main">
+    <!-- Minimum day (2026-12-16): the showed-up run, then on a minimum day the minimums,
+         with everything else on the day folded under them -->
+    <p class="showed-up" id="showedUpLine" hidden></p>
+    <div id="minimumSection"></div>
     <!-- a Reset Sprint while it runs: it leads the working day -->
     <div id="sprintSection"></div>
     <!-- Inbox: requests from a partner, captured but not yet decided -->
@@ -6536,6 +6542,12 @@
     <div class="pg-block" id="pgFollow">
       <h2 class="section-title">Following through <span class="section-title-aside" id="ftRange"></span></h2>
       <div id="followThrough"></div>
+    </div>
+
+    <!-- Minimum day (2026-12-16): days with at least one minimum met, from the evidence -->
+    <div class="pg-block" id="pgShowed" hidden>
+      <h2 class="section-title">Showed up</h2>
+      <div id="showedUpCard"></div>
     </div>
 
     <div class="pg-block" id="pgLast7">
@@ -6898,7 +6910,7 @@
     }
     return 'Updated';
   }
-  var DAY_STATUS_LABEL = { completed: 'Completed', partial: 'Partially completed', disrupted: 'Disrupted', unknown: 'Unknown' };
+  var DAY_STATUS_LABEL = { completed: 'Completed', partial: 'Partially completed', minimum: 'Minimum day', disrupted: 'Disrupted', unknown: 'Unknown' };
   var presetsLoaded = false;
   var prioritiesLoaded = false;
   var planWeekStart = weekStartFor(new Date());   // re-derived once presets say which day weeks start
@@ -10323,6 +10335,7 @@
     var stateLabel = done ? '' : actionStateLabel(c);
     if (stateLabel) bits.unshift(stateLabel);
     if (opts.showCategory) bits.push(actionCategoryLabel(actionCategoryKey(c)));
+    if (isMinimumAction(c)){ var ma = MINIMUM_AREAS.filter(function(a){ return a.key === c.minimumArea; })[0]; bits.push('Minimum' + (ma ? ' \u00b7 ' + ma.label : '')); }
     if (c.minVersion && !done) bits.push('Min: ' + c.minVersion);
     if (c.sourceType === 'partner_request' || c.sourceType === 'home_request') bits.push('From ' + (c.sourceLabel || 'your partner'));
     else if (c.sourceType === 'teams') bits.push(c.sourceLabel || 'Teams');      // "ledger: …" in Teams (2026-11-25)
@@ -10410,7 +10423,8 @@
     if (!list) return;
     if (sortDragActive) return;   // a background render must not replace the row being dragged
     var dateStr = viewedDate;
-    var todays = commitments.filter(function(c){ return c.date === dateStr; });
+    var minDay = minimumDayOn(getPlanForDate(dateStr));
+    var todays = commitments.filter(function(c){ return c.date === dateStr && !(minDay && isMinimumAction(c)); });
     var roadblocks = todays.filter(function(c){ return c.category === 'roadblock'; });
     var actionable = todays.filter(function(c){ return c.category !== 'roadblock'; });
     var doneCount = actionable.filter(function(c){ return c.status === 'completed'; }).length;
@@ -16542,6 +16556,11 @@
     // 2. Intention
     var intention = (mp.intention || '').trim();
     if (intention) L.push('Intention: ' + intention);
+    // a minimum day (2026-12-16): just the minimums, so the tool reading this doesn't push more
+    if (minimumDayOn(getPlanForDate(dateStr))){
+      var hoMins = minimumActionsFor(dateStr);
+      L.push('Minimum day: just the minimum today' + (hoMins.length ? ' (' + hoMins.map(function(c){ return c.title + (c.status === 'completed' ? ' \u2713' : ''); }).join('; ') + ')' : ''));
+    }
     L.push('');
 
     // 3. Previous day cleanup — what external tools should know before today's work
@@ -23456,13 +23475,16 @@
   // `done` counts real completion only; `resolved` adds the steps skipped for the day,
   // and is what finishes a section.
   function routineSectionState(section, dateStr){
-    var items = enabledRoutine(section).map(function(it){ return routineItemState(section, it, dateStr); });
+    // a minimum day keeps only its minimum steps; the rest fold, and don't count (2026-12-16)
+    var all = enabledRoutine(section), minDay = minimumDayOn(getPlanForDate(dateStr));
+    var folded = minDay ? all.filter(function(it){ return !minimumRoutineKeep(section, it); }).map(function(it){ return routineItemState(section, it, dateStr); }) : [];
+    var items = (minDay ? all.filter(function(it){ return minimumRoutineKeep(section, it); }) : all).map(function(it){ return routineItemState(section, it, dateStr); });
     var done = items.filter(function(x){ return x.done; }).length;
     var resolved = items.filter(function(x){ return x.resolved; }).length;
     var later = items.filter(function(x){ return x.later; }).length;
     return {
       items: items, done: done, resolved: resolved, later: later, skipped: resolved - done - later, total: items.length,
-      complete: items.length === 0 || resolved === items.length
+      complete: items.length === 0 || resolved === items.length, folded: folded, minimumDay: minDay
     };
   }
 
@@ -23593,6 +23615,252 @@
       });
     });
   }
+
+  // ============ Minimum day (2026-12-16) ============
+  // For the days he feels rough: one tiny act per area, set once in Settings, is the whole
+  // day. Morning Prime asks "How's today?"; a minimum day makes today's minimums into
+  // Actions and folds the rest of Today away, untouched. "Showed up" counts the days with
+  // at least one minimum met, from what was logged and ticked (never a self-report tick).
+  // The rules below are pure, so Ledger Native's core/minimum.ts mirrors them one for one.
+  var MINIMUM_AREAS = [
+    { key: 'training', label: 'Training',      placeholder: 'e.g. 10 press-ups',            category: 'training' },
+    { key: 'food',     label: 'Food',          placeholder: 'e.g. log one meal',            category: 'personal' },
+    { key: 'comms',    label: 'Comms',         placeholder: 'e.g. reply to one person',     category: 'communicate' },
+    { key: 'work',     label: 'Work',          placeholder: 'e.g. 15 min on the key task',  category: 'work' },
+    { key: 'home',     label: 'Home & family', placeholder: 'e.g. one thing for the house', category: 'family' }
+  ];
+  var MINIMUM_TEXT_MAX = 80;
+  var SHOWED_UP_LOOKBACK = 365;
+  // the minimums he has set, in the areas' order: [{ area, label, text, category }]
+  function minimumsOf(p){
+    var m = (p && p.minimums) || {};
+    return MINIMUM_AREAS.filter(function(a){ return m[a.key] && String(m[a.key].text || '').trim(); }).map(function(a){
+      return { area: a.key, label: a.label, text: String(m[a.key].text).trim().slice(0, MINIMUM_TEXT_MAX), category: a.category };
+    });
+  }
+  function minimumActionId(dateStr, area){ return 'minimum-' + dateStr + '-' + area; }
+  function minimumActionRecord(dateStr, m, nowIso){
+    return {
+      id: minimumActionId(dateStr, m.area), date: dateStr, originalDate: dateStr, title: String(m.text).slice(0, 200),
+      category: m.category, status: 'planned', priorityId: null, minVersion: null, disruptionReason: null,
+      sourceType: 'minimum', minimumArea: m.area, createdAt: nowIso
+    };
+  }
+  function minimumDayOn(plan){ return !!(plan && plan.minimumDay && plan.minimumDay.on); }
+  // 'minimum' | 'normal' | null (not chosen yet)
+  function minimumDayChoice(plan){
+    var md = plan && plan.minimumDay;
+    return !md ? null : md.on ? 'minimum' : 'normal';
+  }
+  function isMinimumAction(c){ return !!(c && c.sourceType === 'minimum'); }
+  // The evidence each date holds, built once: { date: { training, nutrition, swept, minimumDay,
+  // done: { category: true }, minimumDone: { area: true } } }
+  function showedUpIndex(sessionList, actionList, planList){
+    var ix = {};
+    function day(d){ return ix[d] || (ix[d] = { training: false, nutrition: false, swept: false, minimumDay: false, done: {}, minimumDone: {} }); }
+    (sessionList || []).forEach(function(s){
+      if (!s || !s.date) return;
+      if (PLAN_TRAINING_TYPES.indexOf(s.type) > -1) day(s.date).training = true;
+      else if (s.type === 'nutrition') day(s.date).nutrition = true;
+    });
+    (actionList || []).forEach(function(c){
+      if (!c || !c.date || c.status !== 'completed' || c.category === 'roadblock') return;
+      var d = day(c.date);
+      if (c.category) d.done[c.category] = true;
+      if (isMinimumAction(c) && c.minimumArea) d.minimumDone[c.minimumArea] = true;
+    });
+    (planList || []).forEach(function(p){
+      if (!p || !p.date) return;
+      if (p.sweep && p.sweep.sweptAt) day(p.date).swept = true;
+      if (minimumDayOn(p)) day(p.date).minimumDay = true;
+    });
+    return ix;
+  }
+  // is one area's minimum met by that date's evidence?
+  function minimumAreaMet(area, d){
+    if (!d) return false;
+    if (d.minimumDone[area]) return true;
+    if (area === 'training') return d.training;
+    if (area === 'food') return d.nutrition;
+    if (area === 'comms') return !!d.done.communicate || d.swept;
+    if (area === 'work') return !!d.done.work;
+    if (area === 'home') return !!d.done.family;
+    return false;
+  }
+  function showedUpOn(mins, d){ return mins.some(function(m){ return minimumAreaMet(m.area, d); }); }
+  function minimumPrevDate(ds){ return fmtDate(addDays(ds, -1)); }
+  // { run, metToday, longest, minimumDays30, capped }. The run ends today once today is met,
+  // else yesterday: a today not met yet never breaks it. Looks back a year at most.
+  function showedUpStats(today, mins, ix){
+    var out = { run: 0, metToday: false, longest: 0, minimumDays30: 0, capped: false };
+    if (!mins.length) return out;
+    out.metToday = showedUpOn(mins, ix[today]);
+    var d = out.metToday ? today : minimumPrevDate(today), n = 0;
+    while (n < SHOWED_UP_LOOKBACK && showedUpOn(mins, ix[d])){ n++; d = minimumPrevDate(d); }
+    out.run = n; out.capped = n >= SHOWED_UP_LOOKBACK;
+    var cur = 0, best = 0; d = today;
+    for (var i = 0; i < SHOWED_UP_LOOKBACK; i++){
+      if (showedUpOn(mins, ix[d])){ cur++; if (cur > best) best = cur; }
+      else if (i > 0) cur = 0;
+      if (i < 30 && ix[d] && ix[d].minimumDay) out.minimumDays30++;
+      d = minimumPrevDate(d);
+    }
+    out.longest = Math.max(best, n);
+    return out;
+  }
+  // never "missed", "broke" or "lost": what's true, and what keeps it going
+  function showedUpLine(st){
+    var n = st.capped ? SHOWED_UP_LOOKBACK + '+' : String(st.run);
+    if (st.metToday) return st.run >= 2 ? '✓ Showed up today · ' + n + ' days running' : '✓ Showed up today';
+    if (st.run >= 1) return 'Showed up ' + n + ' day' + (st.run === 1 ? '' : 's') + ' running — one minimum keeps it going';
+    return 'One minimum starts a run';
+  }
+  // On a minimum day Morning Prime keeps only the intention and Wind-down only "Review today"
+  // (Wind-down's two checks are added in windDownState); the rest folds, still there.
+  function minimumRoutineKeep(section, item){ return section === 'plan' && !!item && item.key === 'intention'; }
+  // the day's minimum Actions, in the areas' order
+  function minimumActionsFor(dateStr){
+    var order = MINIMUM_AREAS.map(function(a){ return a.key; });
+    return commitments.filter(function(c){ return c.date === dateStr && isMinimumAction(c); })
+      .sort(function(a, b){ return order.indexOf(a.minimumArea) - order.indexOf(b.minimumArea); });
+  }
+  // Normal or Minimum, for one day (today). Minimum makes the day's minimums into Actions
+  // (fixed ids, so twice is once); Normal takes back only the ones not done. Nothing else on
+  // the day moves.
+  async function setMinimumDay(dateStr, on, by){
+    var now = new Date().toISOString();
+    if (on){
+      var mins = minimumsOf(presets);
+      for (var i = 0; i < mins.length; i++){
+        var id = minimumActionId(dateStr, mins[i].area);
+        if (!commitments.some(function(c){ return c.id === id; })) await saveCommitment(minimumActionRecord(dateStr, mins[i], now));
+      }
+    } else {
+      var undone = commitments.filter(function(c){ return c.date === dateStr && isMinimumAction(c) &&
+        c.id.indexOf('minimum-' + dateStr + '-') === 0 && c.status !== 'completed'; });
+      for (var j = 0; j < undone.length; j++) await deleteCommitment(undone[j].id);
+    }
+    var plan = getPlanForDate(dateStr) || { restDay: false, trainingTypes: [], meals: [] };
+    await savePlanForDate(dateStr, Object.assign({}, plan, { minimumDay: { on: !!on, at: now, by: by === 'prime' ? 'prime' : 'today' } }));
+    renderLogView();
+  }
+
+  // "The rest, if you feel like it": a minimum day's folded routine steps, still doable
+  var minRestOpen = {};   // 'mp' | 'wd' -> bool, this session only
+  function minimumRestHtml(key, states){
+    if (!states.length) return '';
+    var open = !!minRestOpen[key];
+    return '<div class="min-rest' + (open ? ' open' : '') + '" data-min-rest="' + key + '">' +
+      '<button type="button" class="min-rest-head" data-min-rest-toggle="' + key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="min-rest-label">The rest, if you feel like it</span>' +
+        '<span class="min-rest-count">' + states.length + '</span>' +
+        '<span class="min-rest-chev" aria-hidden="true">' + TSEC_CHEV_DOWN + '</span>' +
+      '</button>' +
+      '<div class="min-rest-body"' + (open ? '' : ' hidden') + '>' + states.map(function(x){ return routineRowHtml(x, {}); }).join('') + '</div>' +
+    '</div>';
+  }
+  function wireMinimumRest(root, key){
+    var b = root.querySelector('[data-min-rest-toggle="' + key + '"]');
+    if (!b) return;
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      minRestOpen[key] = !minRestOpen[key];
+      var box = root.querySelector('[data-min-rest="' + key + '"]');
+      box.classList.toggle('open', !!minRestOpen[key]);
+      b.setAttribute('aria-expanded', minRestOpen[key] ? 'true' : 'false');
+      box.querySelector('.min-rest-body').hidden = !minRestOpen[key];
+    });
+  }
+  // Morning Prime's first question on a day with minimums set
+  function minimumAskHtml(dateStr){
+    var choice = minimumDayChoice(getPlanForDate(dateStr));
+    return '<div class="min-ask" role="group" aria-labelledby="minAskLabel">' +
+      '<span class="min-ask-label" id="minAskLabel">How’s today?</span>' +
+      '<div class="min-ask-chips">' +
+        '<button type="button" class="min-chip' + (choice === 'normal' ? ' sel' : '') + '" data-min-choose="normal" aria-pressed="' + (choice === 'normal') + '">Normal</button>' +
+        '<button type="button" class="min-chip' + (choice === 'minimum' ? ' sel' : '') + '" data-min-choose="minimum" aria-pressed="' + (choice === 'minimum') + '">Minimum</button>' +
+      '</div>' +
+      (choice === 'minimum' ? '<p class="min-ask-sub">Just the minimum today. One is enough.</p>' : '') +
+      (choice === 'minimum' ? '<div class="min-acts" id="mpMinActs"></div>' : '') +
+    '</div>';
+  }
+  function wireMinimumAsk(root, dateStr, by){
+    root.querySelectorAll('[data-min-choose]').forEach(function(b){
+      b.addEventListener('click', function(e){
+        e.stopPropagation();
+        var want = b.dataset.minChoose === 'minimum';
+        if (want === minimumDayOn(getPlanForDate(dateStr)) && minimumDayChoice(getPlanForDate(dateStr))) return;
+        b.disabled = true;
+        setMinimumDay(dateStr, want, by);
+      });
+    });
+    var box = root.querySelector('#mpMinActs');
+    if (box) minimumActionsFor(dateStr).forEach(function(c){ box.appendChild(buildCommitmentRow(c, dateStr, {})); });
+  }
+
+  // Today: the switch, the showed-up line, and on a minimum day the Minimum section with
+  // everything else folded under it, untouched (2026-12-16)
+  var minEverythingOpen = {};   // dateStr -> bool, this session only
+  function renderMinimumDay(){
+    var view = document.getElementById('view-log');
+    var line = document.getElementById('showedUpLine');
+    var sec = document.getElementById('minimumSection');
+    var toggle = document.getElementById('minimumToggle');
+    if (!view || !line || !sec) return;
+    var dateStr = viewedDate, isToday = dateStr === todayStr();
+    var mins = minimumsOf(presets);
+    var on = minimumDayOn(getPlanForDate(dateStr));
+
+    if (toggle){
+      toggle.hidden = !(isToday && (mins.length || on));
+      toggle.classList.toggle('on', on);
+      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    // the run, on every day once there's a minimum to meet
+    if (isToday && mins.length){
+      var st = showedUpStats(dateStr, mins, showedUpIndex(sessions, commitments, plans));
+      line.hidden = false;
+      line.className = 'showed-up' + (st.metToday ? ' met' : '');
+      line.textContent = showedUpLine(st);
+    } else { line.hidden = true; line.textContent = ''; }
+
+    var open = !!minEverythingOpen[dateStr];
+    view.classList.toggle('minimum-day', on);
+    view.classList.toggle('minimum-folded', on && !open);
+    if (!on){ sec.innerHTML = ''; return; }
+    var acts = minimumActionsFor(dateStr);
+    var others = commitments.filter(function(c){ return c.date === dateStr && !isMinimumAction(c); }).length;
+    sec.innerHTML = '<div class="tcard min-card">' +
+      '<div class="tsec"><span class="tsec-title min-title">Minimum</span>' +
+        '<span class="tsec-right"><span class="tsec-status">' + (acts.length ? acts.filter(function(c){ return c.status === 'completed'; }).length + ' of ' + acts.length : '') + '</span></span></div>' +
+      '<p class="min-sub">One is enough.</p>' +
+      '<div class="min-acts" id="minActsList"></div>' +
+      (acts.length ? '' : '<button type="button" class="btn-link min-set" id="minSetBtn">' + (mins.length ? 'Make today’s minimums' : 'Set your minimums in Settings') + '</button>') +
+      '</div>' +
+      '<button type="button" class="min-else" id="minElseBtn" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="min-else-label">Everything else</span>' +
+        '<span class="min-else-count">' + (others ? plural(others, 'Action') : '') + '</span>' +
+        '<span class="min-else-chev" aria-hidden="true">' + TSEC_CHEV_DOWN + '</span>' +
+      '</button>';
+    var list = document.getElementById('minActsList');
+    acts.forEach(function(c){ list.appendChild(buildCommitmentRow(c, dateStr, {})); });
+    var setBtn = document.getElementById('minSetBtn');
+    if (setBtn) setBtn.addEventListener('click', function(){
+      if (mins.length) setMinimumDay(dateStr, true, 'today'); else openSettingsSheet();
+    });
+    document.getElementById('minElseBtn').addEventListener('click', function(){
+      minEverythingOpen[dateStr] = !minEverythingOpen[dateStr];
+      renderMinimumDay();
+    });
+  }
+  (function(){
+    var t = document.getElementById('minimumToggle');
+    if (t) t.addEventListener('click', function(){
+      var d = todayStr();
+      t.disabled = true;
+      setMinimumDay(d, !minimumDayOn(getPlanForDate(d)), 'today').then(function(){ t.disabled = false; }, function(){ t.disabled = false; });
+    });
+  })();
 
   // ---- Morning Prime: a step for later (2026-11-12) ----
   // Some mornings Prime is done in two halves (some before the school run, the rest after
@@ -23809,6 +24077,8 @@
         '<span class="mp-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>' +
       '</button>' +
       '<div class="mp-body' + (expanded ? '' : ' collapsed') + '" id="mpBody"><div class="mp-body-inner">' +
+        // Minimum day (2026-12-16): the first question, once there are minimums to choose
+        (isToday && (minimumsOf(presets).length || st.planSec.minimumDay) ? minimumAskHtml(dateStr) : '') +
         (st.planSec.total
           ? '<div class="mp-group mp-group-plan">' + mpSectionHead('Plan', st.planSec) + mpItemsOpen('plan') +
             st.planSec.items.map(function(x, i){
@@ -23820,6 +24090,7 @@
           ? '<div class="mp-group mp-group-move">' + mpSectionHead('Move', st.moveSec) + mpItemsOpen('move') +
             st.moveSec.items.map(function(x){ return routineRowHtml(x, { skipMode: skipMode, laterOk: isToday }); }).join('') + '</div></div>'
           : '') +
+        (st.planSec.minimumDay ? minimumRestHtml('mp', st.planSec.folded.concat(st.moveSec.folded)) : '') +
         // one quiet way in, rather than a Skip on every row
         (skipMode || !st.complete
           ? '<button type="button" class="mp-skip-toggle" id="mpSkipToggle" aria-pressed="' + (skipMode ? 'true' : 'false') + '">' +
@@ -23858,10 +24129,19 @@
       if (suggest) flowTab.title = 'Start the day in Flow'; else flowTab.removeAttribute('title');
     }
 
-    var allStates = st.planSec.items.concat(st.moveSec.items);
+    var allStates = st.planSec.items.concat(st.moveSec.items, st.planSec.folded, st.moveSec.folded);
     fillRoutineLabels(wrap, allStates);
     wireRoutineRows(wrap, 'plan', dateStr, st.planSec.items, renderMorningPrime);
     wireRoutineRows(wrap, 'move', dateStr, st.moveSec.items, renderMorningPrime);
+    wireMinimumAsk(wrap, dateStr, 'prime');
+    if (st.planSec.minimumDay){
+      wireMinimumRest(wrap, 'mp');
+      var mpRest = wrap.querySelector('[data-min-rest="mp"]');
+      if (mpRest){
+        wireRoutineRows(mpRest, 'plan', dateStr, st.planSec.folded, renderMorningPrime);
+        wireRoutineRows(mpRest, 'move', dateStr, st.moveSec.folded, renderMorningPrime);
+      }
+    }
 
     var ta = document.getElementById('mpIntention');
     if (ta){
@@ -25039,6 +25319,10 @@
     }).join('') + '</div>';
   }
 
+  // a minimum day reads as one unless he says otherwise (2026-12-16); still changeable
+  function cuDefaultStatus(dateStr, snap){
+    return snap.status || (minimumDayOn(getPlanForDate(dateStr)) ? 'minimum' : null);
+  }
   function openCatchUpSheet(forcedDate, opts){
     opts = opts || {};
     editingId = null;
@@ -25058,7 +25342,7 @@
 
     // local edits, committed on save
     var snap = catchUpSnapshot(dateStr);
-    var statusVal = snap.status;
+    var statusVal = cuDefaultStatus(dateStr, snap);
     var trainingVal = snap.trainingState;
     var nutritionVal = snap.nutritionState;
     var notesVal = snap.notes;
@@ -25210,6 +25494,7 @@
         cuSeg('status', [
           { value: 'completed', label: 'Completed' },
           { value: 'partial', label: 'Partially completed' },
+          { value: 'minimum', label: 'Minimum day' },
           { value: 'disrupted', label: 'Disrupted' },
           { value: 'unknown', label: 'Unknown' }
         ], statusVal, true) +
@@ -25481,7 +25766,7 @@
 
     function resetForDate(){
       snap = catchUpSnapshot(dateStr);
-      statusVal = snap.status;
+      statusVal = cuDefaultStatus(dateStr, snap);
       trainingVal = snap.trainingState;
       nutritionVal = snap.nutritionState;
       notesVal = snap.notes;
@@ -27539,6 +27824,20 @@
           settingsRow('setWindHour', 'Becomes prominent at', hourLabel(windDownHour())) +
         '</div>' +
         '<p class="set-note">Before that hour the section stays quiet. It is never hidden.</p>' +
+      '</div>' +
+
+      // Minimum day (2026-12-16): the smallest thing that still counts, per area
+      '<div class="set-group">' +
+        '<span class="set-group-label">Minimum day</span>' +
+        '<div class="set-card">' +
+          MINIMUM_AREAS.map(function(a){
+            return '<div class="set-row static min-set-row">' +
+              '<label class="min-set-label" for="minSet_' + a.key + '">' + a.label + '</label>' +
+              '<input type="text" class="min-set-input" id="minSet_' + a.key + '" data-min-area="' + a.key + '" maxlength="' + MINIMUM_TEXT_MAX + '" placeholder="' + a.placeholder + '" autocomplete="off" enterkeyhint="done">' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        '<p class="set-note">The smallest thing that still counts, for days you feel rough. One is enough.</p>' +
       '</div>';
 
     backdrop.classList.add('open');
@@ -27554,6 +27853,24 @@
     var ntBtn = document.getElementById('setNotifications');
     if (ntBtn) ntBtn.addEventListener('click', openNotificationsSheet);
     document.getElementById('setReminders').addEventListener('click', function(){ openRemindersSheet(true); });
+    // each minimum is user text: set as a value, saved when the field is left
+    sheetEl.querySelectorAll('[data-min-area]').forEach(function(inp){
+      var area = inp.dataset.minArea;
+      var cur = (presets.minimums && presets.minimums[area]) || null;
+      inp.value = cur && cur.text ? cur.text : '';
+      function saveMin(){
+        var text = String(inp.value || '').trim().slice(0, MINIMUM_TEXT_MAX);
+        var had = presets.minimums && presets.minimums[area] ? String(presets.minimums[area].text || '') : '';
+        if (text === had) return;
+        var next = Object.assign({}, presets.minimums || {});
+        if (text) next[area] = Object.assign({}, next[area] || {}, { text: text }); else delete next[area];
+        presets.minimums = next;
+        savePresets();
+        renderLogView();
+      }
+      inp.addEventListener('blur', saveMin);
+      inp.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
+    });
     document.getElementById('setClaudeUrl').addEventListener('click', function(){ openClaudeUrlSheet(true); });
     var calRow = document.getElementById('setCalendars');
     if (calRow) calRow.addEventListener('click', function(){ openCalendarsSheet(true); });
@@ -28162,8 +28479,9 @@
     sec.reviewed = !!reviewedAt;
     sec.reviewedAt = reviewedAt === 'yes' ? null : reviewedAt;
     sec.tomorrowPlanned = !!(tomorrow && tomorrow.done);
-    var checks = (sec.reviewed ? 1 : 0) + (sec.tomorrowPlanned ? 1 : 0);
-    sec.total += 2; sec.done += checks; sec.resolved += checks;
+    // a minimum day asks only "Review today"; Plan tomorrow folds with the rest (2026-12-16)
+    var checks = (sec.reviewed ? 1 : 0) + (!sec.minimumDay && sec.tomorrowPlanned ? 1 : 0);
+    sec.total += sec.minimumDay ? 1 : 2; sec.done += checks; sec.resolved += checks;
     sec.complete = sec.resolved === sec.total;
     var wd = windDownRecord(dateStr);
     sec.completedAt = wd.completedAt || (sec.complete ? (sec.reviewedAt || null) : null);
@@ -28213,17 +28531,22 @@
       '<div class="wd-body' + (expanded ? '' : ' collapsed') + '" id="wdBody">' +
         '<div class="wd-panel">' +
           '<div id="wdGoalLine"></div>' +
-          routineRowHtml(checks[0], {}) + routineRowHtml(checks[1], {}) +
+          routineRowHtml(checks[0], {}) + (st.minimumDay ? '' : routineRowHtml(checks[1], {})) +
           st.items.map(function(x){ return routineRowHtml(x, {}); }).join('') +
           (st.complete
             ? '<p class="wd-note">All done. Tomorrow\u2019s Catch-up will leave today alone.</p>'
             : '<p class="wd-note">' + (st.total - st.done) + ' left. Whatever you don\'t finish tonight, ' +
                 'Catch-up will pick up tomorrow.</p>') +
+          (st.minimumDay ? minimumRestHtml('wd', [checks[1]].concat(st.folded)) : '') +
         '</div>' +
       '</div>' +
       '</div>';
 
-    fillRoutineLabels(wrap, checks.concat(st.items));
+    fillRoutineLabels(wrap, checks.concat(st.items, st.folded));
+    if (st.minimumDay){
+      wireMinimumRest(wrap, 'wd');
+      if (st.folded.length) wireRoutineRows(wrap.querySelector('[data-min-rest="wd"]'), 'windDown', dateStr, st.folded, renderWindDown);
+    }
     var wgl = goalLineEl(weekOf(dateStr), null, 'wd-goalline');
     if (wgl) document.getElementById('wdGoalLine').appendChild(wgl);
     wireRoutineRows(wrap, 'windDown', dateStr, st.items, renderWindDown);
@@ -28253,6 +28576,7 @@
     renderMorningPrime();
     renderDayNotes();
     renderWindDown();
+    renderMinimumDay();
     renderCommitments();
     renderInboxSection();
     renderBacklogSection();
@@ -30053,9 +30377,27 @@
     });
   }
 
+  function renderShowedUp(){
+    var blk = document.getElementById('pgShowed'), el = document.getElementById('showedUpCard');
+    if (!blk || !el) return;
+    var mins = minimumsOf(presets);
+    blk.hidden = !mins.length;
+    if (!mins.length){ el.innerHTML = ''; return; }
+    var st = showedUpStats(todayStr(), mins, showedUpIndex(sessions, commitments, plans));
+    var run = st.capped ? SHOWED_UP_LOOKBACK + '+' : String(st.run);
+    el.innerHTML = '<div class="ft-card su-card">' +
+      '<div class="ft-stats">' +
+        '<div class="ft-stat"><span class="ft-n">' + run + '</span><span class="ft-l">Days running</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + st.longest + '</span><span class="ft-l">Longest this year</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + st.minimumDays30 + '</span><span class="ft-l">Minimum days, last 30</span></div>' +
+      '</div>' +
+      '<p class="ft-note">' + showedUpLine(st) + '. Counted from what you logged and ticked.</p>' +
+    '</div>';
+  }
   function renderStats(){
     renderFocusEvidence();
     renderFollowThrough();
+    renderShowedUp();
     renderWeekBar();
     renderTrainingFrequency();
     renderChallengeZone();

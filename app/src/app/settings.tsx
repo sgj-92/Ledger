@@ -4,7 +4,7 @@
 // now, with Reminders, Calendars and the wind-down hour. Updates arrive on their own
 // at launch (§6); Check for updates is for not waiting.
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
@@ -23,6 +23,7 @@ import { PALETTES } from '../core/appearance';
 import { editableRoutine } from '../core/primeRoutine';
 import { remindSummary } from '../core/reminders';
 import { calSummary } from '../core/calendars';
+import { MINIMUM_AREAS, MINIMUM_TEXT_MAX, MinimumArea, minimumsWith } from '../core/minimum';
 import { hourLabel, routinesWithHour, WIND_DOWN_HOURS, windDownHour } from '../core/windDown';
 import { useCalMeta } from '../ui/useCalMeta';
 import { choose } from '../ui/choose';
@@ -78,7 +79,7 @@ export default function Settings() {
     saveTarget(withModalityTarget(p && (p.trainingTarget as Record<string, unknown>), t, key, steppedTarget(target.modalities[t][key], d, key)));
 
   return (
-    <ScrollView contentContainerStyle={s.wrap}>
+    <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <SheetHead title="Settings" sub="How Ledger behaves, and what the day asks of you." onClose={() => router.back()} />
 
       <SectionHead label="Account" />
@@ -186,12 +187,48 @@ export default function Settings() {
         <Row label="Becomes prominent at" value={hourLabel(windDownHour(presets))} onPress={pickWdHour} />
       </View>
 
+      <MinimumSettings />
+
       <Version />
 
       <Pressable accessibilityRole="link" onPress={() => openInLedger()} style={s.foot} hitSlop={6}>
         <Text style={T.meta}>Open Ledger</Text>
       </Pressable>
     </ScrollView>
+  );
+}
+
+// Minimum day (core/minimum.ts): one small act per area, each saved on its own as it's left
+function MinimumSettings() {
+  const { presets } = useStore();
+  const stored = (area: MinimumArea) => {
+    const m = presets && (presets as Record<string, unknown>).minimums as Record<string, { text?: string }> | undefined;
+    return (m && m[area] && typeof m[area].text === 'string' ? String(m[area].text) : '');
+  };
+  const [draft, setDraft] = useState<Partial<Record<MinimumArea, string>>>({});
+  const save = (area: MinimumArea) => {
+    const v = draft[area];
+    if (v == null) return;
+    if (v.trim() !== stored(area).trim()) fb.setPresetField('minimums', minimumsWith(presets, area, v));
+    setDraft((d) => { const n = { ...d }; delete n[area]; return n; });
+  };
+  return (
+    <>
+      <SectionHead label="Minimum day" />
+      <View style={s.card}>
+        {MINIMUM_AREAS.map((a, i) => (
+          <View key={a.key} style={[s.row, s.static, i > 0 && s.divider]}>
+            <Text style={[T.body, { width: 112 }]}>{a.label}</Text>
+            <TextInput
+              value={draft[a.key] ?? stored(a.key)} onChangeText={(t) => setDraft((d) => ({ ...d, [a.key]: t }))} onBlur={() => save(a.key)}
+              onSubmitEditing={() => save(a.key)} placeholder={a.placeholder} placeholderTextColor={C.text3} maxLength={MINIMUM_TEXT_MAX}
+              returnKeyType="done" accessibilityLabel={'Minimum for ' + a.label} style={s.minInput}
+            />
+          </View>
+        ))}
+      </View>
+      <Text style={s.note}>The smallest thing that still counts, for days you feel rough. One is enough.</Text>
+    </>
   );
 }
 
@@ -319,6 +356,7 @@ const s = StyleSheet.create({
   chev: { color: C.text3, fontSize: 18, width: 14, textAlign: 'center' },
   link: { color: C.gold, fontSize: 15, fontWeight: '600' },
   note: { ...T.meta, marginTop: S[2], lineHeight: 18 },
+  minInput: { flex: 1, color: C.text, fontSize: 15, minHeight: 36, textAlign: 'right' },
   seg: { flexDirection: 'row', gap: S[2] },
   segBtn: { minHeight: 36, borderRadius: R.sm, borderWidth: 1, borderColor: C.line2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S[3] },
   segOn: { borderColor: C.gold, backgroundColor: C.goldSoft },

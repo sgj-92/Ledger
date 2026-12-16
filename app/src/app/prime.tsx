@@ -8,14 +8,18 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { router } from 'expo-router';
 
 import { useStore } from '../data/store';
-import { Button, SectionHead, SheetHead, Tick } from '../ui/parts';
+import { Button, Chip, SectionHead, SheetHead, Tick } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
 import { checkPatch, ItemState, primeState, SectionState, savePatch, skipDayPatch, skipPatch, unresolvedSteps, unskipDayPatch } from '../core/prime';
 import { relativeDayLabel } from '../core/dates';
 import { focusForPrime } from '../core/focus';
+import { useMinimumDay } from '../data/minimum';
+import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
 
 export default function Prime() {
-  const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say } = useStore();
+  const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say, toggle } = useStore();
+  const md = useMinimumDay();
+  const [restOpen, setRestOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [skipMode, setSkipMode] = useState(false);
   // each half folds itself once every step in it is resolved; a tap on its header opens or folds it
@@ -27,6 +31,10 @@ export default function Prime() {
     weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, draft, sessionTypes]);
   const now = () => new Date().toISOString();
+  // a minimum day: only the intention counts; the minimums are today's Actions
+  const mp = primeMinimumProgress([...st.plan.items, ...st.move.items], st.intention);
+  const view = md.on ? { ...st, complete: mp.complete, resolved: mp.resolved, total: mp.total } : st;
+  const minActs = actions.filter((c) => c.date === today && isMinimumAction(c));
   const primeFocused = !!(focus && focus.status === 'active' && focus.type === 'prime' && focus.sourceId === today);
 
   function open(x: ItemState) {
@@ -45,13 +53,13 @@ export default function Prime() {
   async function save() {
     setBusy(true);
     try {
-      await patchPrime(savePatch(st, st.intention, now()));
+      await patchPrime(savePatch(view, st.intention, now()));
       setDraft(null);
-      if (st.complete) router.back();
+      if (view.complete) router.back();
     } finally { setBusy(false); }
   }
 
-  const remaining = st.total - st.resolved;
+  const remaining = view.total - view.resolved;
 
   // part now, the rest later: what's left becomes today's Actions, and Prime closes
   async function finishLater() {
@@ -94,6 +102,17 @@ export default function Prime() {
           onClose={() => router.back()}
         />
 
+        <Text style={[T.label, { marginBottom: S[2] }]}>How’s today?</Text>
+        <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel="How’s today?">
+          <Chip title="Normal" on={md.choice === false} onPress={() => { if (md.choice !== false) md.set(false, 'prime').catch(() => say('Couldn’t save that. Try again.')); }} />
+          <Chip title="Minimum" on={md.choice === true} onPress={() => { if (!md.on) md.set(true, 'prime').catch(() => say('Couldn’t save that. Try again.')); }} />
+        </View>
+        {md.on ? (
+          <Text style={[T.sub, { marginBottom: S[4] }]}>
+            {md.minimums.length ? 'Just the minimum today. One is enough.' : 'Just the minimum today. Set your minimums in Settings › Minimum day.'}
+          </Text>
+        ) : <View style={{ height: S[3] }} />}
+
         <Text style={[T.label, { marginBottom: S[2] }]}>Today’s intention</Text>
         <TextInput
           style={s.intention} value={st.intention} onChangeText={setDraft} placeholder="One line for the day"
@@ -101,7 +120,21 @@ export default function Prime() {
           onSubmitEditing={() => { if (draft != null) patchPrime({ intention: draft.trim() }); }}
         />
 
-        {(['plan', 'move'] as const).map((k) => {
+        {md.on && minActs.length ? (
+          <>
+            <SectionHead label="Minimum" value="One is enough" />
+            {minActs.map((c) => (
+              <View key={c.id} style={s.row}>
+                <Tick done={c.status === 'completed'} onPress={() => { toggle(c).catch(() => say('Couldn’t save that. Try again.')); }} label={(c.status === 'completed' ? 'Undo ' : 'Complete ') + c.title} />
+                <View style={s.rowMain}><Text style={[T.body, c.status === 'completed' && { color: C.text2 }]}>{c.title}</Text></View>
+              </View>
+            ))}
+          </>
+        ) : null}
+        {md.on ? (
+          <FoldHead label="The rest, if you feel like it" value="" open={restOpen} onPress={() => setRestOpen(!restOpen)} />
+        ) : null}
+        {(!md.on || restOpen) && (['plan', 'move'] as const).map((k) => {
           const sec = st[k];
           if (!sec.total) return null;
           const open = fold[k] ?? !sec.complete;
@@ -118,13 +151,13 @@ export default function Prime() {
         })}
 
         <Button title={st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime'} onPress={save} disabled={busy} style={{ marginTop: S[7] }} />
-        {!st.complete ? (
+        {!view.complete && !md.on ? (
           <Button title="Finish the rest later" kind="quiet" onPress={finishLater} disabled={busy} style={{ marginTop: S[3] }} />
         ) : null}
         {!st.completedAt && remaining ? (
           <Button title={skipMode ? 'Done' : 'Later or skip a step'} kind="link" onPress={() => setSkipMode(!skipMode)} style={{ marginTop: S[2] }} />
         ) : null}
-        {!st.completedAt && !st.complete ? <Button title="Skip Morning Prime today" kind="link" onPress={skipDay} /> : null}
+        {!st.completedAt && !view.complete ? <Button title="Skip Morning Prime today" kind="link" onPress={skipDay} /> : null}
         {st.skippedDay ? <Button title="Undo skipping today" kind="quiet" onPress={() => patchPrime(unskipDayPatch(rec))} style={{ marginTop: S[3] }} /> : null}
         {!st.completedAt ? (
           <Button
@@ -201,4 +234,5 @@ const s = StyleSheet.create({
   mark: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.4, borderColor: C.line2, alignItems: 'center', justifyContent: 'center' },
   small: { color: C.gold, fontWeight: '600', fontSize: 15, paddingHorizontal: 4 },
   chev: { color: C.text3, fontSize: 18, lineHeight: 20, width: 14, textAlign: 'center', marginLeft: S[2] },
+  choice: { flexDirection: 'row', gap: S[2], marginBottom: S[2] },
 });

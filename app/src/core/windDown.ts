@@ -8,6 +8,7 @@
 import { Action, Plan, Presets, RoutineItem } from './types';
 import { editableRoutine } from './primeRoutine';
 import { cuActionOpen, dayReviewedAt, DayRec, timeLabel } from './catchup';
+import { windDownMinimumKeeps } from './minimum';
 
 export const WIND_DOWN_DEFAULT_HOUR = 19;
 export const WIND_DOWN_HOURS = [16, 17, 18, 19, 20, 21, 22];
@@ -38,6 +39,9 @@ export interface WdState {
   reviewedAt: string | null;
   tomorrowPlanned: boolean;
   completedAt: string | null;
+  // a minimum day: only Review today counts; the rest folds under "The rest, if you feel like it"
+  minimum: boolean;
+  rest: { checks: WdCheck[]; items: WdItem[] };
 }
 
 export interface WdFacts {
@@ -46,6 +50,7 @@ export interface WdFacts {
   dayRec: DayRec | null | undefined;     // today's ledger_day_status record
   tomorrow: Plan | null | undefined;     // tomorrow's plan
   actions: Action[];                     // today's Actions
+  minimum?: boolean;                     // today is a minimum day (core/minimum.ts)
 }
 
 // the routine's own items: enabled, without the steps the review screen now holds
@@ -54,24 +59,29 @@ export const windDownItems = (presets: Presets | null): RoutineItem[] =>
 
 export function windDownState(f: WdFacts): WdState {
   const checks = windDownRecord(f.dayRec).checks || {};
-  const items = windDownItems(f.presets).map((item) => ({ item, done: !!checks[item.id] }));
+  const allItems = windDownItems(f.presets).map((item) => ({ item, done: !!checks[item.id] }));
   const at = dayReviewedAt(f.dayRec);
   const reviewed = !!at, reviewedAt = at === 'yes' ? null : at;
   const tomorrowPlanned = !!(f.tomorrow && f.tomorrow.planReviewedAt);
-  const total = items.length + 2;
-  const done = items.filter((x) => x.done).length + (reviewed ? 1 : 0) + (tomorrowPlanned ? 1 : 0);
-  const complete = done === total;
   const openN = f.actions.filter((c) => c.date === f.dateStr && c.category !== 'roadblock' && cuActionOpen(c)).length;
+  const allChecks: WdCheck[] = [
+    { id: 'wd-check-review', label: 'Review today', done: reviewed,
+      value: reviewed ? (reviewedAt ? 'Reviewed ' + timeLabel(reviewedAt) : 'Reviewed') : (openN ? openN + ' open' : 'Not yet') },
+    { id: 'wd-check-plan', label: 'Plan tomorrow', done: tomorrowPlanned,
+      value: tomorrowPlanned ? 'Planned' : (f.tomorrow ? 'Not finished' : 'Not yet') },
+  ];
+  const minimum = !!f.minimum;
+  const shownChecks = minimum ? allChecks.filter((c) => windDownMinimumKeeps(c.id)) : allChecks;
+  const items = minimum ? [] : allItems;
+  const total = items.length + shownChecks.length;
+  const done = items.filter((x) => x.done).length + shownChecks.filter((c) => c.done).length;
+  const complete = done === total;
   const wd = windDownRecord(f.dayRec);
   return {
     items, done, total, complete, reviewed, reviewedAt, tomorrowPlanned,
     completedAt: wd.completedAt || (complete ? reviewedAt || null : null),
-    checks: [
-      { id: 'wd-check-review', label: 'Review today', done: reviewed,
-        value: reviewed ? (reviewedAt ? 'Reviewed ' + timeLabel(reviewedAt) : 'Reviewed') : (openN ? openN + ' open' : 'Not yet') },
-      { id: 'wd-check-plan', label: 'Plan tomorrow', done: tomorrowPlanned,
-        value: tomorrowPlanned ? 'Planned' : (f.tomorrow ? 'Not finished' : 'Not yet') },
-    ],
+    checks: shownChecks, minimum,
+    rest: minimum ? { checks: allChecks.filter((c) => !windDownMinimumKeeps(c.id)), items: allItems } : { checks: [], items: [] },
   };
 }
 
