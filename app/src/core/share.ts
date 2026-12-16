@@ -18,6 +18,9 @@ import { planMeals } from './meals';
 import { nutritionPlanLabel, nutritionPlanValue } from './training';
 import { diaryLinesOf } from './nutrition';
 import { dayNotesOf } from './dayNotes';
+import { dayFlowItems } from './flow';
+import { convStateLine } from './comms';
+import { byTimeDesc, Conv, convFollowUpDue, convIsActive, convIsWaiting, convTitle, MatterRec, openFirst } from './commsCentre';
 
 // ---- the sections a share can hold ----
 export const SNAP_SECTIONS: { key: string; label: string }[] = [
@@ -463,7 +466,7 @@ export function relativeWeekLabel(start: string, thisWeekStart: string): string 
 }
 
 // ---- Share with Claude: the day as text (buildDailyHandoff) ----
-export interface HandoffWorld extends ShareWorld { backlogCount: number; lifeContext: string[]; sentNotes: string | null; sentFlow: string | null }
+export interface HandoffWorld extends ShareWorld { backlogCount: number; lifeContext: string[]; commsLines: string[]; sentNotes: string | null; sentFlow: string | null }
 const QC_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
 const handoffCategory = (c: Action) => (QC_LABEL[String(c.category || '')] ? ' [' + QC_LABEL[String(c.category)] + ']' : '');
 const STATUS_LABEL: Record<string, string> = { partial: 'Partially done', disrupted: 'Disrupted', not_done: 'Not done' };
@@ -485,10 +488,7 @@ function handoffLongDate(ds: string): string { const d = d0(ds); return d.getDat
 // the day's flow as numbered lines (handoffFlowLines): position only, a time where one was set
 export function handoffFlowLines(w: ShareWorld, ds: string): string[] {
   const plan = w.plans[ds] || null;
-  const acts = sortByOrderHint(w.actions.filter((c) => c.date === ds && c.category !== 'roadblock'), plan ? plan.actionOrder : undefined);
-  const items: ({ kind: 'action'; c: Action } | { kind: 'training'; type: string })[] = acts.map((c) => ({ kind: 'action' as const, c }));
-  if (plan && !plan.restDay) (plan.trainingTypes || []).forEach((t) => items.push({ kind: 'training', type: t }));
-  return items.map((it, i) => {
+  return dayFlowItems(w.actions, plan, ds).map((it, i) => {
     if (it.kind === 'action') {
       const at = actionTime(it.c);
       return (i + 1) + '. ' + (at ? timeRangeLabel(at, Number(it.c.durationMin) || 0) + ' ' : '') + it.c.title + handoffCategory(it.c) +
@@ -500,6 +500,53 @@ export function handoffFlowLines(w: ShareWorld, ds: string): string[] {
       (!tt && det.durationMin ? ' — ' + det.durationMin + ' min' : '') + (det.completed ? ' (logged)' : '');
   });
 }
+// Communications: only what needs attention today, never every conversation (handoffCommsLines)
+export function handoffCommsLines(convs: Conv[], matters: MatterRec[], byConv: Record<string, Action[]>, today: string): string[] {
+  const active = convs.filter((v) => convIsActive(v, matters));
+  const needs = active.filter((v) => v.attentionState === 'needs_me');
+  const waiting = active.filter(convIsWaiting).sort((a, b) => -byTimeDesc(a, b));
+  const due = active.filter((v) => convFollowUpDue(v, matters, today));
+  if (!needs.length && !waiting.length && !due.length) return [];
+  const matterTitle = (id: unknown) => { const m = id ? matters.find((x) => x.id === id) : null; return m ? String(m.title || '') : ''; };
+  const parts = (list: string[]) => list.filter((x) => !!x).join(' — ');
+  const L = ['COMMUNICATIONS ATTENTION'];
+  if (needs.length) {
+    L.push('Needs me:');
+    needs.forEach((v) => {
+      const next = openFirst(byConv[v.id] || []);
+      L.push('- ' + parts([convTitle(v), matterTitle(v.matterId), next ? next.title : String(v.summary || '').split('\n')[0]]));
+    });
+  }
+  if (waiting.length) {
+    L.push('Waiting:');
+    waiting.forEach((v) => {
+      const who = convStateLine(v, today).replace(/^Waiting on /, '');
+      const since = v.lastActivityAt ? localDate(new Date(String(v.lastActivityAt))) : '';
+      L.push('- ' + parts([matterTitle(v.matterId) || convTitle(v), who]) + (since ? ' (since ' + handoffLongDate(since) + ')' : ''));
+    });
+  }
+  if (due.length) {
+    L.push('Follow-up due:');
+    due.forEach((v) => L.push('- ' + parts([convTitle(v), matterTitle(v.matterId), handoffLongDate(String(v.nextFollowUpAt))])));
+  }
+  L.push('');
+  return L;
+}
+const localDate = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const HANDOFF_INSTRUCTIONS = [
+  'EXECUTE THIS HANDOFF',
+  '1. Reconcile Previous Day Cleanup against existing Todoist and FlowSavvy items.',
+  '2. Complete/clear tasks Ledger says were completed.',
+  '3. Reuse/reschedule moved-forward tasks rather than duplicating them.',
+  '4. Then process today\'s actions and schedule.',
+  '5. Avoid duplicates. Preserve categories and times where specified.',
+  '6. TODAY\'S FLOW is the order Shaun means to work in. A line that starts with a',
+  '   time is fixed at that time; untimed lines are a sequence — keep it where',
+  '   practical, fit it around real calendar commitments, and never read the',
+  '   numbers as times.',
+  '7. COMMUNICATIONS ATTENTION is context. Waiting items are not tasks — never create',
+  '   a task to "wait". Only Needs-me items, and follow-ups now due, may need a slot.',
+].join('\n');
 export const HANDOFF_INSTRUCTIONS_INTRO = '--- FOR CLAUDE ---';
 export function buildHandoff(w: HandoffWorld, ds: string, goals: Record<string, string>, instructions: string | null): string {
   const plan = w.plans[ds] || null;
@@ -602,6 +649,7 @@ export function buildHandoff(w: HandoffWorld, ds: string, goals: Record<string, 
     notes.split('\n').forEach((l) => L.push(l));
     L.push('');
   }
+  if (ds === w.today) w.commsLines.forEach((l) => L.push(l));
   L.push('ROADBLOCKS');
   let anyRb = false;
   if (plan && plan.roadblocks) { L.push('- ' + String(plan.roadblocks)); anyRb = true; }
