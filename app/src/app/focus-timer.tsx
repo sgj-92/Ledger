@@ -87,7 +87,10 @@ export default function FocusTimer() {
 }
 
 const st = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: C.surface },
+  // no background here: a formSheet resizes its ScrollView itself (react-native-screens), and only
+  // when the ScrollView is the sheet's first native child; a painted wrapper isn't flattened, which
+  // sent the ScrollView off the sheet (blank). The sheet's contentStyle already paints it.
+  fill: { flex: 1 },
   body: { padding: S[5], paddingBottom: S[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2], marginTop: S[2] },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginTop: S[2] },
