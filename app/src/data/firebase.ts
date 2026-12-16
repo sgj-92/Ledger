@@ -23,7 +23,8 @@ import { TimelineEvent } from '../core/actions';
 export type User = AuthUser;
 
 const auth = () => getAuth(getApp());
-const db = () => getFirestore(getApp());
+// exported for the data modules beside this one (data/reviews.ts …); the same project and rules
+export const db = () => getFirestore(getApp());
 
 export function watchAuth(cb: (u: User | null) => void): () => void {
   return onAuthStateChanged(auth(), cb);
@@ -246,7 +247,7 @@ export type { Presets, FocusDoc };
 // that: a write is queued and the call returns, the way Ledger's web app saves. A write the
 // server refuses is said once, in an alert.
 let lastAlert = 0;
-function queued(p: Promise<unknown>): Promise<void> {
+export function queued(p: Promise<unknown>): Promise<void> {
   p.catch(() => {
     if (Date.now() - lastAlert < 10000) return;
     lastAlert = Date.now();
