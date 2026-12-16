@@ -40,7 +40,7 @@ export function rcStart(c: HomeCtx, people: HomeMember[], t: Template | null): R
   const sc: Schedule = t && t.schedule ? { ...t.schedule }
     : { freq: 'weekly', days: [weekdayOf(c.today)], monthDay: Number(c.today.slice(8)), every: 2, startDate: c.today, endDate: null, time: null };
   return {
-    mode: t ? t.mode || 'assigned' : 'assigned',
+    mode: t && t.mode === 'anyone' ? 'anyone' : 'assigned',
     assignee: t ? t.assigneeUid || null : !c.admin ? c.me : helpers.length === 1 ? helpers[0].uid : null,
     shared: t ? t.visibility === 'home' : false, shareTouched: !!t, sc,
   };

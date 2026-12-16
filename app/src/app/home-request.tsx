@@ -13,6 +13,7 @@ import { DayPicker } from '../ui/Pickers';
 import { choose } from '../ui/choose';
 import { useOpenAction } from '../ui/openAction';
 import { Checklist, Composer, Label, Opt, Timeline, When, claimSay } from '../ui/Home';
+import { HomePhotos, WatchDone } from '../ui/HomeLists';
 import { C, R, S, T } from '../ui/theme';
 import type { HomeEntry, HomeReq } from '../core/home';
 import {
@@ -180,12 +181,14 @@ function Detail({ r, setMode }: { r: HomeReq; setMode: (m: Mode) => void }) {
           <Text style={s.linkT}>Move to Ongoing</Text>
         </Pressable>
       ) : null}
+      <WatchDone r={r} />
       {r.hasChecklist || isListEditor(c, r) ? (
         <Checklist
           rid={r.id} r={r} title={r.hasChecklist ? 'Checklist' : 'Add a checklist'}
           addPlaceholder={r.hasChecklist ? 'Add an item — or paste a list' : 'Add a checklist — one item per line'} empty={r.hasChecklist ? 'Nothing on it yet.' : undefined}
         />
       ) : null}
+      <HomePhotos rid={r.id} canAdd={!r.deletedAt && isListEditor(c, r)} />
       {r.createdByUid === me || c.admin ? (
         <Opt
           title="Everyone at Home can see it" sub="Otherwise only the people in it." on={r.visibility === 'home'}

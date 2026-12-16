@@ -10,7 +10,6 @@ import { router } from 'expo-router';
 
 import { useStore } from '../../data/store';
 import { useHome } from '../../data/homeStore';
-import { openInLedger } from '../../data/links';
 import { Button, Toast } from '../../ui/parts';
 import { choose } from '../../ui/choose';
 import { Empty, HomeRow, Section, Tile, openReq } from '../../ui/Home';
@@ -55,12 +54,20 @@ function Overview() {
   const vis = visible(c, h.reqs);
 
   async function add() {
-    const opts = ['New request', 'Something I’ll do', 'Today’s plan, shopping or checklist', 'More in Ledger…'];
-    const i = await choose('Add to Home', opts);
-    if (i === 0) router.push({ pathname: '/home-new', params: {} });
-    else if (i === 1) router.push({ pathname: '/home-new', params: { forMe: '1' } });
-    else if (i === 2) router.push({ pathname: '/home-new', params: { checklist: '1' } });
-    else if (i === 3) openInLedger({ view: 'home' });
+    // index.html openHomeAddMenu: the last three are an admin's
+    const opts: [string, () => void][] = [
+      ['New request', () => router.push({ pathname: '/home-new', params: {} })],
+      ['Something I’ll do', () => router.push({ pathname: '/home-new', params: { forMe: '1' } })],
+      ['Today’s plan, shopping or checklist', () => router.push({ pathname: '/home-new', params: { checklist: '1' } })],
+      ['Recurring responsibility', () => router.push({ pathname: '/home-template', params: {} })],
+      ['Add several tasks', () => router.push('/home-bulk')],
+    ];
+    if (c.admin) {
+      opts.push(['A list for everyone', () => router.push('/home-list-new')], ['Daily tasks', () => router.push('/home-daily-setup')],
+        ['Ongoing task', () => router.push({ pathname: '/home-ongoing-form', params: {} })]);
+    }
+    const i = await choose('Add to Home', opts.map((o) => o[0]));
+    if (i >= 0) opts[i][1]();
   }
 
   const stats: [HomeFilter, number, string][] = [['mine', n.mine, 'For me'], ['others', n.others, 'Others'], ['overdue', n.overdue, 'Overdue']];
