@@ -4762,6 +4762,15 @@
   .tl-ev-body { grid-column: 3 / -1; min-width: 0; display: flex; flex-direction: column; gap: 1px; align-self: start; margin-top: 3px; padding: 6px 10px; text-align: left; cursor: pointer;
     border: none; border-left: 3px solid var(--ev, var(--weight)); border-radius: 0 var(--r-sm, 8px) var(--r-sm, 8px) 0; background: var(--surface-2); font-family: var(--sans); }
   .tl-ev-body .tl-title { font-size: 14px; }
+  /* ticked off in Ledger only (2026-12-16): the same circle as an Action's, a 44px target */
+  .tl-event.has-tick .tl-ev-body { grid-column: 3 / span 2; }
+  .tl-event .commitment-status-dot { grid-column: 5; width: 22px; height: 22px; margin-right: 2px; align-self: start; margin-top: 11px; }
+  .tl-event .commitment-status-dot::before { content: ''; position: absolute; inset: -11px; }
+  .tl-event.done .commitment-status-dot.completed { background: var(--surface-3); border-color: var(--surface-3); }
+  .tl-event.done .commitment-status-dot.completed::after { border-color: var(--text-2); }
+  .tl-event.done .tl-title { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-3); }
+  .tl-event.done .tl-when, .tl-event.done .tl-meta { opacity: 0.7; }
+  .tl-event.done .tl-ev-mark { opacity: 0.55; }
   .tl-allday { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px 92px; }
   .tl-allday-chip { max-width: 100%; min-height: 32px; padding: 5px 10px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-2);
     font-family: var(--sans); font-size: 12.5px; cursor: pointer; border-left: 3px solid var(--ev, var(--weight)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -10324,7 +10333,9 @@
 
   // ---- pointer-based reordering (works with touch; HTML5 drag-and-drop does not) ----
   var sortDragActive = false;
-  function makeSortable(container, onCommit){
+  // opts.canPass(row, other): false stops the lifted row at that neighbour
+  function makeSortable(container, onCommit, opts){
+    var canPass = (opts && opts.canPass) || function(){ return true; };
     container.querySelectorAll('[data-drag-handle]').forEach(function(handle){
       handle.addEventListener('pointerdown', function(e){
         var row = handle.closest('[data-sort-item]');
@@ -10390,11 +10401,11 @@
           var list = siblings();
           var i = list.indexOf(row);
           var prev = list[i - 1], next = list[i + 1];
-          if (prev){
+          if (prev && canPass(row, prev)){
             var pr = prev.getBoundingClientRect();
             if (mid < pr.top + pr.height / 2){ relocate(prev); return; }
           }
-          if (next){
+          if (next && canPass(row, next)){
             var nr = next.getBoundingClientRect();
             if (mid > nr.top + nr.height / 2){ relocate(next.nextSibling); return; }
           }
@@ -10847,13 +10858,63 @@
     var vis = items.filter(function(it){ return !flowItemDone(it, plan); }).map(flowKey);
     return vis.indexOf(key) > -1 ? vis : all;
   }
+  // A timed thing moves among untimed ones (Shaun, 2026-12-16: "Cardio should be able to be
+  // moved before my tasks … but blocked from moving after another event"). A timed Action or
+  // training that isn't done keeps its time and can pass untimed neighbours, never another timed
+  // thing (a sprint included): its reach is strictly between the timed things either side of it
+  // in the day. Events sit just before the first timed thing at or after their start, so it never
+  // passes one either. Mirrored by app/src/core/flowMove.ts.
+  function flowTimeOf(it, plan){
+    if (it.kind === 'sprint') return sprintClock(it.s);
+    if (it.kind === 'action') return actionTime(it.c);
+    return hhmm(((plan && plan.trainingDetails && plan.trainingDetails[it.type]) || {}).activityTime);
+  }
+  function flowTimedMovable(it, plan){
+    return it.kind !== 'sprint' && !!flowTimeOf(it, plan) && !flowItemDone(it, plan);
+  }
+  function flowTimedSet(items, plan){
+    var set = {};
+    items.forEach(function(it){ if (flowTimeOf(it, plan)) set[flowKey(it)] = true; });
+    return set;
+  }
+  // next is a whole new order; a timed key that went past a timed neighbour (of orig) is put
+  // back just inside its reach
+  function flowClampTimed(orig, next, key, timedSet){
+    if (!timedSet[key]) return next;
+    var oi = orig.indexOf(key), p = next.indexOf(key);
+    if (oi < 0 || p < 0) return next;
+    var prevT = null, nextT = null, k;
+    for (k = oi - 1; k >= 0; k--) if (timedSet[orig[k]]){ prevT = orig[k]; break; }
+    for (k = oi + 1; k < orig.length; k++) if (timedSet[orig[k]]){ nextT = orig[k]; break; }
+    var rest = next.filter(function(x){ return x !== key; });
+    var lo = prevT ? rest.indexOf(prevT) + 1 : 0, hi = nextT ? rest.indexOf(nextT) : rest.length;
+    if (hi < lo) return next;
+    var at = Math.max(lo, Math.min(hi, p));
+    if (at === p) return next;
+    return rest.slice(0, at).concat([key], rest.slice(at));
+  }
+  // can Move up / Move down take this step? A timed one only past an untimed one, and never
+  // past a timed one out of sight (Hide done and past)
+  function flowCanStep(dateStr, key, dir){
+    var items = flowItemsWithSprints(dateStr), all = items.map(flowKey);
+    var keys = flowStepKeys(dateStr, key);
+    var i = keys.indexOf(key), j = i + dir;
+    if (i < 0 || j < 0 || j >= keys.length) return false;
+    var plan = getPlanForDate(dateStr), timed = flowTimedSet(items, plan);
+    if (!timed[key]) return true;
+    var it = items[all.indexOf(key)];
+    if (!flowTimedMovable(it, plan) || timed[keys[j]]) return false;
+    var a = all.indexOf(key), b = all.indexOf(keys[j]);
+    for (var k = Math.min(a, b) + 1; k < Math.max(a, b); k++) if (timed[all[k]]) return false;
+    return true;
+  }
   function moveFlowItem(dateStr, key, dir){
-    var all = flowItemsWithSprints(dateStr).map(flowKey);
+    var items = flowItemsWithSprints(dateStr), all = items.map(flowKey);
     var keys = flowStepKeys(dateStr, key).slice();
     var i = keys.indexOf(key), j = i + dir;
-    if (i < 0 || j < 0 || j >= keys.length) return;
+    if (i < 0 || j < 0 || j >= keys.length || !flowCanStep(dateStr, key, dir)) return;
     keys[i] = keys[j]; keys[j] = key;
-    saveDayFlow(dateStr, mergeSubsetOrder(all, keys));
+    saveDayFlow(dateStr, flowClampTimed(all, mergeSubsetOrder(all, keys), key, flowTimedSet(items, getPlanForDate(dateStr))));
   }
   function flowTrainingMeta(type, plan){
     var det = (plan && plan.trainingDetails && plan.trainingDetails[type]) || {};
@@ -10878,7 +10939,8 @@
     var calEvsAll = calShownEventsFor(dateStr);   // the same objects the rows look up by index
     var split = flowDoneSplit(items, calEvsAll.filter(function(e){ return !e.allDay; }), hideDone,
       function(it){ return flowItemDone(it, plan); }, itemTime,   // itemTime is declared below (hoisted)
-      function(e){ return flowEventPast(e, dateStr, today, nowMinAll); });
+      // a ticked event is done, like one that has ended
+      function(e){ return flowEventPast(e, dateStr, today, nowMinAll) || calEventDone(e, plan); });
     var shown = split.items;
     // Select: pick several, then move them together. A new day starts with nothing picked.
     if (flowSel && flowSel.date !== dateStr) flowSel = null;
@@ -10918,6 +10980,8 @@
       var icon = it.kind === 'action' ? actionCapIcon(it.c) : it.kind === 'sprint' ? UI_ICON.list : TRAINING_ICON_SVG[it.type];
       var h = t && dur ? Math.round(Math.min(112, Math.max(40, 40 + (dur - 15) * 0.8))) : 0;
       var pickable = selecting && flowSelectable(it, plan);
+      // an untimed row is held and dragged; a timed one too, among the untimed (flowClampTimed)
+      var draggable = !t || (!selecting && flowTimedMovable(it, plan));
       var cls = 'tl-row' + (isDone ? ' done' : '') + (t ? ' timed' : '') + (it.kind === 'training' ? ' training' : '') +
         (it.kind === 'sprint' ? ' sprint' : '') + (it.kind === 'action' && it.c.isKeyTask ? ' key' : '') + (isFocus(it) ? ' is-focus' : '') +
         (pickable ? ' pickable' : '') + (selSet[key] ? ' sel' : '');
@@ -10936,11 +11000,11 @@
             ' aria-label="' + (isDone ? 'Reopen' : 'Complete') + '"></button>'
         : '<button type="button" class="commitment-status-dot' + (isDone ? ' completed' : '') + '" data-flow-open="' + key + '"' +
             ' aria-label="' + (isDone ? 'Open the recorded session' : 'Log it') + '"></button>';
-      return '<div class="' + cls + '" data-sort-item="' + key + '">' +
+      return '<div class="' + cls + '" data-sort-item="' + key + '"' + (t ? ' data-sort-timed' : '') + '>' +
         '<span class="tl-time">' + (t || '') + '</span>' +
         // tapping the capsule opens the item, like its text; holding an untimed one lifts it
         '<span class="tl-rail">' + capsuleHtml(color, icon, { done: isDone, h: h,
-          attrs: openAttr + ' aria-hidden="true"' + (t ? '' : ' data-drag-handle data-drag-hold') }) + '</span>' +
+          attrs: openAttr + ' aria-hidden="true"' + (draggable ? ' data-drag-handle data-drag-hold' : '') }) + '</span>' +
         '<button type="button" class="tl-body"' + openAttr + (selecting && !pickable ? ' aria-disabled="true"' : '') + '>' +
           (isFocus(it) ? '<span class="tl-focus">Now</span>' : '') +
           '<span class="tl-when" data-flow-when="' + key + '"></span>' +
@@ -10980,13 +11044,16 @@
     function gapOk(endMin){ return !(hideDone && flowGapPast(endMin, dateStr, today, nowMinAll)); }
     var ci = 0, nowPlaced = false;
     if (isToday && nowAt === -1 && calTimed.length) nowAt = shown.length;     // only events have times: now sits among them
+    // a timed event with an id can be ticked off, in Ledger only (calEventDone)
     function calRowHtml(e){
-      var idx = calEvs.indexOf(e);
-      return '<div class="tl-event"><span class="tl-time">' + (e.cont ? '' : e.start) + '</span>' +
+      var idx = calEvs.indexOf(e), tick = !!e.id && !e.allDay, evDone = tick && calEventDone(e, plan);
+      return '<div class="tl-event' + (tick ? ' has-tick' : '') + (evDone ? ' done' : '') + '"><span class="tl-time">' + (e.cont ? '' : e.start) + '</span>' +
         '<span class="tl-rail"><span class="tl-ev-mark"' + (e.color ? ' style="--ev:' + e.color + '"' : '') + '></span></span>' +
         '<button type="button" class="tl-ev-body" data-cal-ev="' + idx + '">' +
           '<span class="tl-when" data-cal-when="' + idx + '"></span><span class="tl-title" data-cal-title="' + idx + '"></span>' +
-          '<span class="tl-meta" data-cal-meta="' + idx + '"></span></button></div>';
+          '<span class="tl-meta" data-cal-meta="' + idx + '"></span></button>' +
+        (tick ? '<button type="button" class="commitment-status-dot' + (evDone ? ' completed' : '') + '" data-cal-done="' + idx + '"></button>' : '') +
+        '</div>';
     }
     function pushNow(){ if (!nowPlaced){ nowPlaced = true; parts.push(nowHtml()); } }
     function pushCalUntil(minute){
@@ -11124,6 +11191,19 @@
       if (w) w.textContent = calWhen(e) + (calDur(e) ? ' \u00b7 ' + fmtDuration(calDur(e)) : '');
       var m = wrap.querySelector('[data-cal-meta="' + i + '"]');
       if (m) m.textContent = [e.cal, e.location].filter(Boolean).join(' \u00b7 ');
+      var dn = wrap.querySelector('[data-cal-done="' + i + '"]');
+      if (dn) dn.setAttribute('aria-label', (calEventDone(e, plan) ? 'Mark ' + e.title + ' not done' : 'Mark ' + e.title + ' done'));
+    });
+    wrap.querySelectorAll('[data-cal-done]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var e = calEvs[Number(b.dataset.calDone)];
+        if (!e || !e.id) return;
+        var idx = b.dataset.calDone;
+        setCalEventDone(dateStr, e.id, !calEventDone(e, getPlanForDate(dateStr)));
+        renderFlow();
+        var again = wrap.querySelector('[data-cal-done="' + idx + '"]');
+        if (again) try { again.focus({ preventScroll: true }); } catch(err){}
+      });
     });
     wrap.querySelectorAll('[data-cal-ev]').forEach(function(b){
       b.addEventListener('click', function(){ var e = calEvs[Number(b.dataset.calEv)]; if (e) openCalEventSheet(e, dateStr); });
@@ -11237,7 +11317,11 @@
         var p = rest.indexOf(moved);
         keys = rest.slice(0, p).concat(group, rest.slice(p + 1));
       }
-      saveDayFlow(dateStr, mergeSubsetOrder(allKeys, keys));
+      // a timed one stays between the timed things either side of it, seen or folded away
+      saveDayFlow(dateStr, flowClampTimed(allKeys, mergeSubsetOrder(allKeys, keys), moved, flowTimedSet(items, plan)));
+    }, {
+      // a lifted timed row stops at the next timed row
+      canPass: function(row, other){ return !(row.hasAttribute('data-sort-timed') && other.hasAttribute('data-sort-timed')); }
     });
     wrap.querySelectorAll('[data-flow-pick]').forEach(function(el){
       el.addEventListener('click', function(){
@@ -11410,18 +11494,24 @@
     // a timed item sits at its time; it moves when its time changes
     var pl = getPlanForDate(dateStr);
     var at = isAction ? actionTime(c) : hhmm(((pl && pl.trainingDetails && pl.trainingDetails[key.slice(2)]) || {}).activityTime);
+    // a timed one moves past untimed neighbours only (flowCanStep)
+    var canUp = flowCanStep(dateStr, key, -1), canDown = flowCanStep(dateStr, key, 1);
+    var stepBtns = '<div class="flow-sheet-btns">' +
+      '<button type="button" class="btn-secondary" id="flowUpBtn"' + (canUp ? '' : ' disabled') + '>Move up</button>' +
+      '<button type="button" class="btn-secondary" id="flowDownBtn"' + (canDown ? '' : ' disabled') + '>Move down</button>' +
+    '</div>';
     sheetEl.innerHTML = '<div class="sheet-handle"></div>' +
       sheetHead('', 'Step ' + (i + 1) + ' of ' + keys.length, '<span id="flowSheetTitle"></span>', '') +
       (at
-        ? '<p class="flow-sheet-note">At ' + at + ' — change its time to move it.</p>' +
+        ? (canUp || canDown ? stepBtns : '') +
+          '<p class="flow-sheet-note">At ' + at + (canUp || canDown
+            ? ' — it moves past things without a time, never past another timed one.'
+            : ' — change its time to move it.') + '</p>' +
           (flowLeftAbove(dateStr, key).length
             ? '<button type="button" class="btn-secondary flow-rest-btn" id="flowRestBtn">Move what\u2019s left after this</button>' +
               '<p class="flow-sheet-note flow-rest-note" id="flowRestNote"></p>'
             : '')
-        : '<div class="flow-sheet-btns">' +
-            '<button type="button" class="btn-secondary" id="flowUpBtn"' + (i === 0 ? ' disabled' : '') + '>Move up</button>' +
-            '<button type="button" class="btn-secondary" id="flowDownBtn"' + (i === keys.length - 1 ? ' disabled' : '') + '>Move down</button>' +
-          '</div>') +
+        : stepBtns) +
       '<button type="button" class="btn-primary" id="flowOpenBtn">' + (isAction ? 'Open action' : 'Log ' + (SHORT_TYPE_LABEL[key.slice(2)] || TYPE_LABEL[key.slice(2)])) + '</button>' +
       '<button type="button" class="btn-quiet" id="flowSheetDone">Done</button>';
     document.getElementById('flowSheetTitle').textContent = title;
@@ -11432,10 +11522,9 @@
     }
     document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
     document.getElementById('flowSheetDone').addEventListener('click', closeSheet);
-    if (!at){
-      document.getElementById('flowUpBtn').addEventListener('click', function(){ step(-1); });
-      document.getElementById('flowDownBtn').addEventListener('click', function(){ step(1); });
-    }
+    var upBtn = document.getElementById('flowUpBtn'), downBtn = document.getElementById('flowDownBtn');
+    if (upBtn) upBtn.addEventListener('click', function(){ step(-1); });
+    if (downBtn) downBtn.addEventListener('click', function(){ step(1); });
     var restBtn = document.getElementById('flowRestBtn');
     if (restBtn){
       var left = flowLeftAbove(dateStr, key).length;
@@ -14055,6 +14144,22 @@
     if (hide) next.push(id);
     savePlanForDate(dateStr, Object.assign({}, planBase(dateStr), { hiddenEvents: next }));
   }
+  // Events ticked off (Shaun, 2026-12-16: "so I know they're done"). Ledger only: kept on the
+  // day's plan as doneEvents, by the same per-day ids hiddenEvents uses, and never sent to the
+  // calendar. A ticked event counts as done for Hide done and past; the day's count and its
+  // free time are unchanged. All-day events aren't ticked. Mirrored by app/src/core/doneEvents.ts.
+  function calDoneIds(plan){
+    var list = plan && Array.isArray(plan.doneEvents) ? plan.doneEvents : [];
+    return list.filter(function(x){ return typeof x === 'string' && !!x; });
+  }
+  function calEventDone(e, plan){ return !!(e && e.id && !e.allDay) && calDoneIds(plan).indexOf(e.id) > -1; }
+  function setCalEventDone(dateStr, id, done){
+    if (!id) return;
+    var plan = planBase(dateStr);
+    var next = calDoneIds(plan).filter(function(x){ return x !== id; });
+    if (done) next.push(id);
+    savePlanForDate(dateStr, Object.assign({}, plan, { doneEvents: next }));
+  }
   function calSrcName(src){ return src === 'microsoft' ? 'Outlook' : 'Google Calendar'; }
   function calWhen(e){
     if (e.allDay) return 'All day';
@@ -14082,6 +14187,7 @@
       '<p class="set-note">From your calendar, so it changes there. Ledger shows it beside your day.</p>' +
       '<div class="sheet-actionbar">' +
         (e.link ? '<a class="btn-primary" id="calEvOpen" target="_blank" rel="noopener noreferrer"></a>' : '') +
+        (e.id && !e.allDay && !calEventHidden(e, dateStr) ? '<button type="button" class="btn-secondary" id="calEvDone">' + (calEventDone(e, getPlanForDate(dateStr)) ? 'Mark not done' : 'Mark done') + '</button>' : '') +
         (e.id ? '<button type="button" class="btn-secondary" id="calEvHide">' + (calEventHidden(e, dateStr) ? 'Show in Flow' : 'Hide from Flow') + '</button>' : '') +
         '<button type="button" class="btn-secondary" id="calEvClose">Close</button>' +
       '</div>';
@@ -14101,6 +14207,14 @@
       setCalEventHidden(dateStr, e.id, hide);
       closeSheet();
       showPinToast(hide ? 'Hidden from Flow' : 'Back in Flow', false, CHECK_SVG);
+      calChanged();
+    });
+    var doneBtn = document.getElementById('calEvDone');
+    if (doneBtn) doneBtn.addEventListener('click', function(){
+      var d = !calEventDone(e, getPlanForDate(dateStr));
+      setCalEventDone(dateStr, e.id, d);
+      closeSheet();
+      showPinToast(d ? 'Marked done' : 'Marked not done', false, CHECK_SVG);
       calChanged();
     });
   }
