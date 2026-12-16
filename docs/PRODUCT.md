@@ -181,6 +181,10 @@ Today is the centre of the product. Everything else supports it.
   on the Calendar (a hollow champagne ring under each covered date — ongoing ones
   only up to today — and a Life context section in the day's detail that opens
   the same editor). Never shared with a partner.
+- **Hidden events** (2026-12-16). A calendar event (a shared calendar's, say) can be hidden
+  from Flow for its day: it leaves the timeline and its free time and waits in Hidden events at
+  the foot of Flow, untouched in the calendar itself. One occurrence at a time (each occurrence
+  is its own event in Ledger's calendar data).
 - **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
   today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
   one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'
