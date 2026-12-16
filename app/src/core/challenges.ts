@@ -39,7 +39,7 @@ export interface CzChallenge {
   [k: string]: unknown;
 }
 // what the rules read: the challenge's plans (by date), the Steps record (by date), the Actions
-export interface CzData { plans: Record<string, Plan | undefined>; steps: Record<string, { steps?: unknown } | undefined>; actions: Action[]; today: string }
+export interface CzData { plans: Record<string, Plan | undefined>; steps: Record<string, { steps?: unknown; [k: string]: unknown } | undefined>; actions: Action[]; today: string }
 // a change to save: the challenge record (or null) and plan patches by date
 export interface CzWrites { challenge: CzChallenge | null; plans: Record<string, Patch> }
 
@@ -396,7 +396,7 @@ export function czTaskPatch(d: CzData, c: CzChallenge, task: CzTask, shown: CzTa
 }
 // a new daily task: a one-off for the day, or every day from it
 export function czNewTask(c: CzChallenge, kind: CzKind, vals: Patch, scope: CzScope, ds: string, now: string): CzTask {
-  const t = { id: czUid(), createdAt: now, kind, versions: [], ...vals } as CzTask;
+  const t: CzTask = { id: czUid(), title: String(vals.title || ''), createdAt: now, kind, versions: [], ...vals };
   if (scope === 'day') { t.fromDate = ds; t.untilDate = ds; } else if (ds > sd(c)) t.fromDate = ds;
   return t;
 }
@@ -475,7 +475,7 @@ export function czwChanges(target: CzWeekly, scope: CzwScope, patch: Patch): boo
   return !!(Object.keys(patch).length || (scope !== 'week' && (target.untilWeek || (scope === 'all' && target.fromWeek))));
 }
 export function czwNew(kind: 'count' | 'steps', vals: Patch, scope: CzwScope, w: number, now: string): CzWeekly {
-  const t = { id: czUid(), createdAt: now, kind, versions: [], weekEdits: {}, ...vals } as CzWeekly;
+  const t: CzWeekly = { id: czUid(), title: String(vals.title || ''), createdAt: now, kind, versions: [], weekEdits: {}, ...vals };
   if (scope === 'week') { t.fromWeek = w; t.untilWeek = w; } else if (w > 1) t.fromWeek = w;
   return t;
 }

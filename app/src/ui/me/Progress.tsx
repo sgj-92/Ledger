@@ -11,7 +11,8 @@ import * as fb from '../../data/firebase';
 import { useStore } from '../../data/store';
 import { useMe } from '../../data/meStore';
 import { getPref, setPref } from '../../data/prefs';
-import { openInLedger } from '../../data/links';
+import { useCzData } from '../../data/challengeData';
+import { CzChallenge, challengeTodayLine } from '../../core/challenges';
 import { useOpenAction } from '../openAction';
 import { SectionHead } from '../parts';
 import { C, S, T } from '../theme';
@@ -102,7 +103,7 @@ export function MeProgress({ switcher, jump, onGo }: { switcher: React.ReactNode
       </Card>
 
       <View style={s.pair}>
-        <Card style={s.tile} onPress={() => openInLedger()} label={challenge ? 'Challenge zone: ' + String(challenge.title || '') : 'Start a challenge'}>
+        <Card style={s.tile} onPress={() => (challenge ? router.push({ pathname: '/challenge', params: { id: challenge.id } }) : router.push('/challenge-form'))} label={challenge ? 'Challenge zone: ' + String(challenge.title || '') : 'Start a challenge'}>
           <Text style={s.tileK}>Challenge zone</Text>
           {challenge ? <ChallengeTile c={challenge} today={today} /> : <Text style={s.tileEmpty}>Start a challenge ›</Text>}
         </Card>
@@ -270,7 +271,7 @@ function Last7({ days, today, onGo }: { days: L7Day[]; today: string; onGo: (g: 
     if (key === 'training') onGo({ sub: 'calendar', date: ds });
     else if (key === 'weight') router.push({ pathname: '/weigh-in', params: { date: ds } });
     else if (key === 'context') router.push({ pathname: '/life-context', params: { date: ds, list: '1' } });
-    else openInLedger();
+    else router.push({ pathname: '/nutrition', params: { date: ds } });
   };
   const cell = (key: string, d: L7Day) => {
     let words = '', style: object | null = null, inner: React.ReactNode = null;
@@ -329,8 +330,9 @@ function Key({ style, label }: { style: object; label: string }) {
 }
 
 // ---- tiles and the sparkline ----
-function ChallengeTile({ c, today }: { c: { title?: string; startDate?: string; endDate?: string }; today: string }) {
+function ChallengeTile({ c, today }: { c: CzChallenge; today: string }) {
   const st = challengeState(c, today);
+  const line = challengeTodayLine(useCzData(c).d, c);
   return (
     <>
       <Text style={s.czTitle} numberOfLines={1}>{String(c.title || 'Challenge')}</Text>
@@ -342,6 +344,7 @@ function ChallengeTile({ c, today }: { c: { title?: string; startDate?: string; 
         <View style={s.czBar}><View style={[s.czFill, { width: st.pct + '%' }]} /></View>
         <Text style={T.meta}>{st.pct + '%'}</Text>
       </View>
+      {line ? <Text style={[T.meta, { marginTop: S[1] }, line.all && { color: C.gold }]}>{line.text}</Text> : null}
     </>
   );
 }

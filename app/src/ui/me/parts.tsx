@@ -59,7 +59,9 @@ export function openSession(s: Sess, today: string): void {
   if (s.type === 'weight') router.push({ pathname: '/weigh-in', params: { date: s.date } });
   else if (s.type === 'steps') router.push({ pathname: '/steps', params: { date: s.date } });
   else if (TRAINING_TYPES.includes(s.type)) router.push({ pathname: '/training', params: { type: s.type, date: s.date, id: s.id } });
-  else if (s.type === 'photo' && s.date === today) router.push('/body-photo');
+  else if (s.type === 'photo') router.push(s.date === today ? '/body-photo' : { pathname: '/body-photo', params: { date: s.date } });
+  else if (s.type === 'nutrition') router.push({ pathname: '/nutrition', params: { date: s.date } });
+  else if (s.type === 'symptom' || s.type === 'gluten') router.push({ pathname: '/symptom', params: { id: s.id } });
   else openInLedger();
 }
 

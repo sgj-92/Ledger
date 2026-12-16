@@ -1,11 +1,13 @@
 // Today's body photo (Ledger's photo session; Morning Prime's Body photo step): take one or
 // choose one, and log it. The photo is kept the way the web keeps it (core/media.ts): a JPEG
-// data URL on the day's ledger_sessions record, so it shows in Ledger as well.
+// data URL on the day's ledger_sessions record, so it shows in Ledger as well. ?date= opens
+// another day's (the Calendar, a recorded photo's row); without it, today's.
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useStore } from '../data/store';
+import { useDaySessions } from '../data/day';
 import * as fb from '../data/firebase';
 import { pickPhotos, PhotoSource } from '../data/photos';
 import { Button, SheetHead } from '../ui/parts';
@@ -13,15 +15,22 @@ import { PhotoViewer } from '../ui/Attachments';
 import { TimePicker } from '../ui/Pickers';
 import { C, R, S, T } from '../ui/theme';
 import { BODY_PHOTO_STEPS, jpegDataUrl } from '../core/media';
+import { niceDate } from '../core/me';
 
 const nowHm = () => { const d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
 
 export default function BodyPhoto() {
-  const { sessions, today, saveSession, say } = useStore();
+  const p = useLocalSearchParams<{ date?: string }>();
+  const { today, saveSession, say } = useStore();
+  const date = String(p.date || today);
+  const isToday = date === today;
+  const sessions = useDaySessions(date);
   const rec = sessions.find((x) => x.type === 'photo') || null;
   const saved = rec && typeof rec.photoDataUrl === 'string' ? rec.photoDataUrl : null;
   const [pending, setPending] = useState<string | null>(null);
-  const [time, setTime] = useState(String((rec && rec.activityTime) || nowHm()));
+  // another day's record arrives after the sheet opens, so the time follows it until changed
+  const [timeIn, setTime] = useState<string | null>(null);
+  const time = timeIn != null ? timeIn : String((rec && rec.activityTime) || nowHm());
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState(false);
   const shown = pending || saved;
@@ -39,7 +48,7 @@ export default function BodyPhoto() {
   async function save() {
     if (!shown) return;
     const out = {
-      ...(rec || {}), type: 'photo', date: today, photoDataUrl: shown, activityTime: time, notes: String((rec && rec.notes) || ''),
+      ...(rec || {}), type: 'photo', date, photoDataUrl: shown, activityTime: time, notes: String((rec && rec.notes) || ''),
       createdAt: (rec && rec.createdAt) || new Date().toISOString(),
     };
     router.back();
@@ -49,7 +58,7 @@ export default function BodyPhoto() {
 
   function remove() {
     if (!rec) return;
-    Alert.alert('Delete today’s body photo?', 'It goes from Ledger too.', [
+    Alert.alert(isToday ? 'Delete today’s body photo?' : 'Delete this body photo?', 'It goes from Ledger too.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => { router.back(); fb.deleteSession(rec.id); say('Body photo deleted'); } },
     ]);
@@ -57,7 +66,7 @@ export default function BodyPhoto() {
 
   return (
     <ScrollView contentContainerStyle={s.wrap}>
-      <SheetHead title="Body photo" sub={rec ? 'Logged today' : undefined} onClose={() => router.back()} />
+      <SheetHead title="Body photo" sub={isToday ? (rec ? 'Logged today' : undefined) : (rec ? 'Logged · ' : 'For ') + niceDate(date)} onClose={() => router.back()} />
       {shown ? (
         <Pressable onPress={() => setFull(true)} accessibilityRole="imagebutton" accessibilityLabel="Body photo, full screen" style={s.preview}>
           <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} resizeMode="cover" />

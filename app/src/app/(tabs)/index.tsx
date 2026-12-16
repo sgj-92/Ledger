@@ -70,6 +70,9 @@ export default function Today() {
             <Text style={T.title} accessibilityRole="header">Today</Text>
             <Text style={[T.sub, { marginTop: 2 }]}>{longDayLabel(today)}</Text>
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ask Claude" onPress={() => router.push('/ask')} hitSlop={8} style={s.iconBtn}>
+            <Text style={{ color: C.gold, fontSize: 20, lineHeight: 22 }}>✦</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={8} style={s.iconBtn}>
             <Text style={{ color: C.text2, fontSize: 22, lineHeight: 22 }}>•••</Text>
           </Pressable>

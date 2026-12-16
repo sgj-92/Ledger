@@ -1,7 +1,7 @@
 // DESIGN PREVIEW ONLY. Metro uses this file instead of server.ts when the app is bundled for
 // the web (`npm run preview`). It never calls Ledger's server: Ask Claude gets made-up
 // answers, so the sheet can be looked at in a browser. ?acerror shows the busy error.
-import { todayStr } from '../core/dates';
+import { addDays, todayStr } from '../core/dates';
 
 export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
 
@@ -13,7 +13,7 @@ export async function callServer<T = Record<string, unknown>>(name: 'assistant',
   if (typeof window !== 'undefined' && /acerror/.test(window.location.search)) {
     return { ok: false, status: 502, body: { error: 'Claude is busy. Try again in a minute.' } as unknown as T };
   }
-  const t = todayStr(), msg = String(body.message || '');
+  const t = todayStr(), tomorrow = addDays(t, 1), msg = String(body.message || '');
   turn++;
   if (/what/i.test(msg) && !/run|kg/i.test(msg)) {
     return { ok: true, status: 200, body: { threadId: 'preview-thread', reply: 'You have 3 Actions left today, and nothing logged for food yet.', proposal: null } as unknown as T };
@@ -32,7 +32,7 @@ export async function callServer<T = Record<string, unknown>>(name: 'assistant',
           { n: 3, kind: 'action_delete', collection: 'ledger_commitments', id: 'b1', auto: false,
             before: { title: 'Renew the car insurance', date: t, status: 'not_done', time: null } },
           { n: 4, kind: 'action_update', collection: 'ledger_commitments', id: 'a3', auto: false,
-            before: { title: 'Review Sam’s reading log', date: t }, patch: { date: '2099-01-01' } },
+            before: { title: 'Review Sam’s reading log', date: t }, patch: { date: tomorrow } },
         ],
       },
     } as unknown as T,

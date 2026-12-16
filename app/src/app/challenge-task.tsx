@@ -170,7 +170,7 @@ function TaskSheet({ c, task, day, d }: { c: CzChallenge; task: CzTask | null; d
   const [asAction, setAsAction] = useState(shown ? !!shown.asAction : false);
   const [scope, setScope] = useState<CzScope>('forward');
   const [sure, setSure] = useState(false);
-  const nameRef = useRef<TextInput>(null), targetRef = useRef<TextInput>(null);
+  const nameRef = useRef<React.ComponentRef<typeof TextInput>>(null), targetRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const list = challenges as CzChallenge[];
   const note = kind === 'steps' ? 'Uses the steps logged in Health & fitness — one number for both, logged from either.'
     : kind === 'check' ? 'Ticked off once a day.' : 'Log how many each day, in one go or as you go.';
@@ -294,7 +294,7 @@ function WeeklySheet({ c, target, dateStr, d }: { c: CzChallenge; target: CzWeek
   const [goal, setGoal] = useState(shown && Number(shown.dailyGoal) > 0 ? String(shown.dailyGoal) : '');
   const [scope, setScope] = useState<CzwScope>(editing ? 'forward' : 'week');
   const [sure, setSure] = useState(false);
-  const nameRef = useRef<TextInput>(null), amountRef = useRef<TextInput>(null), goalRef = useRef<TextInput>(null);
+  const nameRef = useRef<React.ComponentRef<typeof TextInput>>(null), amountRef = useRef<React.ComponentRef<typeof TextInput>>(null), goalRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const list = challenges as CzChallenge[];
   const whole = !(scope === 'week' || (scope === 'forward' && !startsHere));
   const delTitle = scope === 'week' ? 'Remove for just ' + thisWeek : scope === 'forward' && !startsHere ? 'Remove from ' + thisWeek + ' on' : 'Remove from the challenge';

@@ -3,7 +3,7 @@
 // day's Catch-up outcome as a thin ring), the two numbers above it (training days against the
 // weekly target, or the chosen kind's counts), and the chosen day: its Actions, what was
 // planned and recorded, life context, the outcome, and a session to log for it. The rules are
-// core/calendar.ts. Review day (Catch-up) and the nutrition form are still Ledger's.
+// core/calendar.ts. Review day opens Catch-up for that day.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -11,7 +11,6 @@ import { router } from 'expo-router';
 import * as fb from '../../data/firebase';
 import { useStore } from '../../data/store';
 import { useMe } from '../../data/meStore';
-import { openInLedger } from '../../data/links';
 import { choose } from '../choose';
 import { ActionRow, useTick } from '../ActionRow';
 import { C, R, S, T } from '../theme';
@@ -163,8 +162,8 @@ function DayDetail({ ds, today, sessions, actions, plan, status, lifeContext }: 
     if (type === 'weight') router.push({ pathname: '/weigh-in', params: { date: ds } });
     else if (type === 'steps') router.push({ pathname: '/steps', params: { date: ds } });
     else if (TRAINING_TYPES.includes(type)) router.push({ pathname: '/training', params: { type, date: ds } });
-    else if (type === 'photo' && ds === today) router.push('/body-photo');
-    else openInLedger();
+    else if (type === 'photo') router.push(ds === today ? '/body-photo' : { pathname: '/body-photo', params: { date: ds } });
+    else router.push({ pathname: '/nutrition', params: { date: ds } });
   };
 
   return (
@@ -229,7 +228,7 @@ function DayDetail({ ds, today, sessions, actions, plan, status, lifeContext }: 
       ) : null}
 
       {review ? (
-        <Pressable accessibilityRole="button" accessibilityHint="Opens Catch-up in Ledger" onPress={() => openInLedger()} style={({ pressed }) => [s.review, pressed && { opacity: 0.75 }]}>
+        <Pressable accessibilityRole="button" accessibilityHint="Opens Catch-up for this day" onPress={() => router.push({ pathname: '/catch-up', params: { date: ds } })} style={({ pressed }) => [s.review, pressed && { opacity: 0.75 }]}>
           <Text style={{ color: C.gold, fontSize: 15, fontWeight: '600' }}>Review day</Text>
         </Pressable>
       ) : null}

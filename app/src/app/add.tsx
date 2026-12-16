@@ -59,6 +59,8 @@ export default function Add() {
         </View>
         {err ? <Text style={[T.sub, { color: C.danger, marginTop: S[3] }]}>{err}</Text> : null}
         <Button title="Add" onPress={add} disabled={busy || !title.trim()} style={{ marginTop: S[6] }} />
+        {/* the web's + offers Ask Claude beside adding by hand */}
+        <Button kind="link" title="Ask Claude instead" onPress={() => router.replace('/ask')} style={{ marginTop: S[2] }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

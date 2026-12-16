@@ -39,7 +39,7 @@ function Form({ c }: { c: CzChallenge | null }) {
   const [end, setEnd] = useState(c ? String(c.endDate || addDays(today, 29)) : addDays(today, 29));
   const [notes, setNotes] = useState(c ? String(c.notes || '') : '');
   const [sure, setSure] = useState(false);
-  const titleRef = useRef<TextInput>(null);
+  const titleRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const derived = challengeDerived(start, end, today);
   const list = challenges as CzChallenge[];
 
