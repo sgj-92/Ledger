@@ -9,7 +9,7 @@
 import type { Action, Plan, Presets, RoutineItem } from './types';
 import { actionTime, CATEGORIES, sortByOrderHint } from './actions';
 import { addDays, hhmm, longDayLabel, timeRangeLabel } from './dates';
-import { DAY_RATING_LABEL, dailySteps, fmtSteps, Sess, sessionDetailText, TRAINING_TYPES, TYPE_LABEL } from './me';
+import { DAY_RATING_LABEL, dailySteps, fmtSteps, lcAreasLabel, lcCategoryLabel, lcSpanLabel, LifeContext, lifeContextFor, Sess, sessionDetailText, TRAINING_TYPES, TYPE_LABEL } from './me';
 import { CzChallenge, CzData, challengeStepsTarget, challengeTaskMet, challengeTaskProgress, challengeTasksOn, czWeekOf, czWeeklyOnDate, czWeeklyProgress, czWeeklyStatus, czWeeklyUnit } from './challenges';
 import { challengeState } from './progress';
 import { primeState } from './prime';
@@ -531,6 +531,14 @@ export function handoffCommsLines(convs: Conv[], matters: MatterRec[], byConv: R
   }
   L.push('');
   return L;
+}
+// recorded circumstances: evidence beside the results, never a cause or an excuse (lifeContextEvidence)
+export function handoffLifeLines(all: LifeContext[], ds: string, today: string): string[] {
+  return lifeContextFor(all, ds, today).map((r) => {
+    const note = String(r.note || '').trim();
+    return '- Life context (recorded, not a diagnosis or a cause): ' + lcCategoryLabel(r) + ' · ' + lcSpanLabel(r, today) +
+      ' · affected: ' + lcAreasLabel(r) + (r.status === 'resolved' ? ' · resolved' : '') + (note ? ' · "' + note + '"' : '');
+  });
 }
 const localDate = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 export const HANDOFF_INSTRUCTIONS = [

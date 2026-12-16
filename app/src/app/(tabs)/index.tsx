@@ -20,6 +20,7 @@ import { buildFlow } from '../../core/flow';
 import { FlowView } from '../../ui/Flow';
 import { Health } from '../../ui/Health';
 import { WindDownCard } from '../../ui/WindDownCard';
+import { DayUtils, ShareFoot } from '../../ui/DayUtils';
 import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
 
 function useNow(ms: number): number {
@@ -170,6 +171,7 @@ export default function Today() {
         <SprintHistory sp={sp} today={today} />
 
         {loaded ? <Health /> : null}
+        {loaded ? <DayUtils /> : null}
 
         {backlog.length ? (
           <Pressable
@@ -186,6 +188,7 @@ export default function Today() {
           </Pressable>
         ) : null}
         {loaded ? <WindDownCard now={now} /> : null}
+        {loaded ? <ShareFoot /> : null}
           </>
         )}
       </ScrollView>

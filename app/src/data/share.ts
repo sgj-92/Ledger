@@ -14,9 +14,9 @@ export function watchSharing(uid: string, cb: (s: ShareState) => void): () => vo
   const st: ShareState = { members: [], snaps: [], meta: null, loaded: false, unavailable: false };
   const got = { members: false, snaps: false, meta: false };
   const emit = () => { st.loaded = got.members && got.snaps && got.meta; cb({ ...st }); };
-  const refused = (k: keyof typeof got) => (e: { code?: string }) => {
+  const refused = (k: keyof typeof got) => (e: Error) => {
     got[k] = true;
-    if (e && e.code === 'firestore/permission-denied') st.unavailable = true;
+    if (e && (e as Error & { code?: string }).code === 'firestore/permission-denied') st.unavailable = true;
     emit();
   };
   const stops = [
