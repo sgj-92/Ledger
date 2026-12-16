@@ -139,6 +139,7 @@ function Review({ date, today, rec, recs, pending, sessions, actions, lifeContex
   }
   async function plannedDone(t: string) {
     if (!(t in TYPE_LABEL)) return;
+    setPicking(false);
     const now = new Date().toISOString();
     saveDayStatus(date, laterPatch(answers, snap));
     const id = await fb.saveSession(null, { ...plannedSeed(snap.plannedDetails, t, date), createdAt: now });
