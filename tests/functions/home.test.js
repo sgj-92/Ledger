@@ -116,6 +116,21 @@ const fire = (rid, u) => engine.handleHomeUpdate({ update: u, requestId: rid, up
   check(sent.length === 0, 'Shaun turned requests off: nothing');
   await db.doc('ledger_notification_prefs/shaun').delete();
 
+  // ---- "Let people know" on a standing list (2026-12-16): only who the sender ticked ----
+  await db.doc('ledger_home_requests/LST').set(R({ kind: 'list', text: 'Food shopping', visibility: 'home', requesterUid: 'shaun', createdByUid: 'shaun', participants: ['shaun'] }));
+  const IT = (id, o) => db.doc('ledger_home_requests/LST/items/' + id).set(Object.assign({ done: false, order: 1 }, o));
+  await IT('i1', { text: 'Milk', shop: 'Aldi' }); await IT('i2', { text: 'Eggs', shop: 'aldi' }); await IT('i3', { text: 'Bread', shop: 'Tesco' });
+  await IT('i4', { text: 'Foil' }); await IT('i5', { text: 'Done one', shop: 'Aldi', done: true });
+  reset(); r = await fire('LST', { type: 'comment', actorUid: 'maria', text: 'Out of milk too', metadata: { kind: 'list_notify', notify: ['shaun', 'abi', 'maria', 'ex', 'stranger'], note: true } });
+  check(who() === 'abi,shaun', 'list notify: only the people ticked who are at Home (not the sender, a removed member or a stranger)', who());
+  check(to('abi')[0].payload.title === 'Maria updated “Food shopping”' && to('abi')[0].payload.body === '4 to buy · Aldi 2, Tesco 1, Any shop 1 — “Out of milk too”' && to('abi')[0].payload.url === APP + '?home=LST',
+    'list notify: what\'s left, by shop (read from the list), with the note, opening the list', to('abi')[0].payload);
+  reset(); await fire('LST', { type: 'comment', actorUid: 'maria', text: 'Updated the list', metadata: { kind: 'list_notify', notify: ['abi'], note: false } });
+  check(who() === 'abi' && to('abi')[0].payload.body === '4 to buy · Aldi 2, Tesco 1, Any shop 1', 'list notify: just Abi, and no note when there isn\'t one', to('abi').map((x) => x.payload.body));
+  await db.doc('ledger_home_requests/LSTP').set(R({ kind: 'list', text: 'Private list', visibility: 'private', requesterUid: 'shaun', createdByUid: 'shaun', participants: ['shaun'] }));
+  reset(); await fire('LSTP', { type: 'comment', actorUid: 'shaun', text: 'x', metadata: { kind: 'list_notify', notify: ['maria', 'abi'], note: false } });
+  check(who() === 'abi', 'list notify: never someone who can\'t see the list (Maria isn\'t in a private one; Abi is an admin)', who());
+
   // ---- a list sent in one go: one notification each, never one per line ----
   const LB = (id, o) => Promise.all([
     db.doc('ledger_home_requests/' + id).set(R(Object.assign({ requesterUid: 'abi', assigneeUid: 'maria', createdByUid: 'abi', participants: ['abi', 'maria'] }, o))),

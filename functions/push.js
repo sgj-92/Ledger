@@ -355,6 +355,33 @@ function createEngine(deps) {
     } else if (u.type === 'created') {
       plan.push({ to: r.assigneeUid, title: (await name(r.requesterUid)) + ' sent a request', body: clip(r.text, 120) });
       await follow((await name(r.requesterUid)) + ' asked ' + (await name(r.assigneeUid)), clip(r.text, 120));
+    } else if (u.type === 'comment' && r.kind === 'list' && u.metadata && u.metadata.kind === 'list_notify') {
+      // "Let people know" on a standing list (2026-12-16, Shaun): only the people the sender
+      // ticked, each still at this Home and able to see the list (never an arbitrary uid). The
+      // summary is read from the list itself, not taken from the page.
+      const picked = Array.isArray(u.metadata.notify) ? u.metadata.notify.filter((x) => typeof x === 'string').slice(0, 20) : [];
+      const items = await db.collection('ledger_home_requests').doc(rid).collection('items').get();
+      const shops = {};
+      let left = 0;
+      items.docs.forEach((d) => {
+        const it = d.data() || {};
+        if (it.done === true || !it.text) return;
+        left++;
+        const shop = typeof it.shop === 'string' && it.shop.trim() ? clip(it.shop, 40) : '';
+        const k = shop.toLowerCase();
+        if (!shops[k]) shops[k] = { name: shop || 'Any shop', n: 0, any: !shop };
+        shops[k].n++;
+      });
+      const byShop = Object.keys(shops).map((k) => shops[k]).filter((x) => !x.any || Object.keys(shops).length > 1)
+        .sort((a, b) => (a.any - b.any) || (b.n - a.n) || (a.name < b.name ? -1 : 1));
+      let body = left ? left + ' to buy' + (byShop.length && !(byShop.length === 1 && byShop[0].any) ? ' · ' + byShop.slice(0, 4).map((x) => x.name + ' ' + x.n).join(', ') : '') : 'Nothing left to buy';
+      if (u.metadata.note === true && u.text) body += ' — “' + clip(u.text, 100) + '”';
+      const title = (await name(u.actorUid)) + ' updated “' + what + '”';
+      for (const to of new Set(picked)) {
+        if (to === u.actorUid) continue;
+        const m = await member(to);
+        if (m && (m.role === 'admin' || (r.participants || []).indexOf(to) > -1 || r.visibility === 'home')) plan.push({ to, title, body: clip(body, 180) });
+      }
     } else if (u.type === 'comment') {
       const title = (await name(u.actorUid)) + ' updated “' + what + '”';
       for (const to of new Set(r.participants || [])) if (to !== u.actorUid) plan.push({ to, title, body: clip(u.text, 140) });
