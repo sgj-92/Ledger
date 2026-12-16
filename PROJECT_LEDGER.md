@@ -762,6 +762,7 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- (2026-12-16) **Ledger Native's look is a per-phone choice read at launch.** Appearance (theme and colour, Ledger's own tokens) is kept in the app's prefs, as the web keeps it in localStorage; every screen builds its styles at load, so a new look restarts the app rather than threading a theme through every screen. System (follow the device) needs `userInterfaceStyle: 'automatic'`, a native build, so it stays hidden on iOS until one is due.
 - (2026-12-16) **Ledger Native's Ask Claude uses Ledger's own server, and applies proposals on the phone.** Shaun chose "use the same server": the app POSTs to the existing `assistant` Cloud Function with his Firebase ID token, as the web does, so there is no new key, no key in the app and no Firebase deploy. As on the web, Claude's proposal comes back to the client, which makes the changes with Ledger's own writes (Undo; removals and anything that reaches Abi or Magda wait for an OK). Home change kinds the app can't yet make say "made in Ledger for now" until phase 2.
 - (2026-12-15) **Ledger Native's Me reads sessions without the body photos.** A photo session carries its image inside the record, so reading every session (as the web does) would pull every photo. Native reads every other type with one `type in` query (no new index), a month's photos by date, and the all-time photo count from the server. Six tabs in Ledger's order, with iOS's More for the last three (Shaun's choice). The reviews, Catch-up, the nutrition log and the challenge's detail open in Ledger.
 ### 2026-12-14 — Ledger Native: Morning Prime's daily pop-up shares Ledger's reminder (Shaun)
@@ -3232,9 +3233,10 @@ weight). Since 2026-12-16 (phase 1 of "move everything so it doesn't need the Le
 choice: the app's hand-offs first, in phases, then the web-only features) the weekly and quarter
 reviews, Catch-up, the nutrition and symptom forms, a body photo for any day, the challenge and
 Ask Claude are native too, and (phase 2) all of Home: setup, people, notifications, recurring,
-ongoing, lists, daily tasks, several at once and the request extras. Left in Ledger: Comms'
-Outlook & Teams connection, Prime's other steps and Settings' appearance and routines (phase 3);
-then the web-only features (Day Notes, the focus timer, wind-down, reminders, connected calendars).
+ongoing, lists, daily tasks, several at once and the request extras, and (phase 3) Comms' Outlook &
+Teams check, Focus on replies and Quick capture, the routine editor, Settings and Appearance. Nothing
+in the app hands off to Ledger now. Next (phase 4): the web-only features with no native entry
+(Day Notes, the focus timer and sprints, wind-down, reminders, connected calendars, snapshot/share).
 
 Owner: Shaun (on the Mac, then use it for a few days)
 **Ledger Native, the Today prototype** (`docs/NATIVE_EXPO.md`). It's on Shaun's iPhone through
@@ -3578,6 +3580,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- (2026-12-16) — **Ledger Native, phase 3: nothing in the app hands off to Ledger** (`docs/NATIVE_EXPO.md` §2–3). Comms: Check Outlook & Teams on Ledger's `connections` server, the sweep's channels with Connect/Disconnect, Focus on replies, Quick capture's per-line fields (`core/commsMs.ts`). Prime's routine editor (`core/primeRoutine.ts`). Settings in Ledger's groups and Appearance (Dark/Light, Ledger/Ocean/Plum; `core/appearance.ts`). Plan takes `?week=`. 273 tests; checked in the web preview. No rules or Firebase changes. Microsoft's sign-in returns to the Ledger website, not the app; System appearance and an in-app sign-in return wait for a native build.
 - (2026-12-16) — **Ledger Native, phase 2: nothing at Home hands off to Ledger** (`docs/NATIVE_EXPO.md` §2–3). Set up Home, People and Notifications (`core/homePeople.ts`); recurring responsibilities and ongoing forms, Move to Ongoing, Chase today (`core/homeForms.ts`); new lists, daily-task setup and repeats, several at once, the full + Add menu, checklist moves, watches and request photos (`core/homeLists.ts`); Ask Claude's remaining Home change kinds. 257 tests; checked in the web preview. No rules or Firebase changes. Still web-only: dragging checklist items or steps to reorder.
 - (2026-12-16) — **Ledger Native, phase 1: nothing on Me hands off to Ledger** (`docs/NATIVE_EXPO.md` §2–3). The Friday/Sunday and quarter reviews (`core/reviews.ts`), Catch-up (`core/catchup.ts`), the nutrition and symptom forms (`core/nutrition.ts`), a body photo for any day, the challenge's sheets (`core/challenges.ts`) and Ask Claude (`core/assistant.ts`, `core/assistantApply.ts`), all tested (225 tests) and checked in the web preview. Ask Claude calls Ledger's existing `assistant` function; no rules or Firebase changes. Not yet native: a few Home changes Ask Claude proposes ("made in Ledger for now"), and Today has no "Yesterday needs finishing" entry into Catch-up (Calendar's Review day opens it).
 - (2026-12-15) — **Ledger Native: the Me tab**, everything natively but the reviews, Catch-up, the nutrition log and the challenge's detail (`docs/NATIVE_EXPO.md` §2–3). Calendar, Progress and Goals behind one switch, as Ledger's; new goal, focus area, target weight, training target, life context and steps sheets; the weigh-in takes any day. Rules ported to `app/src/core/me.ts`, `goals.ts`, `progress.ts` and `calendar.ts`, with tests (164 in the app). A training session logged from the Calendar for an unplanned day no longer touches that day's plan, and a recorded session opens by its id.
