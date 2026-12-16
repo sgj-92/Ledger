@@ -8,6 +8,7 @@ import { hhmm, timeToMin } from './dates';
 import { actionTime, applyTimeOrder, sortByOrderHint } from './actions';
 import { focusBlockOf, focusBlockPhase } from './focus';
 import { flowDoneSplit, flowEventPast, flowGapPast } from './flowDone';
+import { calEventDone } from './doneEvents';
 
 export const TRAINING_TYPES = ['padel', 'cardio', 'hiit', 'resistance', 'yoga'];
 export const TYPE_LABEL: Record<string, string> = { padel: 'Padel', resistance: 'Strength', cardio: 'Cardio', hiit: 'HIIT', yoga: 'Mobility' };
@@ -83,7 +84,7 @@ export function calSrcName(src: string): string { return src === 'microsoft' ? '
 export type FlowRow =
   | { kind: 'action'; key: string; c: Action; time: string | null; dur: number; done: boolean }
   | { kind: 'training'; key: string; type: string; title: string; time: string | null; dur: number; done: boolean }
-  | { kind: 'event'; key: string; e: CalEvent }
+  | { kind: 'event'; key: string; e: CalEvent; done: boolean }   // done: ticked off in Ledger (core/doneEvents.ts)
   | { kind: 'block'; key: string; time: string; dur: number; actionId: string | null }
   | { kind: 'gap'; key: string; minutes: number }
   | { kind: 'now'; key: string; time: string };
@@ -102,7 +103,9 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
   const durOf = (it: FlowItem) => Number(it.kind === 'action' ? it.c.durationMin : detail(plan, it.type).durationMin) || 0;
   const doneOf = (it: FlowItem) => (it.kind === 'action' ? it.c.status === 'completed' : !!detail(plan, it.type).completed);
   const hideDone = !!opts.hideDone;
-  const split = flowDoneSplit(all, events.filter((e) => !e.allDay), hideDone, doneOf, timeOf, (e) => flowEventPast(e, dateStr, today, nowMin));
+  // a ticked event counts as done: with the fold on it goes there, as an ended one does
+  const split = flowDoneSplit(all, events.filter((e) => !e.allDay), hideDone, doneOf, timeOf,
+    (e) => calEventDone(e, plan) || flowEventPast(e, dateStr, today, nowMin));
   const items = split.items;
   const timed = split.events;
   const itemRow = (it: FlowItem): DoneRow => {
@@ -153,7 +156,7 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
       if (nowDue) pushNow();
       if (!fbDone && fb && st >= timeToMin(fb.time)) pushBlock();
       gapTo(st);
-      rows.push({ kind: 'event', key: 'e:' + e.id, e });
+      rows.push({ kind: 'event', key: 'e:' + e.id, e, done: calEventDone(e, plan) });
       prevEnd = Math.max(prevEnd || 0, st + calDur(e));
     }
   };
@@ -175,6 +178,6 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
   pushEventsUntil(null);
   if (isToday && nowAt === items.length) pushNow();
   if (!fbDone) pushBlock();
-  const gone: DoneRow[] = split.gone.map((g) => (g.kind === 'item' ? itemRow(g.it) : { kind: 'event', key: 'e:' + g.e.id, e: g.e }));
+  const gone: DoneRow[] = split.gone.map((g) => (g.kind === 'item' ? itemRow(g.it) : { kind: 'event', key: 'e:' + g.e.id, e: g.e, done: calEventDone(g.e, plan) }));
   return { allDay: events.filter((e) => e.allDay), rows, total: all.length, done: all.filter(doneOf).length, gone };
 }

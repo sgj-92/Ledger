@@ -1,7 +1,8 @@
 // Moving things on Today's Flow, ported from index.html (flowKey, mergeSubsetOrder, saveDayFlow,
 // moveFlowItem, flowSelectable, moveFlowGroupAfter, flowSelNextActs, flowLeftAbove,
-// moveRestAfter, and makeSortable's group drop). Only untimed things are placed by hand: a timed
-// one sits at its time, and the flow's time order puts it back there whatever the stored order.
+// moveRestAfter, and makeSortable's group drop). A timed thing sits at its time: the flow's time
+// order keeps timed things in time order whatever the stored order, so by hand it moves only
+// among the untimed things between it and the timed things either side (flowMoveRange).
 // The flow is stored as references on the day's plan (plan.dayFlow); when Actions pass each
 // other, the day's actionOrder follows, so Overview and Flow keep one order of Actions.
 import { Action, Plan } from './types';
@@ -33,8 +34,44 @@ export function mergeSubsetOrder(fullIds: string[], shownIds: string[]): string[
   return fullIds.map((id) => (shown[id] ? shownIds[k++] : id));
 }
 
-// Held by the capsule and dragged: an untimed thing (a timed one moves when its time changes)
-export const flowDraggable = (it: FlowItem, plan: Plan | null): boolean => !flowItemTime(it, plan);
+// Held by the capsule and dragged: an untimed thing, or a timed one that isn't done (Shaun,
+// 2026-12-16: "Cardio should be able to be moved before my tasks as they don't have a time
+// attached, but blocked from moving after another event"). A timed one keeps its time and moves
+// only among the untimed things around it: see flowMoveRange.
+export const flowDraggable = (it: FlowItem, plan: Plan | null): boolean => !flowItemTime(it, plan) || !flowItemDone(it, plan);
+
+// Where a row can go, as the drop's index among the other shown rows (min..max, inclusive). An
+// untimed one can go anywhere. A timed one stays strictly between the timed things before and
+// after it in the day: it passes only untimed rows, and never a timed one, shown or folded
+// away. Events are placed just before the first timed thing at or after their start (or at the
+// end), so stopping at the timed neighbours also keeps it from passing an event.
+// The same rule as index.html's flowClampTimed / flowCanStep.
+export function flowMoveRange(allKeys: string[], shownKeys: string[], key: string, isTimed: (key: string) => boolean): { min: number; max: number } {
+  const p = shownKeys.indexOf(key);
+  const others = shownKeys.filter((k) => k !== key);
+  if (p < 0) return { min: 0, max: 0 };
+  if (!isTimed(key)) return { min: 0, max: others.length };
+  const at = allKeys.indexOf(key);
+  // nothing timed from that row to this one, that row included
+  const passable = (k: string) => {
+    const j = allKeys.indexOf(k);
+    if (j < 0 || at < 0) return false;
+    const lo = Math.min(j, at), hi = Math.max(j, at);
+    for (let x = lo; x <= hi; x++) if (x !== at && isTimed(allKeys[x])) return false;
+    return true;
+  };
+  let min = p, max = p;
+  while (min > 0 && passable(others[min - 1])) min--;
+  while (max < others.length && passable(others[max])) max++;
+  return { min, max };
+}
+// Can it take one step that way (Move up / Move down, and VoiceOver's actions)?
+export function flowCanStep(allKeys: string[], shownKeys: string[], key: string, dir: -1 | 1, isTimed: (key: string) => boolean): boolean {
+  const p = shownKeys.indexOf(key);
+  if (p < 0) return false;
+  const r = flowMoveRange(allKeys, shownKeys, key, isTimed);
+  return dir < 0 ? r.min < p : r.max > p;
+}
 
 // Select mode chooses what is placed by hand: an unfinished Action or training without a time
 export function flowSelectable(it: FlowItem, plan: Plan | null): boolean {

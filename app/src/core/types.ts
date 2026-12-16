@@ -60,6 +60,7 @@ export interface MorningPrimeRecord {
 export interface Plan {
   date: string;
   hiddenEvents?: string[];          // calendar events hidden from this day (core/hiddenEvents.ts)
+  doneEvents?: string[];            // calendar events ticked off in Ledger this day (core/doneEvents.ts)
   restDay?: boolean;
   trainingTypes?: string[];
   meals?: unknown[];

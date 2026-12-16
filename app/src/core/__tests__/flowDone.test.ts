@@ -106,3 +106,30 @@ describe('moving with the fold on', () => {
     expect(flowStepKeys(all, shown, 'a:4')).toBe(all);   // a folded row steps as before
   });
 });
+
+describe('a ticked event (doneEvents)', () => {
+  const acts = [A('3'), A('4')];
+  const events = calEvents([
+    { id: 'g:b', title: 'Lunch', start: '12:00', end: '13:00' },
+    { id: 'g:d', title: 'Dentist', start: '17:00', end: '17:30' },
+  ]);
+  const plan: Plan = { date: D, doneEvents: ['g:d'] };
+  test('shows done on the line, and the count stays Actions and training', () => {
+    const f = buildFlow(acts, plan, events, D, D, at(9, 0));
+    const rows = f.rows.filter((r) => r.kind === 'event');
+    expect(rows.map((r) => (r.kind === 'event' ? [r.e.id, r.done] : null))).toEqual([['g:b', false], ['g:d', true]]);
+    expect([f.total, f.done]).toEqual([2, 0]);
+  });
+  test('with Hide done and past on it goes to the fold, still ticked', () => {
+    const f = buildFlow(acts, plan, events, D, D, at(9, 0), { hideDone: true });
+    expect(f.rows.filter((r) => r.kind === 'event').map((r) => r.key)).toEqual(['e:g:b']);
+    expect(f.gone.map((r) => [r.key, r.done])).toEqual([['e:g:d', true]]);
+  });
+  test('it still takes its time', () => {
+    const timed = [A('5', { time: '18:00', durationMin: 30 })];
+    const off = buildFlow(timed, { date: D }, events, D, D, at(9, 0));
+    const on = buildFlow(timed, plan, events, D, D, at(9, 0));
+    const gaps = (f: typeof on) => f.rows.filter((r) => r.kind === 'gap').map((g) => (g.kind === 'gap' ? g.minutes : 0));
+    expect(gaps(on)).toEqual(gaps(off));
+  });
+});

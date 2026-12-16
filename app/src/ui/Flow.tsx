@@ -1,9 +1,11 @@
 // Today's Flow: the day on a line. Actions and training in the day's order, the calendar's
-// events in their places (read only), the focus block's band, free time and where now is.
+// events in their places (read only, but each can be ticked off in Ledger: core/doneEvents.ts),
+// the focus block's band, free time and where now is.
 // The rules are in core/flow.ts (a port of index.html's renderFlow) and core/flowMove.ts (its
-// moving); this draws them. Moving, as on the web: hold an untimed one by its capsule and drag
-// it; ⋯ moves it a step, or sends what's left after a timed one; Select chooses several and
-// moves them as one. A timed thing sits at its time, and moves when its time changes.
+// moving); this draws them. Moving, as on the web: hold one by its capsule and drag it; ⋯ moves
+// it a step, or sends what's left after a timed one; Select chooses several untimed ones and
+// moves them as one. A timed thing keeps its time and moves only among the untimed things
+// between the timed things either side of it (flowMoveRange).
 import { useOpenAction } from './openAction';
 import React, { useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,9 +18,10 @@ import { Action } from '../core/types';
 import { categoryOf } from '../core/actions';
 import { calWhen, dayFlowItems, DoneRow, Flow, FlowRow, TYPE_LABEL } from '../core/flow';
 import { flowStepKeys } from '../core/flowDone';
+import { calDoneNext } from '../core/doneEvents';
 import {
-  dayFlowPatch, dropOrder, flowDraggable, flowItemDone, flowItemTime, flowKey, flowLeftAbove, flowSelNextActs, flowSelectable,
-  mergeSubsetOrder, moveFlowGroupAfter, moveFlowItem, moveRestAfter,
+  dayFlowPatch, dropOrder, flowCanStep, flowDraggable, flowItemDone, flowItemTime, flowKey, flowLeftAbove, flowMoveRange, flowSelNextActs,
+  flowSelectable, mergeSubsetOrder, moveFlowGroupAfter, moveFlowItem, moveRestAfter,
 } from '../core/flowMove';
 import { addDays, fmtDuration, timeRangeLabel } from '../core/dates';
 import { choose } from './choose';
@@ -45,6 +48,8 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     return m;
   }, [items]);
   const rowKeys = flow.rows.filter((r) => r.kind === 'action' || r.kind === 'training').map((r) => r.key);
+  const isTimed = (key: string) => { const it = byKey[key]; return !!it && !!flowItemTime(it, plan); };
+  const canStep = (key: string, dir: -1 | 1) => flowCanStep(allKeys, flowStepKeys(allKeys, rowKeys, key), key, dir, isTimed);
 
   // Select: the choice belongs to this screen only and is never saved
   const [selecting, setSelecting] = useState(false);
@@ -100,6 +105,7 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
   // the non-drag way to move one, and a way in to it (the web's ⋯ sheet)
   // with Hide done and past on, a step is among what's on the timeline, never into the fold
   async function step(key: string, dir: -1 | 1) {
+    if (!canStep(key, dir)) return;
     const moved = moveFlowItem(flowStepKeys(allKeys, rowKeys, key), key, dir);
     if (!moved) return;
     await save(mergeSubsetOrder(allKeys, moved));
@@ -111,24 +117,22 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     const title = titleOf(key);
     const openLabel = it.kind === 'action' ? 'Open action' : 'Log ' + title;
     const at = flowItemTime(it, plan);
-    const stepKeys = flowStepKeys(allKeys, rowKeys, key);
-    const i = stepKeys.indexOf(key);
+    const done = flowItemDone(it, plan);
+    const opts: { label: string; run: () => void }[] = [];
+    // a timed one steps only past an untimed neighbour; a done timed one stays put
+    if (!(at && done) && canStep(key, -1)) opts.push({ label: 'Move up', run: () => { step(key, -1); } });
+    if (!(at && done) && canStep(key, 1)) opts.push({ label: 'Move down', run: () => { step(key, 1); } });
     if (at) {
       const left = flowLeftAbove(items, key).length;
-      const opts = left ? ['Move what’s left after this (' + plural(left, 'Action') + ')', openLabel] : [openLabel];
-      const p = await choose(title + ' — at ' + at + '. Change its time to move it.', opts);
-      if (p < 0) return;
-      if (left && p === 0) {
-        const keys = moveRestAfter(items, key);
-        if (keys) { await save(keys); say(plural(left, 'Action') + ' moved after ' + title); }
-      } else openKey(key);
-      return;
+      if (left) {
+        opts.push({ label: 'Move what’s left after this (' + plural(left, 'Action') + ')', run: () => {
+          const keys = moveRestAfter(items, key);
+          if (keys) save(keys).then(() => say(plural(left, 'Action') + ' moved after ' + title));
+        } });
+      }
     }
-    const opts: { label: string; run: () => void }[] = [];
-    if (i > 0) opts.push({ label: 'Move up', run: () => { step(key, -1); } });
-    if (i < stepKeys.length - 1) opts.push({ label: 'Move down', run: () => { step(key, 1); } });
     opts.push({ label: openLabel, run: () => openKey(key) });
-    const p = await choose(title, opts.map((o) => o.label));
+    const p = await choose(at ? title + ' — at ' + at + '. It keeps its time.' : title, opts.map((o) => o.label));
     if (p >= 0) opts[p].run();
   }
 
@@ -151,7 +155,10 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     if (!d || !me) return;
     dragY.setValue(dy);
     const mid = me.y + me.h / 2 + dy;
-    const at = others(d.key).filter((k) => { const l = layouts.current[k]; return l && l.y + l.h / 2 < mid; }).length;
+    const free = others(d.key).filter((k) => { const l = layouts.current[k]; return l && l.y + l.h / 2 < mid; }).length;
+    // a timed one stops at the timed things either side (the line shows where it will land)
+    const range = flowMoveRange(allKeys, rowKeys, d.key, isTimed);
+    const at = Math.max(range.min, Math.min(range.max, free));
     if (at !== d.at) { dragRef.current = { key: d.key, at }; setDrag({ key: d.key, at }); }
   };
   const drop = (commit: boolean) => {
@@ -161,6 +168,8 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     setDrag(null);
     onDragChange?.(false);
     if (!commit || !d) return;
+    const range = flowMoveRange(allKeys, rowKeys, d.key, isTimed);
+    d.at = Math.max(range.min, Math.min(range.max, d.at));
     const rest = others(d.key);
     const shown = rest.slice(0, d.at).concat(d.key, rest.slice(d.at));
     const keys = dropOrder(allKeys, shown, d.key, selKeys);
@@ -236,6 +245,7 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
                   canAfter={selecting && !!selKeys.length && !!it && !!flowItemTime(it, plan)}
                   onPick={() => pick(r.key)} onAfter={() => moveAfter(r.key)} onMore={() => more(r.key)}
                   onStep={draggable ? (dir) => step(r.key, dir) : undefined}
+                  steps={draggable ? { up: canStep(r.key, -1), down: canStep(r.key, 1) } : undefined}
                   hold={draggable ? { onLift: () => lift(r.key), onMove: follow, onDrop: drop } : undefined}
                 />
               </Animated.View>
@@ -260,8 +270,8 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
 }
 
 // The foot of Flow with Hide done and past on (core/flowDone.ts): what left the timeline, folded
-// until opened, each row as it was on the line: done ones still reopen, events open their sheet.
-// A row here isn't moved, so it has no ⋯.
+// until opened, each row as it was on the line: done ones still reopen, events open their sheet
+// and a ticked one can be unticked here. A row here isn't moved, so it has no ⋯.
 export function DonePastFold({ rows, actions, focusId, onTick }: {
   rows: DoneRow[]; actions: Action[]; focusId: string | null; onTick: (c: Action) => void;
 }) {
@@ -310,7 +320,18 @@ function SelBtn({ label, disabled, onPress }: { label: string; disabled?: boolea
 
 type Hold = { onLift: () => void; onMove: (dy: number) => void; onDrop: (commit: boolean) => void };
 
-// The time and the capsule of an untimed row: a tap does what tapping the row does; held still
+// Ticking a calendar event off, in Ledger only: the day's plan keeps it (doneEvents), built on
+// the record; nothing goes to Google or Outlook
+export function useTickEvent() {
+  const { plan, today, say } = useStore();
+  return (id: string, done: boolean) => {
+    if (!id) return;
+    fb.setPlanFields(today, plan, { doneEvents: calDoneNext(plan, id, done) }).catch(() => say('Couldn’t save that. Try again.'));
+    AccessibilityInfo.announceForAccessibility(done ? 'Marked done' : 'Marked not done');
+  };
+}
+
+// The time and the capsule of a movable row: a tap does what tapping the row does; held still
 // for a moment, it lifts, and the row follows the finger until it's let go. Moving first is a
 // scroll, so the list keeps it.
 function Handle({ hold, onTap, children }: { hold: Hold; onTap: () => void; children: React.ReactNode }) {
@@ -347,12 +368,14 @@ function Handle({ hold, onTap, children }: { hold: Hold; onTap: () => void; chil
   );
 }
 
-function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfter, onPick, onAfter, onMore, onStep, hold }: {
+function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfter, onPick, onAfter, onMore, onStep, steps, hold }: {
   r: FlowRow; actions: Action[]; focusId: string | null; onTick: (c: Action) => void;
   selecting: boolean; pickable: boolean; picked: boolean; canAfter: boolean;
-  onPick: () => void; onAfter: () => void; onMore?: () => void; onStep?: (dir: -1 | 1) => void; hold?: Hold;
+  onPick: () => void; onAfter: () => void; onMore?: () => void; onStep?: (dir: -1 | 1) => void;
+  steps?: { up: boolean; down: boolean }; hold?: Hold;
 }) {
   const openAction = useOpenAction();
+  const tickEvent = useTickEvent();
   if (r.kind === 'now') {
     return (
       <View style={s.line} accessibilityLabel={'Now, ' + r.time}>
@@ -395,13 +418,21 @@ function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfte
         <Text style={s.time}>{e.cont ? '' : e.start}</Text>
         <View style={s.rail}><View style={[s.evMark, { backgroundColor: e.color || C.text3 }]} /></View>
         <Pressable
-          accessibilityRole="button" accessibilityLabel={e.title + ', ' + calWhen(e) + ', from your calendar'}
+          accessibilityRole="button" accessibilityLabel={e.title + ', ' + calWhen(e) + ', from your calendar' + (r.done ? ', done' : '')}
           onPress={() => router.push({ pathname: '/event', params: { id: e.id } })}
           style={({ pressed }) => [s.evBody, pressed && { opacity: 0.6 }]}
         >
-          <Text style={[T.body, { color: C.text2 }]} numberOfLines={2}>{e.title}</Text>
+          <Text style={[T.body, { color: C.text2 }, r.done && s.doneText]} numberOfLines={2}>{e.title}</Text>
           <Text style={[T.meta, { marginTop: 2 }]} numberOfLines={1}>{[calWhen(e), e.location].filter(Boolean).join(' · ')}</Text>
         </Pressable>
+        {e.id ? (
+          <>
+            <View style={s.more} />
+            <View style={{ paddingTop: 10 }}>
+              <Tick done={r.done} onPress={() => tickEvent(e.id, !r.done)} label={(r.done ? 'Mark ' + e.title + ' not done' : 'Mark ' + e.title + ' done')} />
+            </View>
+          </>
+        ) : null}
       </View>
     );
   }
@@ -431,7 +462,8 @@ function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfte
         accessibilityState={selecting && pickable ? { selected: picked } : selecting ? { disabled: true } : undefined}
         accessibilityHint={selecting ? (pickable ? (picked ? 'Chosen. Tap to leave it out' : 'Tap to choose') : undefined)
           : isAction ? 'Opens the Action' : r.done ? 'Opens what was recorded' : 'Log it'}
-        accessibilityActions={onStep && !selecting ? [{ name: 'moveUp', label: 'Move up' }, { name: 'moveDown', label: 'Move down' }] : undefined}
+        accessibilityActions={onStep && !selecting && steps && (steps.up || steps.down)
+          ? [...(steps.up ? [{ name: 'moveUp', label: 'Move up' }] : []), ...(steps.down ? [{ name: 'moveDown', label: 'Move down' }] : [])] : undefined}
         onAccessibilityAction={onStep ? (e) => onStep(e.nativeEvent.actionName === 'moveUp' ? -1 : 1) : undefined}
         onPress={press} disabled={!press}
         style={({ pressed }) => [s.body, isFocus && s.focusBody, selecting && !pickable && { opacity: 0.55 }, pressed && { opacity: 0.6 }]}

@@ -1,7 +1,7 @@
 import { Action, Plan } from '../types';
 import { dayFlowItems } from '../flow';
 import {
-  dayFlowPatch, dropOrder, flowDraggable, flowKey, flowKeys, flowLeftAbove, flowSelNextActs, flowSelectable,
+  dayFlowPatch, dropOrder, flowCanStep, flowDraggable, flowMoveRange, flowKey, flowKeys, flowLeftAbove, flowSelNextActs, flowSelectable,
   mergeSubsetOrder, moveFlowGroupAfter, moveFlowItem, moveRestAfter,
 } from '../flowMove';
 
@@ -16,11 +16,14 @@ describe('merging a shown order into the full one', () => {
 
 describe('what moves', () => {
   const plan: Plan = { date: D, trainingTypes: ['padel', 'yoga'], trainingDetails: { padel: { activityTime: '18:00' }, yoga: { completed: true } } };
-  test('untimed things drag, done or not; timed ones stay', () => {
+  test('untimed things drag, done or not; timed ones drag until done', () => {
     expect(flowDraggable({ kind: 'action', c: A('1') }, plan)).toBe(true);
     expect(flowDraggable({ kind: 'action', c: A('1', { status: 'completed' }) }, plan)).toBe(true);
-    expect(flowDraggable({ kind: 'action', c: A('1', { time: '09:00' }) }, plan)).toBe(false);
-    expect(flowDraggable({ kind: 'training', type: 'padel' }, plan)).toBe(false);
+    expect(flowDraggable({ kind: 'action', c: A('1', { time: '09:00' }) }, plan)).toBe(true);
+    expect(flowDraggable({ kind: 'action', c: A('1', { time: '09:00', status: 'completed' }) }, plan)).toBe(false);
+    expect(flowDraggable({ kind: 'training', type: 'padel' }, plan)).toBe(true);
+    const donePadel: Plan = { ...plan, trainingDetails: { padel: { activityTime: '18:00', completed: true } } };
+    expect(flowDraggable({ kind: 'training', type: 'padel' }, donePadel)).toBe(false);
   });
   test('Select chooses unfinished, untimed things', () => {
     expect(flowSelectable({ kind: 'action', c: A('1') }, plan)).toBe(true);
@@ -87,5 +90,44 @@ describe('moving', () => {
     expect(flowLeftAbove(items, 'a:4').map(flowKey)).toEqual(['a:1', 'a:3']);
     expect(moveRestAfter(items, 'a:4')).toEqual(['a:2', 'a:4', 'a:1', 'a:3', 'a:5']);
     expect(moveRestAfter(items, 'a:1')).toBeNull();
+  });
+});
+
+// Shaun, 2026-12-16: "Cardio should be able to be moved before my tasks as they don't have a
+// time attached, but blocked from moving after another event"
+describe('a timed thing among untimed ones', () => {
+  const timedSet = (ks: string[]) => (k: string) => ks.includes(k);
+  // Replies, Cardio 09:16, Strength, then a 12:00 Action
+  const all = ['a:replies', 't:cardio', 't:resistance', 'a:lunch'];
+  const isTimed = timedSet(['t:cardio', 'a:lunch']);
+  test('it can go above an untimed one and below one, never past a timed one', () => {
+    expect(flowMoveRange(all, all, 't:cardio', isTimed)).toEqual({ min: 0, max: 2 });
+    expect(flowCanStep(all, all, 't:cardio', -1, isTimed)).toBe(true);
+    expect(flowCanStep(all, all, 't:cardio', 1, isTimed)).toBe(true);
+    const down = moveFlowItem(all, 't:cardio', 1)!;
+    expect(flowCanStep(down, down, 't:cardio', 1, isTimed)).toBe(false);   // a:lunch is timed
+    expect(flowMoveRange(all, all, 'a:lunch', isTimed)).toEqual({ min: 2, max: 3 });
+  });
+  test('untimed ones go anywhere, as before', () => {
+    expect(flowMoveRange(all, all, 'a:replies', isTimed)).toEqual({ min: 0, max: 3 });
+    expect(flowCanStep(all, all, 'a:replies', -1, isTimed)).toBe(false);
+    expect(flowCanStep(all, all, 'a:replies', 1, isTimed)).toBe(true);
+  });
+  test('a timed one folded away (Hide done and past) still stops it', () => {
+    const full = ['a:x', 't:padel', 'a:y', 'a:z', 'a:w'];
+    const shown = ['a:x', 'a:z', 'a:w'];   // padel done and folded; a:y done too
+    const isT = timedSet(['t:padel', 'a:z']);
+    expect(flowMoveRange(full, shown, 'a:z', isT)).toEqual({ min: 1, max: 2 });
+    expect(flowCanStep(full, shown, 'a:z', -1, isT)).toBe(false);
+    expect(flowCanStep(full, shown, 'a:z', 1, isT)).toBe(true);
+  });
+  test('moved above an untimed one, it keeps its time and its timed place in the flow', () => {
+    const plan: Plan = { date: D, trainingTypes: ['cardio', 'resistance'], trainingDetails: { cardio: { activityTime: '09:16' } } };
+    const acts = [A('1')];
+    const keys = flowKeys(acts, plan, D);
+    expect(keys).toEqual(['a:1', 't:cardio', 't:resistance']);
+    const moved = moveFlowItem(keys, 't:cardio', -1)!;
+    const p2: Plan = { ...plan, ...dayFlowPatch(acts, plan, D, moved) };
+    expect(flowKeys(acts, p2, D)).toEqual(['t:cardio', 'a:1', 't:resistance']);
   });
 });

@@ -189,6 +189,14 @@ Today is the centre of the product. Everything else supports it.
   when it's on, done items and events that have ended leave the timeline (with free time that has
   passed) for a collapsed "Done and past" section above Hidden events. The day's order and its
   "N of M done" count are unchanged; all-day events stay.
+- **Tick off events** (2026-12-16). A timed calendar event in Flow has the same completion
+  circle as a task, and its detail sheet has Mark done. It's Ledger only, one occurrence at a time
+  (on that day's plan, `doneEvents`); nothing reaches Google or Outlook. A ticked event is struck
+  through, still takes its time, doesn't count towards "N of M done", and goes to "Done and past"
+  when that's on.
+- **Moving a timed thing** (2026-12-16). A timed Action or training that isn't done can be dragged,
+  or moved with Move up / Move down, past the untimed things around it. It keeps its time and
+  never passes another timed thing, so it never moves after an event.
 - **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
   today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
   one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'

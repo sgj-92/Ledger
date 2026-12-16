@@ -762,6 +762,14 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-16 — Flow: tick off events; timed things move among untimed ones (Shaun).** A calendar
+  event can be ticked done in Flow, on web and Ledger Native: per occurrence on the day's plan
+  (`doneEvents`), Ledger only — never written to the calendar data or synced (onPlanForCalendar and
+  onPlanForAccountable ignore it). It doesn't count in "N of M done" and keeps its free time; with
+  Hide done and past on it goes to the fold. A timed Action or training (not done) can now be dragged
+  or stepped past untimed neighbours, keeping its time, but never past another timed thing, which
+  also keeps it before any later event. All-day events and Select mode are unchanged.
+
 - (2026-12-16) **Let people know on Home lists (Shaun).** "Notify someone that the food shopping list has been updated… provide the option." He chose: a button that picks who (nothing automatic); a summary plus an optional note; the sender's last pick remembered per device; every standing list. It is a `comment` update with `metadata { kind: 'list_notify', notify, note }`, so no rules change; the server pushes only to ticked people still at that Home who can see the list, and reads the summary from the list itself. The page writes only the update (not the list's summary fields, which a helper may not change).
 - (2026-12-16) **Shops on Home lists (Shaun).** "I need to be able to categorise the items on the food shopping list by which shop I buy them from." He chose: shops typed as you go (anyone at Home), grouped by shop, remembered per item, on any standing list. An item's `shop` (≤40) and a per-list memory, `ledger_home_requests/<rid>/shops/<key>` (key = the item's text, lower-case letters and digits), so the request document's shape is untouched; rules first (fbccb59, deployed by Shaun), then the apps. Ticked items stay at the bottom, ungrouped.
 - (2026-12-16) **Ask Claude reads a Teams chat on request (Shaun).** Asked "isn't ledger connected to teams", Shaun chose: yes, on request; group chats; the last 14 days. Only the chat he names, read when he asks; its text goes to Claude for that request and nothing of it is stored. This is a deliberate second exception to Microsoft 365's "no message text leaves the server" (the first is "ledger: …" capture). Channels in a Team are out (they need a new permission). `docs/MICROSOFT_365.md`.
@@ -3588,6 +3596,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-16 — Flow: tick off calendar events and move timed things past untimed ones (web `index.html`,
+  Ledger Native `core/doneEvents.ts`, `core/flowMove.ts`, `ui/Flow.tsx`, `app/event.tsx`).
 - (2026-12-16) — **Let people know on Home lists** (server 3337f3f; Ledger and Ledger Native button). Checks: Home push 67, web e2e 23/23 and shops 41/41, native jest 364. Needs Shaun's functions deploy before the button ships.
 - (2026-12-16) — **Shops on Home lists** (Ledger, for Shaun, Abi and Magda, and Ledger Native): Shop row on an item, grouped by shop with Any shop last, + under a shop, remembered per item. Checks: web e2e on the emulators 41/41, Home e2e 382, native jest 360.
 - (2026-12-16) — **Ask Claude reads Teams** (`read_teams_chat`, `functions/connect.js` `readChat`; `propose_create_action` takes `sj`). Server only; **needs Shaun's Firebase deploy of functions** (`assistant`) before it works. Tests: connect 41, assistant 116, assistant-full 53 pass.
