@@ -205,6 +205,13 @@ from `index.html` into `app/src/core/` and unit-tested.
   reach the iPhone app and never touch Firebase. It exists to review the screens, and its
   screenshots are how this session checked the layout.
 - **Tests:** `npm test` runs the core's unit tests; `npm run typecheck` checks the types.
+- **Sheets (formSheet) and their ScrollView (2026-12-16).** On iOS, react-native-screens
+  finds a ScrollView among a sheet's top-level native views and stretches it to the whole sheet.
+  So a sheet is either `KeyboardAvoidingView` with `flex: 1` and nothing else (it flattens away)
+  around one ScrollView whose first child is `SheetHead`, or a ScrollView alone. A painted wrapper
+  around the ScrollView sent it off the sheet (blank Focus timer and Reset sprint). A sheet with a
+  fixed head and compose bar (Ask Claude) wraps everything in a `collapsable={false}` View so its
+  thread isn't stretched over the head. The preview can't show this; only the iPhone does.
 
 ## 5. Getting it onto the iPhone (Shaun, on the Mac)
 

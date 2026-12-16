@@ -170,7 +170,10 @@ function Record({ s }: { s: Sprint }) {
 }
 
 const st = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: C.surface },
+  // no background here: a formSheet resizes its ScrollView itself (react-native-screens), and only
+  // when the ScrollView is the sheet's first native child; a painted wrapper isn't flattened, which
+  // sent the ScrollView off the sheet (blank). The sheet's contentStyle already paints it.
+  fill: { flex: 1 },
   body: { padding: S[5], paddingBottom: S[8] },
   pad: { flex: 1, padding: S[5], backgroundColor: C.surface },
   area: { color: C.text, fontSize: 16, minHeight: 150, textAlignVertical: 'top', marginTop: S[2], padding: S[3], borderRadius: R.md, backgroundColor: C.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },

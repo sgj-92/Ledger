@@ -216,6 +216,11 @@ export default function Ask() {
   const area = String(p.area || 'business');
 
   return (
+    // The thread scrolls between a fixed head and the compose bar, so it must not be the ScrollView a
+    // formSheet finds and stretches to the whole sheet (react-native-screens does that to a ScrollView
+    // among the sheet's top-level native views, which put the thread over the head). This unflattened
+    // wrapper keeps the head, thread and compose bar in their own column, laid out by flex alone.
+    <View style={s.fill} collapsable={false}>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.fill}>
       <View style={s.headWrap}>
         <SheetHead title="Ask Claude" sub="Add, change and log anything. Done at once, with Undo; removals wait for your OK." onClose={() => router.back()} />
@@ -282,6 +287,7 @@ export default function Ask() {
       </View>
       <Toast msg={toast} onDone={() => setToast(null)} />
     </KeyboardAvoidingView>
+    </View>
   );
 }
 
