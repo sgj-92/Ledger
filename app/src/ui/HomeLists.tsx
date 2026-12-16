@@ -10,13 +10,17 @@ import { useStore } from '../data/store';
 import { useHome } from '../data/homeStore';
 import * as hd from '../data/home';
 import * as hl from '../data/homeLists';
+import * as hs from '../data/homeShops';
 import { pickPhotos } from '../data/photos';
 import { askPhotoSource, PhotoViewer } from './Attachments';
 import { C, R, S, T } from './theme';
 import type { HomeItem, HomeReq } from '../core/home';
-import { canWatch, dailyDoc, isOpen, nameOf } from '../core/home';
+import { canWatch, dailyDoc, isOpen, listLines, nameOf } from '../core/home';
 import { canMoveLeft, listFor, moveComment, moveLeftLabel, moveToast, reqDay, watchKey, watchToast } from '../core/homeLists';
 import { addDays } from '../core/dates';
+import type { ShopMemory } from '../core/homeShops';
+import { cleanShop, shopCount } from '../core/homeShops';
+import { askText } from './choose';
 import type { ActionPhoto } from '../core/media';
 import { ACTION_PHOTO_STEPS, jpegDataUrl, PHOTO_MAX } from '../core/media';
 
@@ -77,6 +81,60 @@ export function MoveLeft({ r, open, editor }: { r: HomeReq | null; open: HomeIte
   );
 }
 
+// ---- shops on a standing list (index.html shopsOf, groupByShop) ----
+// what the list remembers about where things are bought, live, while it's open
+export function useShopMemory(rid: string, on: boolean): ShopMemory[] {
+  const [m, setM] = useState<ShopMemory[]>([]);
+  useEffect(() => { if (!on) { setM([]); return; } return hs.watchShopMemory(rid, setM); }, [rid, on]);
+  return m;
+}
+// a shop's heading over its items: the name, what's left, and "+" to add straight under it
+export function ShopHead({ rid, shop, count, top, memory, editor }: { rid: string; shop: string | null; count: number; top: number; memory: ShopMemory[]; editor: boolean }) {
+  const h = useHome();
+  async function add() {
+    if (!shop) return;
+    const v = await askText('Add to ' + shop, 'What do you need from ' + shop + '?');
+    const lines = listLines(v).slice(0, 60);
+    if (lines.length) hs.addListItems(rid, h.me, lines, top, memory, shop);
+  }
+  return (
+    <View style={s.shopHead}>
+      <Text style={s.shopT} numberOfLines={1}>{shop || 'Any shop'}</Text>
+      <Text style={s.shopN}>{shopCount(count)}</Text>
+      <View style={{ flex: 1 }} />
+      {shop && editor ? (
+        <Pressable onPress={add} hitSlop={6} accessibilityRole="button" accessibilityLabel={'Add to ' + shop} style={s.shopAdd}>
+          <Text style={{ color: C.gold, fontSize: 20, lineHeight: 22, fontWeight: '500' }}>+</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+// while an open item on a standing list is being edited: its shop, chosen at once
+export function ShopPick({ shops, current, onPick }: { shops: string[]; current: string | null; onPick: (shop: string | null) => void }) {
+  const cur = current ? current.toLowerCase() : null;
+  async function fresh() {
+    const v = cleanShop(await askText('New shop', 'Where do you buy it?'));
+    if (v) onPick(v);
+  }
+  const chip = (key: string, label: string, on: boolean, onPress: () => void) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label} style={[s.chip, on && s.chipOn]}>
+      <Text style={[s.chipT, on && { color: C.ink }]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={s.shopRow}>
+      <Text style={s.shopLabel}>Shop</Text>
+      <View style={s.chips}>
+        {shops.map((x) => chip('s:' + x, x, cur === x.toLowerCase(), () => onPick(x)))}
+        <Pressable onPress={fresh} accessibilityRole="button" style={s.chip}>
+          <Text style={[s.chipT, { color: C.gold }]}>New shop…</Text>
+        </Pressable>
+        {chip('any', 'Any shop', !cur, () => onPick(null))}
+      </View>
+    </View>
+  );
+}
 // what I've asked to hear about at Home (mine only)
 export function useWatches(): Record<string, true> {
   const h = useHome();
@@ -192,4 +250,14 @@ const s = StyleSheet.create({
   thumb: { width: 76, height: 76, borderRadius: R.sm, overflow: 'hidden', backgroundColor: C.surface2 },
   add: { alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderColor: C.line2, borderStyle: 'dashed' },
   addText: { color: C.text2, fontSize: 11, fontWeight: '500' },
+  shopHead: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 40, marginTop: S[3], paddingBottom: S[1], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line2 },
+  shopT: { color: C.text2, fontSize: 13, fontWeight: '700', letterSpacing: 0.3, flexShrink: 1 },
+  shopN: { color: C.text3, fontSize: 12 },
+  shopAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  shopRow: { marginTop: S[1], marginBottom: S[2] },
+  shopLabel: { color: C.text3, fontSize: 12, fontWeight: '600', marginBottom: S[1] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2] },
+  chip: { minHeight: 36, maxWidth: 220, paddingHorizontal: S[3], borderRadius: 18, backgroundColor: C.surface3, alignItems: 'center', justifyContent: 'center' },
+  chipOn: { backgroundColor: C.gold },
+  chipT: { color: C.text, fontSize: 14, fontWeight: '600' },
 });

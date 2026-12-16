@@ -17,7 +17,9 @@ import { fmtDuration, longDayLabel, timeRangeLabel } from '../../core/dates';
 import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs, fmtClock } from '../../core/focus';
 import { primeState, progressLabel } from '../../core/prime';
 import { buildFlow } from '../../core/flow';
-import { FlowView } from '../../ui/Flow';
+import { DonePastFold, FlowView, HideDoneToggle } from '../../ui/Flow';
+import { FLOW_HIDE_DONE_PREF } from '../../core/flowDone';
+import { getPref, setPref } from '../../data/prefs';
 import { HiddenEvents } from '../../ui/HiddenEvents';
 import { calHiddenEvents, calShownEvents } from '../../core/hiddenEvents';
 import { Health } from '../../ui/Health';
@@ -61,7 +63,11 @@ export default function Today() {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);
   // the line moves on with the minute, not the second
-  const flow = useMemo(() => buildFlow(actions, plan, calShownEvents(events, plan), today, today, new Date(minute * 60000)), [actions, plan, events, today, minute]);
+  // Hide done and past: this phone's choice, as the web keeps it in localStorage
+  const [hideDone, setHideDone] = useState(() => getPref<boolean>(FLOW_HIDE_DONE_PREF) === true);
+  const toggleHideDone = () => { const next = !hideDone; setHideDone(next); setPref(FLOW_HIDE_DONE_PREF, next); };
+  const flow = useMemo(() => buildFlow(actions, plan, calShownEvents(events, plan), today, today, new Date(minute * 60000), { hideDone }),
+    [actions, plan, events, today, minute, hideDone]);
   const hiddenEvs = useMemo(() => calHiddenEvents(events, plan), [events, plan]);
   const fb = focusBlockOf(plan);
   const fbPhase = fb ? focusBlockPhase(fb, today, today, new Date(now)) : null;
@@ -131,7 +137,10 @@ export default function Today() {
             <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick} onDragChange={setDragging}
               focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
             <WindDownCard flow now={now} />
+            <DonePastFold key={hideDone ? 'on' : 'off'} rows={flow.gone} actions={actions} onTick={onTick}
+              focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
             <HiddenEvents events={hiddenEvs} />
+            {flow.total || flow.allDay.length || flow.gone.length || flow.rows.some((r) => r.kind === 'event') ? <HideDoneToggle on={hideDone} onPress={toggleHideDone} /> : null}
             </>
           )
         ) : (

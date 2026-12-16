@@ -9,7 +9,9 @@ import * as hd from '../data/home';
 import { useHome } from '../data/homeStore';
 import { Check, Tick } from './parts';
 import { DayPicker } from './Pickers';
-import { ItemBell, ItemMoveTools, MoveLeft, useWatches } from './HomeLists';
+import { ItemBell, ItemMoveTools, MoveLeft, ShopHead, ShopPick, useShopMemory, useWatches } from './HomeLists';
+import * as hs from '../data/homeShops';
+import { groupByShop, isGrouped, shopOf, shopsOf } from '../core/homeShops';
 import { carriedLabel } from '../core/homeLists';
 import { C, R, S, T } from './theme';
 import type { HomeCtx, HomeEntry, HomeItem, HomeReq } from '../core/home';
@@ -128,14 +130,18 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   const ended = useRef<string | null>(null);
   const watches = useWatches();
   const made = !!r;
+  const standing = !!r && r.kind === 'list'; // shops are a standing list's alone
+  const memory = useShopMemory(rid, standing);
   useEffect(() => { if (!made) { setItems([]); return; } return hd.watchItems(rid, setItems); }, [rid, made]);
   const editor = r ? isItemEditor(c, r) : true;
   const list = items || [];
   const open = sortItems(list.filter((x) => !x.done)), done = sortItems(list.filter((x) => x.done));
+  const groups = standing ? groupByShop(open) : null;
   function add() {
     const lines = listLines(text).slice(0, 60);
     if (!lines.length) return;
     if (onAdd) onAdd(lines, topOrder(list));
+    else if (standing) hs.addListItems(rid, h.me, lines, topOrder(list), memory);
     else hd.addItems(rid, h.me, lines, topOrder(list), !!r && !r.hasChecklist);
     setText('');
   }
@@ -146,6 +152,13 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
     setEditing(null);
     if (!t) { hd.deleteItem(rid, it.id); return; }
     if (t !== it.text) hd.updateItem(rid, it.id, { text: t.slice(0, 200), updatedByUid: h.me, updatedAt: new Date().toISOString() });
+  }
+  // a shop chosen while editing: the edit ends (its new name kept) and the shop is written at once
+  function pickShop(it: HomeItem, shop: string | null) {
+    const t = draft.trim().slice(0, 200);
+    rename(it);
+    if (!t || (shop || null) === shopOf(it)) return;
+    hs.setItemShop(rid, { id: it.id, text: t }, shop, h.me);
   }
   const row = (it: HomeItem) => (
     <View key={it.id} style={s.item}>
@@ -158,6 +171,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
             returnKeyType="done" maxLength={200} accessibilityLabel="Rename item"
           />
           {r && !it.done ? <ItemMoveTools r={r} it={it} text={draft} onMoved={() => { ended.current = it.id; setEditing(null); }} /> : null}
+          {standing && !it.done ? <ShopPick shops={shopsOf(list, memory)} current={shopOf(it)} onPick={(v) => pickShop(it, v)} /> : null}
         </View>
       ) : (
         <Pressable style={{ flex: 1, paddingVertical: S[2] }} disabled={!editor} onPress={() => { ended.current = null; setEditing(it.id); setDraft(it.text); }} accessibilityRole="button" accessibilityLabel={'Rename: ' + it.text}>
@@ -184,7 +198,14 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
       </View>
       {items === null ? <Text style={T.meta}>Loading…</Text> : null}
       {items && !list.length && empty ? <Text style={[T.sub, { marginBottom: S[2] }]}>{empty}</Text> : null}
-      {open.map(row)}
+      {groups && isGrouped(groups)
+        ? groups.map((g) => (
+          <View key={g.shop ? 's:' + g.shop.toLowerCase() : 'any'}>
+            <ShopHead rid={rid} shop={g.shop} count={g.items.length} top={topOrder(list)} memory={memory} editor={editor} />
+            {g.items.map(row)}
+          </View>
+        ))
+        : open.map(row)}
       {editor ? (
         <View style={s.addRow}>
           <TextInput

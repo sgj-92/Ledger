@@ -6096,6 +6096,20 @@
   .hl-day { position: relative; overflow: hidden; }
   .hl-day input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
   .hl-move-left { margin-top: 12px; min-height: 40px; font-size: 13px; }
+  /* shops on a standing list (2026-12-16): what's left, under each shop's name */
+  .hl-shop + .hl-shop { margin-top: 6px; }
+  .hl-shop-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 10px 2px 4px; }
+  .hl-shop-name { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text); }
+  .hl-shop-count { flex-shrink: 0; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .hl-shop-plus { margin-left: auto; }
+  .hl-shop-add { padding: 8px 0 4px; }
+  .hl-shop-add-in { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 12px;
+    background: var(--surface); color: var(--text); font-family: var(--sans); font-size: 15px; }
+  .hl-shop-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .hl-shop-pick .bk-filter-chip { margin: 0; min-height: 34px; }
+  .hl-shop-pick-label { font-size: 11.5px; color: var(--text-3); margin-right: 2px; }
+  .hl-edit.hl-shop-new { width: 140px; margin-left: 0; min-height: 34px; font-size: 13px; border-radius: 17px; padding: 5px 12px; }
   /* daily tasks (2026-10-30): one list a day */
   .dl-row .chev { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-3); display: flex; }
   .dl-row .chev svg { width: 100%; height: 100%; }
@@ -10812,12 +10826,22 @@
     if (flowIds.join('|') !== current.join('|')) patch.actionOrder = flowIds;
     savePlanForDate(dateStr, Object.assign({}, plan, patch));
   }
+  // the steps Move up / Move down go through: with Hide done and past on, only what's on the
+  // timeline (a step never swaps with something out of sight); a row in the fold steps as before
+  function flowStepKeys(dateStr, key){
+    var items = flowItemsWithSprints(dateStr), all = items.map(flowKey);
+    if (!flowHideDone) return all;
+    var plan = getPlanForDate(dateStr);
+    var vis = items.filter(function(it){ return !flowItemDone(it, plan); }).map(flowKey);
+    return vis.indexOf(key) > -1 ? vis : all;
+  }
   function moveFlowItem(dateStr, key, dir){
-    var keys = flowItemsWithSprints(dateStr).map(flowKey);
+    var all = flowItemsWithSprints(dateStr).map(flowKey);
+    var keys = flowStepKeys(dateStr, key).slice();
     var i = keys.indexOf(key), j = i + dir;
     if (i < 0 || j < 0 || j >= keys.length) return;
     keys[i] = keys[j]; keys[j] = key;
-    saveDayFlow(dateStr, keys);
+    saveDayFlow(dateStr, mergeSubsetOrder(all, keys));
   }
   function flowTrainingMeta(type, plan){
     var det = (plan && plan.trainingDetails && plan.trainingDetails[type]) || {};
@@ -11365,7 +11389,7 @@
   function openFlowItemSheet(dateStr, key, openItem){
     editingId = null;
     activeSheetRefresh = null;
-    var keys = flowItemsWithSprints(dateStr).map(flowKey);
+    var keys = flowStepKeys(dateStr, key);
     var i = keys.indexOf(key);
     if (i < 0) return;
     var isAction = key.charAt(0) === 'a';
@@ -19225,6 +19249,8 @@
   function stopHomeData(){
     Object.keys(home.itemStops || {}).forEach(function(k){ try { home.itemStops[k](); } catch(e){} });
     home.itemStops = {}; home.items = {};
+    Object.keys(home.shopStops || {}).forEach(function(k){ try { home.shopStops[k](); } catch(e){} });
+    home.shopStops = {}; home.shopMem = {};
     home.stops.forEach(function(f){ try { f(); } catch(e){} });
     home.stops = []; home.members = []; home.requests = []; home.templates = []; home.ongoing = []; home.watches = {}; home.reqLoaded = false; home.membersLoaded = false;
     home.dailyLists = []; home.dailyCfg = {}; home.meals = {}; home.mealsLoaded = {};
@@ -19490,13 +19516,94 @@
       doneByUid: done ? me : null, doneAt: done ? now : null, updatedByUid: me, updatedAt: now };
   }
   // add several items at once (a pasted list is split by line, like Add several tasks)
-  function hrAddItems(r, lines){
+  // On a standing list (2026-12-16) an item may be put under a shop: it goes in with the
+  // shop the list remembers for that name, unless `shop` says where (the + on a shop's heading).
+  function hrAddItems(r, lines, shop){
     lines = lines.map(function(t){ return t.slice(0, 200); }).filter(Boolean).slice(0, 60);
     if (!lines.length || !hrIsListEditor(r)) return Promise.resolve();
-    var list = hrItems(r.id), top = list.length ? list[list.length - 1].order : 0, b = dbRef.batch();
-    lines.forEach(function(t, i){ b.set(hrItemsRef(r.id).doc(), hrItemDoc(t, top + i + 1)); });
-    if (!r.hasChecklist) b.update(homeRef(r.id), { hasChecklist: true, updatedAt: new Date().toISOString() });
-    return b.commit().catch(hrFail('add that'));
+    var isList = r.kind === 'list';
+    shop = isList ? shopClean(shop) : '';
+    return (isList && !shop ? shopMemoryFor(r.id) : Promise.resolve({})).then(function(mem){
+      var list = hrItems(r.id), top = list.length ? Math.max.apply(null, list.map(function(x){ return x.order || 0; })) : 0, b = dbRef.batch();
+      var me = homeMe(), now = new Date().toISOString();
+      lines.forEach(function(t, i){
+        var d = hrItemDoc(t, top + i + 1), k = isList ? shopKey(t) : '';
+        if (shop){
+          d.shop = shop;
+          if (k) b.set(hrShopsRef(r.id).doc(k), { text: d.text, shop: shop, updatedByUid: me, updatedAt: now });
+        } else if (k && mem[k] && shopClean(mem[k].shop)){
+          d.shop = shopClean(mem[k].shop);
+        }
+        b.set(hrItemsRef(r.id).doc(), d);
+      });
+      if (!r.hasChecklist) b.update(homeRef(r.id), { hasChecklist: true, updatedAt: now });
+      return b.commit();
+    }).catch(hrFail('add that'));
+  }
+  // ---- shops on a standing list (2026-12-16) ----
+  // An item's `shop` is a short name, or none ("Any shop"). The list remembers, per item
+  // name, the shop it was last put under (`shops/<key>`), so the next "Butter" goes there too.
+  function hrShopsRef(rid){ return homeRef(rid).collection('shops'); }
+  function shopClean(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 40); }
+  // the name an item is remembered by: lower-case letters and digits only
+  function shopKey(text){ return String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40); }
+  function shopCmp(a, b){ return a.localeCompare(b, undefined, { sensitivity: 'base' }); }
+  // the shops to choose from: every one on the list or remembered, spelt as first seen, A–Z
+  function shopsOf(items, memory){
+    var seen = {}, out = [];
+    function add(s){ s = shopClean(s); if (!s || seen[s.toLowerCase()]) return; seen[s.toLowerCase()] = true; out.push(s); }
+    (items || []).forEach(function(it){ add(it && it.shop); });
+    var mem = memory || {};
+    (Array.isArray(mem) ? mem : Object.keys(mem).map(function(k){ return mem[k]; })).forEach(function(m){ add(m && m.shop); });
+    return out.sort(shopCmp);
+  }
+  // open items under their shops, A–Z, then those with none ("Any shop") last; each group
+  // keeps the list's own order
+  function groupByShop(items){
+    var by = {}, named = [], none = [];
+    (items || []).forEach(function(it){
+      var s = shopClean(it.shop);
+      if (!s){ none.push(it); return; }
+      var k = s.toLowerCase();
+      if (!by[k]){ by[k] = { shop: s, items: [] }; named.push(by[k]); }
+      by[k].items.push(it);
+    });
+    named.sort(function(a, b){ return shopCmp(a.shop, b.shop); });
+    if (none.length) named.push({ shop: null, items: none });
+    return named;
+  }
+  // the memory, read live while a list's sheet is open (homeShopsWatch), or once when needed
+  home.shopMem = {}; home.shopStops = {};
+  function homeShopsWatch(rid, on){
+    if (!on){ if (home.shopStops[rid]){ try { home.shopStops[rid](); } catch(e){} delete home.shopStops[rid]; } return; }
+    if (home.shopStops[rid] || !dbRef) return;
+    home.shopStops[rid] = hrShopsRef(rid).onSnapshot(function(snap){
+      var m = {};
+      snap.docs.forEach(function(d){ m[d.id] = d.data(); });
+      home.shopMem[rid] = m;
+      homeChanged();
+    }, function(err){ console.warn('home list shops unavailable', err && err.code); delete home.shopStops[rid]; });
+  }
+  function shopMemoryFor(rid){
+    if (home.shopStops[rid] && home.shopMem[rid]) return Promise.resolve(home.shopMem[rid]);
+    return hrShopsRef(rid).get().then(function(snap){
+      var m = {};
+      snap.docs.forEach(function(d){ m[d.id] = d.data(); });
+      return m;
+    }).catch(function(){ return {}; });
+  }
+  // put an item under a shop (or none), and the list remembers it for that name
+  function hrSetItemShop(r, it, shop){
+    shop = shopClean(shop);
+    if (!hrIsListEditor(r) || r.kind !== 'list') return Promise.resolve();
+    if ((shopClean(it.shop) || null) === (shop || null)) return Promise.resolve();
+    var me = homeMe(), now = new Date().toISOString(), k = shopKey(it.text), b = dbRef.batch();
+    b.update(hrItemsRef(r.id).doc(it.id), { shop: shop || null, updatedByUid: me, updatedAt: now });
+    if (k){
+      if (shop) b.set(hrShopsRef(r.id).doc(k), { text: String(it.text).slice(0, 200), shop: shop, updatedByUid: me, updatedAt: now });
+      else b.delete(hrShopsRef(r.id).doc(k));
+    }
+    return b.commit().catch(hrFail('change the shop'));
   }
   function hrTickItem(r, it){
     var now = new Date().toISOString(), me = homeMe(), done = !it.done;
@@ -19614,7 +19721,16 @@
       : done.length + ' of ' + items.length + (!open.length ? ' · all ticked' : ''));
     if (r.hasChecklist || items.length) wrap.appendChild(head);
     var list = document.createElement('div'); list.className = 'hl-list'; list.id = 'hlList';
-    open.forEach(function(it, idx){ list.appendChild(hlRow(r, it, editor, open, idx)); });
+    // a standing list with shops: what's left under each shop, A–Z, then "Any shop"
+    var groups = r.kind === 'list' && open.some(function(it){ return !!shopClean(it.shop); }) ? groupByShop(open) : null;
+    if (groups){
+      var shopDraft = wrap.querySelector('.hl-shop-add-in'), sa = home.shopAdd && home.shopAdd.rid === rid ? home.shopAdd : null;
+      var saDraft = shopDraft ? shopDraft.value : '', saFocus = !!(shopDraft && active === shopDraft);
+      list.className = 'hl-groups';
+      groups.forEach(function(g){ list.appendChild(hlShopGroup(r, g, editor, sa, saDraft, saFocus)); });
+    } else {
+      open.forEach(function(it, idx){ list.appendChild(hlRow(r, it, editor, open, idx)); });
+    }
     if (r.hasChecklist && !items.length && home.items[rid]){ var em = document.createElement('p'); em.className = 'hs-empty'; em.textContent = 'Nothing on it yet.'; list.appendChild(em); }
     if (r.hasChecklist || items.length) wrap.appendChild(list);
     if (editor){
@@ -19670,6 +19786,87 @@
       }
     }
   }
+  // one shop's part of a standing list: its name, how many are left, a + to add under it
+  // (which the list then remembers), and its items in the list's own order
+  function hlShopGroup(r, g, editor, sa, saDraft, saFocus){
+    var key = g.shop ? g.shop.toLowerCase() : '', box = document.createElement('div'); box.className = 'hl-shop';
+    var head = document.createElement('div'); head.className = 'hl-shop-head';
+    var name = document.createElement('h4'); name.className = 'hl-shop-name'; name.textContent = g.shop || 'Any shop';
+    var count = document.createElement('span'); count.className = 'hl-shop-count'; count.textContent = g.items.length + ' left';
+    head.appendChild(name); head.appendChild(count);
+    var adding = !!(g.shop && sa && sa.key === key);
+    if (editor && g.shop){
+      var plus = document.createElement('button'); plus.type = 'button'; plus.className = 'sec-add hl-shop-plus'; plus.innerHTML = BK_PLUS_SVG;
+      plus.setAttribute('aria-label', 'Add to ' + g.shop); plus.setAttribute('aria-expanded', adding ? 'true' : 'false');
+      plus.addEventListener('click', function(){
+        var x = homeReq(r.id) || r;
+        home.shopAdd = adding ? null : { rid: x.id, key: key };
+        var w = box.closest('.hl-wrap, #commitList');
+        if (w){ hrChecklistInto(w, x.id); var inp = w.querySelector('.hl-shop-add-in'); if (inp) inp.focus(); }
+      });
+      head.appendChild(plus);
+    }
+    box.appendChild(head);
+    var rows = document.createElement('div'); rows.className = 'hl-list';
+    g.items.forEach(function(it, idx){ rows.appendChild(hlRow(r, it, editor, g.items, idx)); });
+    box.appendChild(rows);
+    if (editor && adding){
+      var f = document.createElement('div'); f.className = 'hl-shop-add';
+      var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hl-shop-add-in'; inp.maxLength = 4000; inp.enterKeyHint = 'done';
+      inp.placeholder = 'Add to ' + g.shop; inp.setAttribute('aria-label', 'Add to ' + g.shop); inp.value = saDraft || '';
+      inp.addEventListener('keydown', function(e){
+        if (e.key === 'Escape'){ e.preventDefault(); inp.value = ''; inp.blur(); return; }
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        var lines = hbParse(inp.value);
+        if (!lines.length) return;
+        inp.value = '';
+        hrAddItems(homeReq(r.id) || r, lines, g.shop);
+      });
+      // left empty: the field goes (a re-render that replaces it keeps it open)
+      inp.addEventListener('blur', function(){
+        setTimeout(function(){
+          if (!document.body.contains(inp) || inp.value.trim() || document.activeElement === inp) return;
+          home.shopAdd = null;
+          var w = box.closest('.hl-wrap, #commitList');
+          if (w) hrChecklistInto(w, r.id);
+        }, 0);
+      });
+      f.appendChild(inp);
+      box.appendChild(f);
+      if (saFocus) setTimeout(function(){ try { inp.focus(); } catch(e){} }, 0);
+    }
+    return box;
+  }
+  // while editing an item on a standing list: the shop it's under, chosen with one tap
+  function hlShopPicker(r, it, pick){
+    var row = document.createElement('div'); row.className = 'hl-shop-pick'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Shop');
+    var lab = document.createElement('span'); lab.className = 'hl-shop-pick-label'; lab.textContent = 'Shop';
+    row.appendChild(lab);
+    var cur = shopClean(it.shop).toLowerCase();
+    function chip(text, sel, fn){
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'bk-filter-chip' + (sel ? ' sel' : ''); c.textContent = text;
+      c.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      // pressing keeps the item's field focused, so editing doesn't end first
+      c.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+      c.addEventListener('click', fn);
+      row.appendChild(c);
+      return c;
+    }
+    shopsOf(hrItems(r.id), home.shopMem[r.id]).forEach(function(s){ chip(s, s.toLowerCase() === cur, function(){ pick(s); }); });
+    var nb = chip('New shop…', false, function(){
+      var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hl-edit hl-shop-new'; inp.maxLength = 40; inp.enterKeyHint = 'done';
+      inp.placeholder = 'Shop name'; inp.setAttribute('aria-label', 'New shop');
+      row.replaceChild(inp, nb); inp.focus();
+      inp.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); if (shopClean(inp.value)) pick(inp.value); }
+        else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; pick(null); }
+      });
+      inp.addEventListener('blur', function(){ setTimeout(function(){ if (document.body.contains(inp) && shopClean(inp.value)) pick(inp.value); }, 0); });
+    });
+    chip('Any shop', !cur, function(){ pick(''); });
+    return row;
+  }
   function hlRow(r, it, editor, open, idx){
     var row = document.createElement('div'); row.className = 'hl-row' + (it.done ? ' done' : ''); row.dataset.item = it.id;
     var tick = document.createElement('button'); tick.type = 'button'; tick.className = 'commitment-status-dot' + (it.done ? ' completed' : '');
@@ -19704,9 +19901,25 @@
           }
           dIn.addEventListener('change', function(){ if (dIn.value) moveTo(dIn.value); });
           dIn.addEventListener('blur', function(){ setTimeout(function(){ if (!doneEdit && document.activeElement !== inp) commit(); }, 0); });
+          // a standing list: which shop it's under (2026-12-16)
+          if (r.kind === 'list'){
+            tools.insertBefore(hlShopPicker(r, it, pickShop), tools.firstChild);
+            tools.addEventListener('focusout', function(){
+              setTimeout(function(){ if (!doneEdit && document.activeElement !== inp && !tools.contains(document.activeElement)) commit(); }, 0);
+            });
+          }
         }
         var doneEdit = false;
         function commit(){ if (doneEdit) return; doneEdit = true; hrRenameItem(homeReq(r.id) || r, it, inp.value).then(function(){ homeChanged(); }); }
+        // a shop chosen (null: none chosen after all): written at once, and editing ends
+        function pickShop(s){
+          if (doneEdit) return;
+          var text = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+          if (s !== null && text) hrSetItemShop(homeReq(r.id) || r, Object.assign({}, it, { text: text }), s);
+          commit();
+          var a = document.activeElement;
+          if (a && body.contains(a)) a.blur();
+        }
         function moveTo(date){
           if (doneEdit) return; doneEdit = true;
           var text = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 200) || it.text;
@@ -20903,11 +21116,13 @@
       '<div class="ls-acts" id="lsActs"></div>');
     var listEl = sh.querySelector('#lsList'), actsEl = sh.querySelector('#lsActs'), sig = '';
     homeSyncItems(rid);
+    home.shopAdd = null;
+    homeShopsWatch(rid, true);     // where things are bought, while it's open
     function open(){ return document.body.contains(listEl) && !!listEl.closest('.sheet-backdrop.open'); }
     function paint(){
-      if (!open()) return false;
+      if (!open()){ homeShopsWatch(rid, false); return false; }
       var r = homeReq(rid);
-      if (!r){ homeCloseAll(); return false; }
+      if (!r){ homeShopsWatch(rid, false); homeCloseAll(); return false; }
       sh.querySelector('#lsKicker').textContent = r.pinned ? 'Pinned list' : 'List';
       if (!sh.querySelector('#lsRename')) sh.querySelector('#lsTitle').textContent = r.text;
       hrChecklistInto(listEl, rid);

@@ -7,6 +7,7 @@ import { Action, Plan } from './types';
 import { hhmm, timeToMin } from './dates';
 import { actionTime, applyTimeOrder, sortByOrderHint } from './actions';
 import { focusBlockOf, focusBlockPhase } from './focus';
+import { flowDoneSplit, flowEventPast, flowGapPast } from './flowDone';
 
 export const TRAINING_TYPES = ['padel', 'cardio', 'hiit', 'resistance', 'yoga'];
 export const TYPE_LABEL: Record<string, string> = { padel: 'Padel', resistance: 'Strength', cardio: 'Cardio', hiit: 'HIIT', yoga: 'Mobility' };
@@ -87,17 +88,30 @@ export type FlowRow =
   | { kind: 'gap'; key: string; minutes: number }
   | { kind: 'now'; key: string; time: string };
 
-export interface Flow { allDay: CalEvent[]; rows: FlowRow[]; total: number; done: number }
+// gone: with Hide done and past on (core/flowDone.ts), what left the timeline, in the fold's order
+export type DoneRow = Extract<FlowRow, { kind: 'action' | 'training' | 'event' }>;
+export interface Flow { allDay: CalEvent[]; rows: FlowRow[]; total: number; done: number; gone: DoneRow[] }
 
-export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent[], dateStr: string, today: string, now: Date = new Date()): Flow {
-  const items = dayFlowItems(actions, plan, dateStr);
+export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent[], dateStr: string, today: string, now: Date = new Date(),
+  opts: { hideDone?: boolean } = {}): Flow {
+  const all = dayFlowItems(actions, plan, dateStr);
   const isToday = dateStr === today;
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const fmt = (m: number) => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
   const timeOf = (it: FlowItem) => (it.kind === 'action' ? actionTime(it.c) : hhmm(detail(plan, it.type).activityTime));
   const durOf = (it: FlowItem) => Number(it.kind === 'action' ? it.c.durationMin : detail(plan, it.type).durationMin) || 0;
   const doneOf = (it: FlowItem) => (it.kind === 'action' ? it.c.status === 'completed' : !!detail(plan, it.type).completed);
-  const timed = events.filter((e) => !e.allDay);
+  const hideDone = !!opts.hideDone;
+  const split = flowDoneSplit(all, events.filter((e) => !e.allDay), hideDone, doneOf, timeOf, (e) => flowEventPast(e, dateStr, today, nowMin));
+  const items = split.items;
+  const timed = split.events;
+  const itemRow = (it: FlowItem): DoneRow => {
+    const t = timeOf(it), dur = durOf(it);
+    if (it.kind === 'action') return { kind: 'action', key: 'a:' + it.c.id, c: it.c, time: t, dur, done: doneOf(it) };
+    const d = detail(plan, it.type);
+    return { kind: 'training', key: 't:' + it.type, type: it.type, title: d.className ? 'Class · ' + String(d.className) : TYPE_LABEL[it.type] || 'Training',
+      time: t, dur, done: doneOf(it) };
+  };
   const rows: FlowRow[] = [];
   let prevEnd: number | null = null;
   let ci = 0;
@@ -118,7 +132,7 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
   let fbDone = !fb || (isToday && focusBlockPhase(fb, dateStr, today, now) === 'after');
   const pushNow = () => { if (!nowPlaced) { nowPlaced = true; rows.push({ kind: 'now', key: 'now', time: fmt(nowMin) }); } };
   const gapTo = (start: number) => {
-    if (prevEnd != null && start - prevEnd >= 30) rows.push({ kind: 'gap', key: 'gap' + rows.length, minutes: start - prevEnd });
+    if (prevEnd != null && start - prevEnd >= 30 && !(hideDone && flowGapPast(start, dateStr, today, nowMin))) rows.push({ kind: 'gap', key: 'gap' + rows.length, minutes: start - prevEnd });
   };
   // the block is time taken: free time is counted up to it and on from its end
   const pushBlock = () => {
@@ -155,16 +169,12 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
       gapTo(start);
       prevEnd = dur ? Math.max(start + dur, prevEnd && prevEnd > start ? prevEnd : 0) : null;
     } else prevEnd = null;
-    if (it.kind === 'action') rows.push({ kind: 'action', key: 'a:' + it.c.id, c: it.c, time: t, dur, done: doneOf(it) });
-    else {
-      const d = detail(plan, it.type);
-      rows.push({ kind: 'training', key: 't:' + it.type, type: it.type, title: d.className ? 'Class · ' + String(d.className) : TYPE_LABEL[it.type] || 'Training',
-        time: t, dur, done: doneOf(it) });
-    }
+    rows.push(itemRow(it));
   });
   if (nowAt === items.length && (ci >= timed.length || timeToMin(timed[ci].start as string) > nowMin)) pushNow();
   pushEventsUntil(null);
   if (isToday && nowAt === items.length) pushNow();
   if (!fbDone) pushBlock();
-  return { allDay: events.filter((e) => e.allDay), rows, total: items.length, done: items.filter(doneOf).length };
+  const gone: DoneRow[] = split.gone.map((g) => (g.kind === 'item' ? itemRow(g.it) : { kind: 'event', key: 'e:' + g.e.id, e: g.e }));
+  return { allDay: events.filter((e) => e.allDay), rows, total: all.length, done: all.filter(doneOf).length, gone };
 }

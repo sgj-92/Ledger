@@ -23,7 +23,7 @@ export interface HomeReq {
 }
 export interface HomeItem {
   id: string; text: string; done: boolean; order: number; createdByUid?: string; createdAt?: string; doneByUid?: string | null; doneAt?: string | null;
-  updatedByUid?: string; updatedAt?: string; starred?: boolean; carriedFrom?: string | null; repeatId?: string;
+  updatedByUid?: string; updatedAt?: string; starred?: boolean; carriedFrom?: string | null; repeatId?: string; shop?: string | null;
 }
 export interface HomeEntry { id?: string; type: string; actorUid: string; text?: string | null; at: Date; metadata?: Record<string, unknown> }
 export interface Schedule { freq: string; days?: number[]; monthDay?: number; every?: number; startDate?: string; endDate?: string | null; time?: string | null }
