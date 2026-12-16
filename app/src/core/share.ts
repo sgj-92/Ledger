@@ -470,7 +470,7 @@ export interface HandoffWorld extends ShareWorld { backlogCount: number; lifeCon
 const QC_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
 const handoffCategory = (c: Action) => (QC_LABEL[String(c.category || '')] ? ' [' + QC_LABEL[String(c.category)] + ']' : '');
 const STATUS_LABEL: Record<string, string> = { partial: 'Partially done', disrupted: 'Disrupted', not_done: 'Not done' };
-const DAY_STATUS_LABEL: Record<string, string> = { completed: 'Completed', partial: 'Partially completed', disrupted: 'Disrupted', unknown: 'Unknown' };
+const DAY_STATUS_LABEL: Record<string, string> = { completed: 'Completed', partial: 'Partially completed', disrupted: 'Disrupted', minimum: 'Minimum day', unknown: 'Unknown' };
 function handoffActionLine(c: Action, goals: Record<string, string>): string {
   let line = c.title + handoffCategory(c);
   const extras: string[] = [];

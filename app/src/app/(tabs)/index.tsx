@@ -170,14 +170,12 @@ export default function Today() {
                 </Pressable>
               )}
             />
-            {loaded && !minOpen.length && !minDone.length ? (
-              <View style={s.empty}>
-                <Text style={T.sub}>No minimums set yet.</Text>
-                <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600', marginTop: S[2] }}>Set them in Settings</Text></Pressable>
-              </View>
-            ) : null}
+            {loaded && !minOpen.length && !minDone.length ? <Text style={[T.sub, { marginTop: S[2] }]}>Nothing committed for today yet.</Text> : null}
             {minOpen.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} focused={focusId === c.id} sj={sjBits(c, sjRecs)} />)}
             {minDone.map((c) => <ActionRow key={c.id} c={c} onTick={onTick} sj={sjBits(c, sjRecs)} />)}
+            <Pressable accessibilityRole="button" onPress={() => router.push('/minimum?by=today')} hitSlop={8} style={s.change}>
+              <Text style={{ color: C.gold, fontWeight: '600' }}>Change today’s minimum</Text>
+            </Pressable>
             <EverythingElse count={restCount} open={elseOpen} onToggle={() => setElseOpen(!elseOpen)}>
               <SprintEntry sp={sp} />
         {fb && fbPhase !== 'after' ? (
@@ -290,6 +288,7 @@ export default function Today() {
 }
 
 const s = StyleSheet.create({
+  change: { minHeight: 44, justifyContent: 'center' },
   fill: { flex: 1, backgroundColor: C.bg },
   scroll: { paddingHorizontal: S[4], paddingBottom: 120 },
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: S[4], paddingBottom: S[4] },

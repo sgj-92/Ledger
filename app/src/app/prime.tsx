@@ -104,12 +104,12 @@ export default function Prime() {
 
         <Text style={[T.label, { marginBottom: S[2] }]}>How’s today?</Text>
         <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel="How’s today?">
-          <Chip title="Normal" on={md.choice === false} onPress={() => { if (md.choice !== false) md.set(false, 'prime').catch(() => say('Couldn’t save that. Try again.')); }} />
-          <Chip title="Minimum" on={md.choice === true} onPress={() => { if (!md.on) md.set(true, 'prime').catch(() => say('Couldn’t save that. Try again.')); }} />
+          <Chip title="Normal" on={md.choice === false} onPress={() => { if (md.choice !== false) md.off('prime').catch(() => say('Couldn’t save that. Try again.')); }} />
+          <Chip title="Minimum" on={md.choice === true} onPress={() => { if (!md.on) router.push('/minimum?by=prime'); }} />
         </View>
         {md.on ? (
           <Text style={[T.sub, { marginBottom: S[4] }]}>
-            {md.minimums.length ? 'Just the minimum today. One is enough.' : 'Just the minimum today. Set your minimums in Settings › Minimum day.'}
+            Just the minimum today. One is enough.
           </Text>
         ) : <View style={{ height: S[3] }} />}
 
@@ -120,7 +120,7 @@ export default function Prime() {
           onSubmitEditing={() => { if (draft != null) patchPrime({ intention: draft.trim() }); }}
         />
 
-        {md.on && minActs.length ? (
+        {md.on ? (
           <>
             <SectionHead label="Minimum" value="One is enough" />
             {minActs.map((c) => (
@@ -129,6 +129,9 @@ export default function Prime() {
                 <View style={s.rowMain}><Text style={[T.body, c.status === 'completed' && { color: C.text2 }]}>{c.title}</Text></View>
               </View>
             ))}
+            <Pressable accessibilityRole="button" onPress={() => router.push('/minimum?by=prime')} hitSlop={8} style={s.change}>
+              <Text style={{ color: C.gold, fontWeight: '600' }}>Change today’s minimum</Text>
+            </Pressable>
           </>
         ) : null}
         {md.on ? (
@@ -234,5 +237,6 @@ const s = StyleSheet.create({
   mark: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.4, borderColor: C.line2, alignItems: 'center', justifyContent: 'center' },
   small: { color: C.gold, fontWeight: '600', fontSize: 15, paddingHorizontal: 4 },
   chev: { color: C.text3, fontSize: 18, lineHeight: 20, width: 14, textAlign: 'center', marginLeft: S[2] },
+  change: { minHeight: 44, justifyContent: 'center' },
   choice: { flexDirection: 'row', gap: S[2], marginBottom: S[2] },
 });

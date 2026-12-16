@@ -146,7 +146,7 @@ export function plannedOf(plan: Plan | null, daySessions: Sess[]): { chips: Plan
   return { chips, roadblocks: rb };
 }
 
-export const DAY_STATUS_LABEL: Record<string, string> = { completed: 'Completed', partial: 'Partially completed', disrupted: 'Disrupted', unknown: 'Unknown' };
+export const DAY_STATUS_LABEL: Record<string, string> = { completed: 'Completed', partial: 'Partially completed', disrupted: 'Disrupted', minimum: 'Minimum day', unknown: 'Unknown' };
 const timeOf = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
 // "Skipped in Catch-up", "Marked **Completed**", "Closed at **21:40**"; null when nothing to say
 export function outcomeOf(st: DayStatus | undefined): { lead: string; strong: string } | null {

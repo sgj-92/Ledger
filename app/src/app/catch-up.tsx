@@ -30,12 +30,14 @@ import {
   reviewMoveTarget, shortDayLabel, skipPatch, timeLabel,
 } from '../core/catchup';
 import type { Action, Plan } from '../core/types';
+import { DAY_STATUS_MINIMUM, DAY_STATUS_MINIMUM_LABEL, minimumPreselect } from '../core/minimum';
 
 type Opt = { value: string; label: string };
 const TRAINING_OPTS: Opt[] = [{ value: 'logged', label: 'Logged' }, { value: 'none', label: 'Didn\'t train' }, { value: 'unknown', label: 'Unknown' }];
 const NUTRITION_OPTS: Opt[] = [{ value: 'in_progress', label: 'In progress' }, { value: 'closed', label: 'Closed' }, { value: 'unknown', label: 'Unknown' }];
 const STATUS_OPTS: Opt[] = [
-  { value: 'completed', label: 'Completed' }, { value: 'partial', label: 'Partially completed' }, { value: 'disrupted', label: 'Disrupted' }, { value: 'unknown', label: 'Unknown' },
+  { value: 'completed', label: 'Completed' }, { value: 'partial', label: 'Partially completed' }, { value: 'disrupted', label: 'Disrupted' },
+  { value: DAY_STATUS_MINIMUM, label: DAY_STATUS_MINIMUM_LABEL }, { value: 'unknown', label: 'Unknown' },
 ];
 const categoryLabel = (k: unknown) => (categoryOf(String(k || '')) || { label: 'Other' }).label;
 
@@ -97,7 +99,7 @@ function Day(props: DayProps) {
 function Review({ date, today, rec, recs, pending, sessions, actions, lifeContext, onNext, tell, toggle, moveTo, say, findAction, openAction, plan }: DayProps & { plan: Plan | null }) {
   const snap = catchUpSnapshot(date, rec, plan, actions, sessions);
   // local answers, committed on save; seeded from the day record as it is when the day opens
-  const [ans, setAns] = useState<Answers>(() => ({ status: snap.status, notes: snap.notes, trainingState: snap.trainingState, nutritionState: snap.nutritionState }));
+  const [ans, setAns] = useState<Answers>(() => ({ status: minimumPreselect(snap.status, plan) as Answers['status'], notes: snap.notes, trainingState: snap.trainingState, nutritionState: snap.nutritionState }));
   const answers: Answers = { ...ans, trainingState: liveTraining(snap, ans.trainingState), nutritionState: liveNutrition(snap, ans.nutritionState) };
   const [picking, setPicking] = useState(false);
 

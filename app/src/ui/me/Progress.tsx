@@ -15,6 +15,8 @@ import { useCzData } from '../../data/challengeData';
 import { CzChallenge, challengeTodayLine } from '../../core/challenges';
 import { useOpenAction } from '../openAction';
 import { SectionHead } from '../parts';
+import { useShowedUp } from '../../data/minimum';
+import { SHOWED_UP_LOOKBACK, SHOWED_UP_NOTE } from '../../core/minimum';
 import { C, S, T } from '../theme';
 import type { MeGo } from './nav';
 import { Card, Dot, MeHeader, Segments, ms } from './parts';
@@ -85,6 +87,8 @@ export function MeProgress({ switcher, jump, onGo }: { switcher: React.ReactNode
       <SectionHead label="Last 7 days" value={dateRangeLabel(days7[0], days7[6])} />
       <Last7 days={l7} today={today} onGo={onGo} />
 
+      <ShowedUpCard />
+
       <SectionHead label="Training frequency" value={freq.label} />
       <Card>
         <Segments items={PERIODS} value={period} onChange={setPeriod} />
@@ -145,6 +149,32 @@ export function MeProgress({ switcher, jump, onGo }: { switcher: React.ReactNode
 }
 
 // ---- Your goals: every active goal, year goals with their 90-day goals under them ----
+// Minimum day's evidence-only count (core/minimum.ts); shown once a minimum is set
+function ShowedUpCard() {
+  const su = useShowedUp();
+  if (!su.r) return null;
+  const r = su.r;
+  const stat = (label: string, v: string) => (
+    <View style={{ flex: 1 }} accessible accessibilityLabel={label + ': ' + v}>
+      <Text style={[T.h2, { color: C.text }]}>{v}</Text>
+      <Text style={T.meta}>{label}</Text>
+    </View>
+  );
+  return (
+    <>
+      <SectionHead label="Showed up" />
+      <Card>
+        <View style={{ flexDirection: 'row', gap: S[3] }}>
+          {stat('Days running', r.capped ? SHOWED_UP_LOOKBACK + '+' : String(r.run))}
+          {stat('Longest run', String(r.longest))}
+          {stat('Minimum days · 30 days', String(r.minimumDays30))}
+        </View>
+        <Text style={[T.meta, { marginTop: S[3] }]}>{SHOWED_UP_NOTE}</Text>
+      </Card>
+    </>
+  );
+}
+
 function goalList(ctx: GoalCtx): { g: GoalRec; child: boolean }[] {
   const act = activeGoals(ctx.goals), ord = byGoalOrder(ctx.today), list: { g: GoalRec; child: boolean }[] = [];
   ['business', 'personal', null].forEach((area) => {

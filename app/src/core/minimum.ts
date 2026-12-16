@@ -3,12 +3,14 @@
 // "How's today?", and a minimum day (ledger_plans/<date>.minimumDay) makes one Action per minimum
 // and folds the rest of Today away, moving nothing. "Showed up" counts the days at least one
 // minimum was met, only from what was recorded: a logged session, a ticked Action, a sweep done.
+// Settings' minimums are defaults: turning a day to Minimum asks "What will you commit to today?",
+// prefilled from them, plus one free "Anything else" line, and the day keeps its own (minimumDay.items).
 // The same rules as index.html's minimum-day block (minimumsOf, minimumAreaMet, showedUpRun …).
 
 import type { Action, Plan, Presets, RoutineItem } from './types';
 import { addDays } from './dates';
 
-export type MinimumArea = 'training' | 'food' | 'comms' | 'work' | 'home';
+export type MinimumArea = 'training' | 'food' | 'comms' | 'work' | 'home' | 'other';
 export interface MinimumAreaDef { key: MinimumArea; label: string; placeholder: string; category: string }
 
 export const MINIMUM_AREAS: MinimumAreaDef[] = [
@@ -18,6 +20,10 @@ export const MINIMUM_AREAS: MinimumAreaDef[] = [
   { key: 'work', label: 'Work', placeholder: 'e.g. 15 min on the key task', category: 'work' },
   { key: 'home', label: 'Home & family', placeholder: 'e.g. one thing for the house', category: 'family' },
 ];
+// the day's free line: met only by its Action being ticked
+export const MINIMUM_OTHER: MinimumAreaDef = { key: 'other', label: 'Anything else', placeholder: 'e.g. two sets per muscle group', category: 'personal' };
+// the day's step lists every area and the free line; Settings lists MINIMUM_AREAS only
+export const MINIMUM_DAY_AREAS: MinimumAreaDef[] = [...MINIMUM_AREAS, MINIMUM_OTHER];
 export const MINIMUM_TEXT_MAX = 80;
 export const SHOWED_UP_LOOKBACK = 365;
 // training sessions that count (the Calendar's training kinds, and the older names)
@@ -49,7 +55,8 @@ export function minimumsWith(presets: Presets | null | undefined, area: MinimumA
 }
 
 // ---- the day ----
-export interface MinimumDayRec { on?: boolean; at?: string; by?: 'prime' | 'today' }
+export type MinimumItems = Partial<Record<MinimumArea, string>>;
+export interface MinimumDayRec { on?: boolean; at?: string; by?: 'prime' | 'today'; items?: MinimumItems }
 export const minimumDayOf = (plan: Plan | null | undefined): MinimumDayRec | null =>
   (plan && plan.minimumDay && typeof plan.minimumDay === 'object' ? plan.minimumDay as MinimumDayRec : null);
 export const isMinimumDay = (plan: Plan | null | undefined): boolean => !!(minimumDayOf(plan) && minimumDayOf(plan)!.on);
@@ -60,6 +67,65 @@ export function minimumDayChoice(plan: Plan | null | undefined): boolean | null 
 }
 export function minimumDayValue(on: boolean, by: 'prime' | 'today', nowIso: string): MinimumDayRec {
   return on ? { on: true, at: nowIso, by } : { on: false, at: nowIso, by };
+}
+
+// the day's items, cleaned: known areas, trimmed, capped, empty ones left out
+export function minimumItemsClean(items: Record<string, unknown> | null | undefined): MinimumItems {
+  const out: MinimumItems = {};
+  if (!items || typeof items !== 'object') return out;
+  MINIMUM_DAY_AREAS.forEach((a) => {
+    const v = items[a.key];
+    const t = typeof v === 'string' ? v.trim().slice(0, MINIMUM_TEXT_MAX) : '';
+    if (t) out[a.key] = t;
+  });
+  return out;
+}
+// the items as minimums, in the step's order
+export function minimumsFromItems(items: MinimumItems | null | undefined): Minimum[] {
+  const clean = minimumItemsClean(items as Record<string, unknown>);
+  return MINIMUM_DAY_AREAS.filter((a) => clean[a.key]).map((a) => ({ area: a.key, label: a.label, text: clean[a.key] as string, category: a.category }));
+}
+// the minimums a day holds: its own items once it's a minimum day with them, else the defaults
+export function minimumsForDay(plan: Plan | null | undefined, presets: Presets | null | undefined): Minimum[] {
+  const r = minimumDayOf(plan);
+  if (r && r.on && r.items && typeof r.items === 'object') return minimumsFromItems(r.items);
+  return minimumsOf(presets);
+}
+// the step's fields: the day's own texts while it's on, else each area's Settings default ('' if none)
+export function minimumDraft(plan: Plan | null | undefined, presets: Presets | null | undefined): Record<MinimumArea, string> {
+  const out = {} as Record<MinimumArea, string>;
+  const from = isMinimumDay(plan) ? minimumsForDay(plan, presets) : minimumsOf(presets);
+  MINIMUM_DAY_AREAS.forEach((a) => { out[a.key] = ''; });
+  from.forEach((m) => { out[m.area] = m.text; });
+  return out;
+}
+// Commit: the plan's minimumDay, built on what's there (first at/by kept when changing)
+export function minimumDayCommit(existing: MinimumDayRec | null | undefined, items: MinimumItems, by: 'prime' | 'today', nowIso: string): MinimumDayRec {
+  const was = existing && existing.on ? existing : null;
+  return { ...(existing || {}), on: true, at: was && was.at ? was.at : nowIso, by: was && was.by ? was.by : by, items: minimumItemsClean(items as Record<string, unknown>) };
+}
+// what Commit does to the day's minimum Actions: make the newly filled, rename the changed, remove
+// the cleared — a ticked one is evidence and is never renamed or removed
+export function minimumChanges(dateStr: string, items: MinimumItems, actions: Action[], nowIso: string): {
+  make: { id: string; record: Omit<Action, 'id'> }[]; rename: { id: string; title: string }[]; remove: string[];
+} {
+  const want = minimumsFromItems(items);
+  const byId: Record<string, Action> = {};
+  actions.forEach((c) => { if (c.date === dateStr && isMinimumAction(c)) byId[c.id] = c; });
+  const make: { id: string; record: Omit<Action, 'id'> }[] = [], rename: { id: string; title: string }[] = [], remove: string[] = [];
+  const keep = new Set<string>();
+  want.forEach((m) => {
+    const x = minimumAction(dateStr, m, nowIso);
+    keep.add(x.id);
+    const have = byId[x.id];
+    const title = m.text.slice(0, 200);
+    if (!have) make.push(x);
+    else if (have.status !== 'completed' && have.title !== title) rename.push({ id: x.id, title });
+  });
+  Object.keys(byId).forEach((id) => {
+    if (!keep.has(id) && id.startsWith('minimum-' + dateStr + '-') && byId[id].status !== 'completed') remove.push(id);
+  });
+  return { make, rename, remove };
 }
 
 export const minimumActionId = (dateStr: string, area: MinimumArea | string): string => 'minimum-' + dateStr + '-' + area;
@@ -75,11 +141,6 @@ export function minimumAction(dateStr: string, m: Minimum, nowIso: string): { id
     },
   };
 }
-// turning it on: the minimums' Actions not already there
-export function minimumActionsToMake(dateStr: string, minimums: Minimum[], existing: Action[], nowIso: string): { id: string; record: Omit<Action, 'id'> }[] {
-  const have = new Set(existing.map((c) => c.id));
-  return minimums.map((m) => minimumAction(dateStr, m, nowIso)).filter((x) => !have.has(x.id));
-}
 // turning it off: only the day's minimum Actions not done (done ones are evidence and stay)
 export function minimumActionsToRemove(dateStr: string, actions: Action[]): Action[] {
   return actions.filter((c) => c.date === dateStr && isMinimumAction(c) && c.status !== 'completed' && c.id.startsWith('minimum-' + dateStr + '-'));
@@ -87,7 +148,8 @@ export function minimumActionsToRemove(dateStr: string, actions: Action[]): Acti
 
 // ---- evidence ----
 interface DayFacts { types: Set<string>; doneCats: Set<string>; doneMin: Set<string>; swept: boolean }
-export interface MinimumIndex { days: Record<string, DayFacts>; minimumDays: Set<string> }
+// dayMinimums: a minimum day's own minimums (from its plan's items), which count that day
+export interface MinimumIndex { days: Record<string, DayFacts>; minimumDays: Set<string>; dayMinimums: Record<string, Minimum[]> }
 
 export interface MinimumSources {
   actions: Action[];
@@ -111,14 +173,19 @@ export function minimumIndex(src: MinimumSources): MinimumIndex {
   });
   src.sessions.forEach((x) => { if (x && typeof x.date === 'string' && x.type) day(x.date).types.add(String(x.type)); });
   const minimumDays = new Set<string>();
+  const dayMinimums: Record<string, Minimum[]> = {};
   Object.keys(src.plans).forEach((d) => {
     const p = src.plans[d];
     if (!p) return;
     const sw = p.sweep as { sweptAt?: unknown } | undefined;
     if (sw && sw.sweptAt) day(d).swept = true;
-    if (isMinimumDay(p)) minimumDays.add(d);
+    if (isMinimumDay(p)) {
+      minimumDays.add(d);
+      const it = (p.minimumDay as MinimumDayRec).items;
+      if (it && typeof it === 'object') dayMinimums[d] = minimumsFromItems(it);
+    }
   });
-  return { days, minimumDays };
+  return { days, minimumDays, dayMinimums };
 }
 
 // one area met on a date, by the record alone
@@ -126,6 +193,7 @@ export function minimumAreaMet(area: MinimumArea, dateStr: string, idx: MinimumI
   const f = idx.days[dateStr];
   if (!f) return false;
   if (f.doneMin.has(area)) return true;
+  if (area === 'other') return false;
   if (area === 'training') return MINIMUM_TRAINING_TYPES.some((t) => f.types.has(t));
   if (area === 'food') return f.types.has('nutrition');
   if (area === 'comms' && f.swept) return true;
@@ -134,22 +202,30 @@ export function minimumAreaMet(area: MinimumArea, dateStr: string, idx: MinimumI
 }
 export const minimumsMet = (minimums: Minimum[], dateStr: string, idx: MinimumIndex): Minimum[] =>
   minimums.filter((m) => minimumAreaMet(m.area, dateStr, idx));
-// at least one minimum (of those set now) met that day — any day, minimum or normal
-export const showedUpOn = (minimums: Minimum[], dateStr: string, idx: MinimumIndex): boolean =>
-  minimums.some((m) => minimumAreaMet(m.area, dateStr, idx));
+// the minimums that count on a date: that day's own when it set them, else the defaults
+export const minimumsOn = (defaults: Minimum[], dateStr: string, idx: MinimumIndex): Minimum[] =>
+  idx.dayMinimums[dateStr] || defaults;
+// at least one of that day's minimums met — any day, minimum or normal. A ticked minimum Action
+// always counts, even if its area was cleared from the day's minimum after it was ticked.
+export function showedUpOn(defaults: Minimum[], dateStr: string, idx: MinimumIndex): boolean {
+  const f = idx.days[dateStr];
+  if (f && f.doneMin.size) return true;
+  return minimumsOn(defaults, dateStr, idx).some((m) => minimumAreaMet(m.area, dateStr, idx));
+}
 
 export interface ShowedUp { run: number; today: boolean; longest: number; minimumDays30: number; capped: boolean }
 
 // the run: consecutive days met, ending today if today is met, else yesterday (today not yet
 // met never ends it); at most a year back. Longest run and minimum days in the last 30 too.
 export function showedUpRun(today: string, minimums: Minimum[], idx: MinimumIndex): ShowedUp {
+  const any = minimums.length > 0 || Object.keys(idx.dayMinimums).some((k) => idx.dayMinimums[k].length > 0);
   const met = (d: string) => showedUpOn(minimums, d, idx);
-  const todayMet = minimums.length ? met(today) : false;
+  const todayMet = any ? met(today) : false;
   let run = 0, d = todayMet ? today : addDays(today, -1);
   const stop = addDays(today, -SHOWED_UP_LOOKBACK);
-  if (minimums.length) while (d > stop && met(d)) { run++; d = addDays(d, -1); }
+  if (any) while (d > stop && met(d)) { run++; d = addDays(d, -1); }
   let longest = 0, cur = 0;
-  if (minimums.length) {
+  if (any) {
     for (let i = SHOWED_UP_LOOKBACK - 1; i >= 0; i--) {
       if (met(addDays(today, -i))) { cur++; if (cur > longest) longest = cur; } else if (i > 0) cur = 0;
     }

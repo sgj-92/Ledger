@@ -1,7 +1,9 @@
-// Minimum day on Today (core/minimum.ts): the run of days showed up, the Minimum day switch, and
+// Minimum day on Today (core/minimum.ts): the run of days showed up, the Minimum day switch (on opens
+// "What will you commit to today?"), and
 // the fold that keeps the rest of the day out of the way on a minimum day, untouched.
 import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
 import { useMinimumDay, useShowedUp } from '../data/minimum';
 import { useStore } from '../data/store';
@@ -11,8 +13,11 @@ export function MinimumBar() {
   const { say } = useStore();
   const md = useMinimumDay();
   const su = useShowedUp();
-  if (!md.minimums.length && !md.on) return null;
-  const flip = (v: boolean) => { md.set(v, 'today').catch(() => say('Couldn’t save that. Try again.')); };
+  // on asks for today's minimum first (the step commits); off folds nothing away any more
+  const flip = (v: boolean) => {
+    if (v) router.push('/minimum?by=today');
+    else md.off('today').catch(() => say('Couldn’t save that. Try again.'));
+  };
   return (
     <View style={st.wrap}>
       {su.line ? (

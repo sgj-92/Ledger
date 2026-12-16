@@ -23,7 +23,7 @@ import {
 } from '../../core/calendar';
 import { uniqueActions } from '../../core/sj';
 
-const STATUS_RING: Record<string, string> = { completed: C.good, partial: C.text3, disrupted: C.danger };
+const STATUS_RING: Record<string, string> = { completed: C.good, partial: C.text3, disrupted: C.danger, minimum: C.gold2 };   // a minimum day is calm, never a failure
 
 export function MeCalendar({ switcher, jump }: { switcher: React.ReactNode; jump?: MeGo | null; onGo: (g: MeGo) => void }) {
   const { today, presets, actions: todays } = useStore();

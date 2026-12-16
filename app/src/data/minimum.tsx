@@ -9,8 +9,9 @@ import * as fb from './firebase';
 import { MinimumPast, readMinimumPast } from './minimumReads';
 import { addDays } from '../core/dates';
 import {
-  isMinimumDay, Minimum, minimumActionsToMake, minimumActionsToRemove, minimumDayChoice, minimumDayValue, minimumIndex, minimumsOf,
-  SHOWED_UP_LOOKBACK, ShowedUp, showedUpLine, showedUpRun,
+  isMinimumDay, Minimum, MinimumArea, minimumActionsToRemove, minimumChanges, minimumDayChoice, minimumDayCommit, minimumDayOf,
+  minimumDayValue, minimumDraft, MinimumItems, minimumIndex, minimumsForDay, minimumsOf, minimumsOn, SHOWED_UP_LOOKBACK, ShowedUp,
+  showedUpLine, showedUpRun,
 } from '../core/minimum';
 
 let cache: { key: string; p: Promise<MinimumPast> } | null = null;
@@ -28,7 +29,7 @@ export interface ShowedUpState { minimums: Minimum[]; r: ShowedUp | null; line: 
 export function useShowedUp(): ShowedUpState {
   const { gate, today, actions, sessions, plan, plans, presets } = useStore();
   const minimums = useMemo(() => minimumsOf(presets), [presets]);
-  const want = gate === 'ready' && minimums.length > 0;
+  const want = gate === 'ready' && (minimums.length > 0 || isMinimumDay(plan));
   const [got, setGot] = useState<{ key: string; v: MinimumPast } | null>(null);
   useEffect(() => {
     if (!want) return;
@@ -44,23 +45,42 @@ export function useShowedUp(): ShowedUpState {
       sessions: [...sessions, ...p.sessions],
       plans: { ...p.plans, ...plans, ...(plan ? { [today]: plan } : {}) },
     });
-    return showedUpRun(today, minimums, idx);
+    return { run: showedUpRun(today, minimums, idx), todays: minimumsOn(minimums, today, idx) };
   }, [want, p, actions, sessions, plans, plan, today, minimums]);
-  return { minimums, r, line: r ? showedUpLine(minimums, r) : null, ready: !want || !!r };
+  // the line speaks for today's minimums (the day's own on a minimum day, else the defaults)
+  return { minimums, r: r ? r.run : null, line: r ? showedUpLine(r.todays, r.run) : null, ready: !want || !!r };
 }
 
-export function useMinimumDay(): { on: boolean; choice: boolean | null; minimums: Minimum[]; set: (on: boolean, by: 'prime' | 'today') => Promise<void> } {
+export interface MinimumDayState {
+  on: boolean; choice: boolean | null;
+  minimums: Minimum[];                        // the Settings defaults
+  todays: Minimum[];                          // the day's own once it's a minimum day, else the defaults
+  draft: Record<MinimumArea, string>;         // the step's fields
+  by: 'prime' | 'today' | null;
+  commit: (items: MinimumItems, by: 'prime' | 'today') => Promise<void>;
+  off: (by: 'prime' | 'today') => Promise<void>;
+}
+
+export function useMinimumDay(): MinimumDayState {
   const { today, plan, actions, presets, savePlanField } = useStore();
   const minimums = useMemo(() => minimumsOf(presets), [presets]);
-  const set = useCallback(async (on: boolean, by: 'prime' | 'today') => {
+  const todays = useMemo(() => minimumsForDay(plan, presets), [plan, presets]);
+  const draft = useMemo(() => minimumDraft(plan, presets), [plan, presets]);
+  // Commit: the plan first (so Today folds at once), then the Actions from the day's texts
+  const commit = useCallback(async (items: MinimumItems, by: 'prime' | 'today') => {
     const t = new Date().toISOString();
-    if (on) {
-      await savePlanField('minimumDay', minimumDayValue(true, by, t));
-      for (const x of minimumActionsToMake(today, minimums, actions, t)) await fb.setAction(x.id, x.record);
-    } else {
-      for (const c of minimumActionsToRemove(today, actions)) await fb.deleteAction(c.id);
-      await savePlanField('minimumDay', minimumDayValue(false, by, t));
-    }
-  }, [today, minimums, actions, savePlanField]);
-  return { on: isMinimumDay(plan), choice: minimumDayChoice(plan), minimums, set };
+    await savePlanField('minimumDay', minimumDayCommit(minimumDayOf(plan), items, by, t));
+    const ch = minimumChanges(today, items, actions, t);
+    for (const x of ch.make) await fb.setAction(x.id, x.record);
+    for (const x of ch.rename) await fb.patchAction(x.id, { title: x.title });
+    for (const id of ch.remove) await fb.deleteAction(id);
+  }, [today, plan, actions, savePlanField]);
+  // Normal: only the minimum Actions not ticked go; the day's texts stay on the record
+  const off = useCallback(async (by: 'prime' | 'today') => {
+    const t = new Date().toISOString();
+    for (const c of minimumActionsToRemove(today, actions)) await fb.deleteAction(c.id);
+    await savePlanField('minimumDay', { ...(minimumDayOf(plan) || {}), ...minimumDayValue(false, by, t) });
+  }, [today, plan, actions, savePlanField]);
+  const rec = minimumDayOf(plan);
+  return { on: isMinimumDay(plan), choice: minimumDayChoice(plan), minimums, todays, draft, by: rec && rec.by ? rec.by : null, commit, off };
 }
