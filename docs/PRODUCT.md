@@ -185,6 +185,10 @@ Today is the centre of the product. Everything else supports it.
   from Flow for its day: it leaves the timeline and its free time and waits in Hidden events at
   the foot of Flow, untouched in the calendar itself. One occurrence at a time (each occurrence
   is its own event in Ledger's calendar data).
+- **Hide done and past** (2026-12-16). A quiet switch at the very foot of Flow, kept per device:
+  when it's on, done items and events that have ended leave the timeline (with free time that has
+  passed) for a collapsed "Done and past" section above Hidden events. The day's order and its
+  "N of M done" count are unchanged; all-day events stay.
 - **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
   today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
   one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'

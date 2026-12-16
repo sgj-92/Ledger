@@ -3955,6 +3955,12 @@
   }
   .flow-wd svg { width: 12px; height: 12px; display: block; }
   .flow-hidden { margin-top: var(--sp-6); }
+  .flow-donepast-list { margin-top: var(--sp-2); }
+  .flow-donepast + .flow-hidden { margin-top: var(--sp-4); }
+  /* Hide done and past: a quiet word at the very foot of Flow */
+  .flow-foot-toggle { display: block; margin: var(--sp-6) auto 0; min-height: 44px; padding: 0 8px; background: none; border: none; cursor: pointer;
+    font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--text-3); letter-spacing: 0.01em; }
+  .flow-foot-toggle:active { opacity: 0.6; }
   .flow-hidden-head { cursor: pointer; list-style: none; min-height: 44px; margin: 0; }
   .flow-hidden-head::-webkit-details-marker { display: none; }
   .flow-hidden-head::after { content: '\203A'; color: var(--text-3); font-size: 16px; transition: transform 0.15s; }
@@ -10181,6 +10187,7 @@
   var actionsDoneOpen = lsGet(ACTIONS_DONE_OPEN_KEY, '0') === '1';
   var flowHideDone = lsGet(FLOW_HIDE_DONE_KEY, '0') === '1';
   var flowHiddenOpen = false;      // the Hidden events fold, for this visit only
+  var flowDonePastOpen = false;    // the Done and past fold, for this visit only
   // Flow's Select mode, for this screen only: { date, keys: { flowKey: true } } or null
   var flowSel = null;
   // Reordering what is shown never moves what is not: the shown ids, in their new order,
@@ -10758,6 +10765,37 @@
     var det = plan && plan.trainingDetails && plan.trainingDetails[item.type];
     return !!(det && det.completed);
   }
+  // Hide done and past (2026-12-16, Shaun): a quiet switch at the foot of Flow, kept on this
+  // device. When it's on, what's done and the events that have ended leave the timeline for a
+  // "Done and past" fold at the foot; the day's order and its count are untouched. A past day's
+  // timed events have all ended, a future day's none; all-day events always stay. Mirrored by
+  // app/src/core/flowDone.ts.
+  function flowWhenRel(dateStr, today){ return dateStr < today ? 'past' : dateStr > today ? 'future' : 'today'; }
+  function flowEventPast(e, dateStr, today, nowMin){
+    if (!e || e.allDay) return false;
+    var rel = flowWhenRel(dateStr, today);
+    if (rel !== 'today') return rel === 'past';
+    var st = timeToMin(e.start);
+    return st + calDur(e) <= nowMin;
+  }
+  // free time that ended before now
+  function flowGapPast(endMin, dateStr, today, nowMin){
+    var rel = flowWhenRel(dateStr, today);
+    return rel === 'past' || (rel === 'today' && endMin <= nowMin);
+  }
+  // what stays on the timeline and what goes to the fold, in the fold's order: by time, then the
+  // untimed done ones in the day's order
+  function flowDoneSplit(items, timedEvents, on, isDone, timeOf, isPast){
+    if (!on) return { items: items, events: timedEvents, gone: [] };
+    var gone = [];
+    var keep = items.filter(function(it){ if (isDone(it)){ gone.push({ kind: 'item', it: it, t: timeOf(it) || null }); return false; } return true; });
+    var evs = timedEvents.filter(function(e){ if (isPast(e)){ gone.push({ kind: 'event', e: e, t: e.start }); return false; } return true; });
+    var timed = gone.filter(function(g){ return !!g.t; }), untimed = gone.filter(function(g){ return !g.t; });
+    timed = timed.map(function(g, i){ return { g: g, i: i }; }).sort(function(a, b){
+      return a.g.t < b.g.t ? -1 : a.g.t > b.g.t ? 1 : a.i - b.i;
+    }).map(function(x){ return x.g; });
+    return { items: keep, events: evs, gone: timed.concat(untimed) };
+  }
   // Save a flow as references. If it moved actions past each other, actionOrder follows,
   // so the day has one relative order of actions; moving training changes only the flow.
   function saveDayFlow(dateStr, keys){
@@ -10774,12 +10812,22 @@
     if (flowIds.join('|') !== current.join('|')) patch.actionOrder = flowIds;
     savePlanForDate(dateStr, Object.assign({}, plan, patch));
   }
+  // the steps Move up / Move down go through: with Hide done and past on, only what's on the
+  // timeline (a step never swaps with something out of sight); a row in the fold steps as before
+  function flowStepKeys(dateStr, key){
+    var items = flowItemsWithSprints(dateStr), all = items.map(flowKey);
+    if (!flowHideDone) return all;
+    var plan = getPlanForDate(dateStr);
+    var vis = items.filter(function(it){ return !flowItemDone(it, plan); }).map(flowKey);
+    return vis.indexOf(key) > -1 ? vis : all;
+  }
   function moveFlowItem(dateStr, key, dir){
-    var keys = flowItemsWithSprints(dateStr).map(flowKey);
+    var all = flowItemsWithSprints(dateStr).map(flowKey);
+    var keys = flowStepKeys(dateStr, key).slice();
     var i = keys.indexOf(key), j = i + dir;
     if (i < 0 || j < 0 || j >= keys.length) return;
     keys[i] = keys[j]; keys[j] = key;
-    saveDayFlow(dateStr, keys);
+    saveDayFlow(dateStr, mergeSubsetOrder(all, keys));
   }
   function flowTrainingMeta(type, plan){
     var det = (plan && plan.trainingDetails && plan.trainingDetails[type]) || {};
@@ -10795,11 +10843,17 @@
     var plan = getPlanForDate(dateStr);
     var items = flowItemsWithSprints(dateStr);
     var done = items.filter(function(it){ return flowItemDone(it, plan); }).length;
-    // Hide completed: completed Actions leave the visible timeline only. The flow itself is
-    // unchanged, so they come back in their own places; the count still covers everything.
-    var doneActs = items.filter(function(it){ return it.kind === 'action' && it.c.status === 'completed'; }).length;
-    var hideDone = flowHideDone && doneActs > 0;
-    var shown = hideDone ? items.filter(function(it){ return !(it.kind === 'action' && it.c.status === 'completed'); }) : items;
+    // Hide done and past: what's done, and the events that have ended, leave the timeline for
+    // the fold at the foot. The flow itself is unchanged, so they come back in their own places;
+    // the count still covers everything.
+    var hideDone = flowHideDone;
+    var today = todayStr();
+    var nowMinAll = new Date().getHours() * 60 + new Date().getMinutes();
+    var calEvsAll = calShownEventsFor(dateStr);   // the same objects the rows look up by index
+    var split = flowDoneSplit(items, calEvsAll.filter(function(e){ return !e.allDay; }), hideDone,
+      function(it){ return flowItemDone(it, plan); }, itemTime,   // itemTime is declared below (hoisted)
+      function(e){ return flowEventPast(e, dateStr, today, nowMinAll); });
+    var shown = split.items;
     // Select: pick several, then move them together. A new day starts with nothing picked.
     if (flowSel && flowSel.date !== dateStr) flowSel = null;
     var selecting = !!flowSel;
@@ -10895,7 +10949,9 @@
     var parts = [], prevEnd = null;
     // the calendar's events (2026-12-11): all-day ones above the line, timed ones on it in
     // their places; read only, and never part of the Flow's order
-    var calEvs = calShownEventsFor(dateStr), calHid = calHiddenEventsFor(dateStr), calTimed = calEvs.filter(function(e){ return !e.allDay; }), calAllDay = calEvs.filter(function(e){ return e.allDay; });
+    var calEvs = calEvsAll, calHid = calHiddenEventsFor(dateStr), calTimed = calEvs.filter(function(e){ return !e.allDay; }), calAllDay = calEvs.filter(function(e){ return e.allDay; });
+    calTimed = split.events;
+    function gapOk(endMin){ return !(hideDone && flowGapPast(endMin, dateStr, today, nowMinAll)); }
     var ci = 0, nowPlaced = false;
     if (isToday && nowAt === -1 && calTimed.length) nowAt = shown.length;     // only events have times: now sits among them
     function calRowHtml(e){
@@ -10915,7 +10971,7 @@
         if (fbDue && !(nowDue && timeToMin(fbF.time) > nowMin)) pushFb();
         if (nowDue) pushNow();
         if (!fbDone && st >= timeToMin(fbF.time)) pushFb();
-        if (prevEnd != null && st - prevEnd >= 30){
+        if (prevEnd != null && st - prevEnd >= 30 && gapOk(st)){
           parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
             '<span class="tl-gap-text">' + fmtDuration(st - prevEnd) + ' free</span></div>');
         }
@@ -10928,7 +10984,7 @@
     // the block is time taken: free time is counted up to it and on from its end
     function pushFb(){
       var bs = timeToMin(fbF.time);
-      if (prevEnd != null && bs - prevEnd >= 30){
+      if (prevEnd != null && bs - prevEnd >= 30 && gapOk(bs)){
         parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
           '<span class="tl-gap-text">' + fmtDuration(bs - prevEnd) + ' free</span></div>');
       }
@@ -10947,7 +11003,7 @@
       if (i === nowAt) pushNow();
       if (t){
         var start = timeToMin(t);
-        if (prevEnd != null && start - prevEnd >= 30){
+        if (prevEnd != null && start - prevEnd >= 30 && gapOk(start)){
           parts.push('<div class="tl-gap"><span class="tl-time"></span><span class="tl-rail"></span>' +
             '<span class="tl-gap-text">' + fmtDuration(start - prevEnd) + ' free</span></div>');
         }
@@ -10973,13 +11029,10 @@
       '<div class="sec-head flow-head"><span class="sec-label">' + (isToday ? 'Today’s flow' : 'Flow') + '</span>' +
         '<span class="sec-rule"></span>' +
         (items.length ? '<span class="sec-value">' + done + ' of ' + items.length + ' done</span>' : '') + '</div>' +
-      ((doneActs && !selecting) || pickableN > 1 || selecting
+      (pickableN > 1 || selecting
         ? '<div class="flow-tools">' +
-            (pickableN > 1 || selecting
-              ? '<button type="button" class="flow-done-toggle" id="flowSelectToggle" aria-pressed="' + (selecting ? 'true' : 'false') + '">' +
-                  (selecting ? 'Done' : 'Select') + '</button>' : '') +
-            (doneActs && !selecting ? '<button type="button" class="flow-done-toggle" id="flowDoneToggle" aria-pressed="' + (hideDone ? 'true' : 'false') + '">' +
-              (hideDone ? 'Show completed · ' + doneActs : 'Hide completed') + '</button>' : '') +
+            '<button type="button" class="flow-done-toggle" id="flowSelectToggle" aria-pressed="' + (selecting ? 'true' : 'false') + '">' +
+              (selecting ? 'Done' : 'Select') + '</button>' +
           '</div>' : '') +
       (selecting ? '<p class="flow-sel-hint">Tap to choose. Hold one to drag them together, or tap After this on an event.</p>' : '') +
       '<p class="flow-intention" id="flowIntention" hidden></p>' +
@@ -10988,7 +11041,9 @@
         ? '<div class="tl-list sort-list" id="flowList">' + parts.join('') + '</div>'
         : items.length
           ? '<div class="flow-empty"><p>Everything here is done.</p></div>'
-          : '<div class="flow-empty"><p>Nothing in the day yet.</p></div>') +
+          : split.gone.length
+            ? '<div class="flow-empty"><p>Nothing left on the timeline.</p></div>'
+            : '<div class="flow-empty"><p>Nothing in the day yet.</p></div>') +
       (selecting
         ? '<div class="flow-selbar" id="flowSelBar" role="toolbar" aria-label="Move the chosen items">' +
             '<span class="fsb-count" aria-live="polite">' + (selKeys.length ? selKeys.length + ' chosen' : 'Choose items') + '</span>' +
@@ -11006,6 +11061,12 @@
           : '<button type="button" class="dpa-add-btn quiet" id="flowOpenOverview">Open Overview</button>') +
       '</div>' +
       (wdReady ? '<button type="button" class="flow-wd" id="flowWindDown">Evening Wind-down ready' + UI_ICON.arrowRight + '</button>' : '') +
+      (split.gone.length
+        ? '<details class="flow-hidden flow-donepast"' + (flowDonePastOpen ? ' open' : '') + ' id="flowDonePast"><summary class="sec-head flow-hidden-head">' +
+            '<span class="sec-label">Done and past · ' + split.gone.length + '</span><span class="sec-rule"></span></summary>' +
+            '<div class="tl-list flow-donepast-list">' + split.gone.map(function(g){ return g.kind === 'item' ? rowHtml(g.it) : calRowHtml(g.e); }).join('') + '</div>' +
+          '</details>'
+        : '') +
       (calHid.length
         ? '<details class="flow-hidden"' + (flowHiddenOpen ? ' open' : '') + ' id="flowHidden"><summary class="sec-head flow-hidden-head">' +
             '<span class="sec-label">Hidden events · ' + calHid.length + '</span><span class="sec-rule"></span></summary>' +
@@ -11013,6 +11074,10 @@
               return '<button type="button" class="flow-hidden-row" data-cal-hid="' + i + '"><span class="tl-time" data-cal-hid-when="' + i + '"></span>' +
                 '<span class="flow-hidden-main"><span class="tl-title" data-cal-hid-title="' + i + '"></span><span class="tl-meta" data-cal-hid-meta="' + i + '"></span></span></button>';
             }).join('') + '</details>'
+        : '') +
+      (items.length || calEvs.length
+        ? '<button type="button" class="flow-foot-toggle" id="flowDoneToggle" aria-pressed="' + (hideDone ? 'true' : 'false') + '">' +
+            (hideDone ? 'Show done and past in the timeline' : 'Hide done and past') + '</button>'
         : '') +
     '</div>';
 
@@ -11047,6 +11112,8 @@
     });
     var hidSec = document.getElementById('flowHidden');
     if (hidSec) hidSec.addEventListener('toggle', function(){ flowHiddenOpen = hidSec.open; });
+    var dpSec = document.getElementById('flowDonePast');
+    if (dpSec) dpSec.addEventListener('toggle', function(){ flowDonePastOpen = dpSec.open; });
     var fbBand = document.getElementById('flowFocusBlock');
     if (fbBand){
       var fbA = focusBlockAction(fbF);
@@ -11056,7 +11123,7 @@
     }
 
     // user text is written as text
-    shown.forEach(function(it){
+    shown.concat(split.gone.filter(function(g){ return g.kind === 'item'; }).map(function(g){ return g.it; })).forEach(function(it){
       var key = flowKey(it);
       var t = wrap.querySelector('[data-flow-title="' + key + '"]');
       var m = wrap.querySelector('[data-flow-meta="' + key + '"]');
@@ -11172,6 +11239,7 @@
     var doneToggle = document.getElementById('flowDoneToggle');
     if (doneToggle) doneToggle.addEventListener('click', function(){
       flowHideDone = !hideDone;
+      if (flowHideDone) flowDonePastOpen = false;
       lsSet(FLOW_HIDE_DONE_KEY, flowHideDone ? '1' : '0');
       renderFlow();
       var t = document.getElementById('flowDoneToggle'); if (t) try { t.focus(); } catch(e){}
@@ -11307,7 +11375,7 @@
   function openFlowItemSheet(dateStr, key, openItem){
     editingId = null;
     activeSheetRefresh = null;
-    var keys = flowItemsWithSprints(dateStr).map(flowKey);
+    var keys = flowStepKeys(dateStr, key);
     var i = keys.indexOf(key);
     if (i < 0) return;
     var isAction = key.charAt(0) === 'a';

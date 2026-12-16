@@ -14,10 +14,11 @@ import * as fb from '../data/firebase';
 import { useStore } from '../data/store';
 import { Action } from '../core/types';
 import { categoryOf } from '../core/actions';
-import { calWhen, dayFlowItems, Flow, FlowRow, TYPE_LABEL } from '../core/flow';
+import { calWhen, dayFlowItems, DoneRow, Flow, FlowRow, TYPE_LABEL } from '../core/flow';
+import { flowStepKeys } from '../core/flowDone';
 import {
   dayFlowPatch, dropOrder, flowDraggable, flowItemDone, flowItemTime, flowKey, flowLeftAbove, flowSelNextActs, flowSelectable,
-  moveFlowGroupAfter, moveFlowItem, moveRestAfter,
+  mergeSubsetOrder, moveFlowGroupAfter, moveFlowItem, moveRestAfter,
 } from '../core/flowMove';
 import { addDays, fmtDuration, timeRangeLabel } from '../core/dates';
 import { choose } from './choose';
@@ -97,10 +98,11 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
   }
 
   // the non-drag way to move one, and a way in to it (the web's ⋯ sheet)
+  // with Hide done and past on, a step is among what's on the timeline, never into the fold
   async function step(key: string, dir: -1 | 1) {
-    const keys = moveFlowItem(allKeys, key, dir);
-    if (!keys) return;
-    await save(keys);
+    const moved = moveFlowItem(flowStepKeys(allKeys, rowKeys, key), key, dir);
+    if (!moved) return;
+    await save(mergeSubsetOrder(allKeys, moved));
     AccessibilityInfo.announceForAccessibility(dir < 0 ? 'Moved up' : 'Moved down');
   }
   async function more(key: string) {
@@ -109,7 +111,8 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     const title = titleOf(key);
     const openLabel = it.kind === 'action' ? 'Open action' : 'Log ' + title;
     const at = flowItemTime(it, plan);
-    const i = allKeys.indexOf(key);
+    const stepKeys = flowStepKeys(allKeys, rowKeys, key);
+    const i = stepKeys.indexOf(key);
     if (at) {
       const left = flowLeftAbove(items, key).length;
       const opts = left ? ['Move what’s left after this (' + plural(left, 'Action') + ')', openLabel] : [openLabel];
@@ -123,7 +126,7 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
     }
     const opts: { label: string; run: () => void }[] = [];
     if (i > 0) opts.push({ label: 'Move up', run: () => { step(key, -1); } });
-    if (i < allKeys.length - 1) opts.push({ label: 'Move down', run: () => { step(key, 1); } });
+    if (i < stepKeys.length - 1) opts.push({ label: 'Move down', run: () => { step(key, 1); } });
     opts.push({ label: openLabel, run: () => openKey(key) });
     const p = await choose(title, opts.map((o) => o.label));
     if (p >= 0) opts[p].run();
@@ -214,7 +217,7 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
           ))}
         </View>
       ) : null}
-      {flow.total || timedEvents ? (
+      {rowKeys.length || timedEvents ? (
         <View>
           {flow.rows.map((r) => {
             const it = r.kind === 'action' || r.kind === 'training' ? byKey[r.key] : null;
@@ -240,6 +243,10 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
           })}
           {dropLineY != null ? <View pointerEvents="none" style={[s.dropLine, { top: dropLineY - 1 }]} /> : null}
         </View>
+      ) : flow.total || flow.gone.length ? (
+        <View style={s.empty}>
+          <Text style={T.sub}>{flow.total ? 'Everything here is done.' : 'Nothing left on the timeline.'}</Text>
+        </View>
       ) : (
         <View style={s.empty}>
           <Text style={T.sub}>Nothing in the day yet.</Text>
@@ -249,6 +256,44 @@ export function FlowView({ flow, intention, actions, focusId, onTick, onDragChan
         </View>
       )}
     </View>
+  );
+}
+
+// The foot of Flow with Hide done and past on (core/flowDone.ts): what left the timeline, folded
+// until opened, each row as it was on the line: done ones still reopen, events open their sheet.
+// A row here isn't moved, so it has no ⋯.
+export function DonePastFold({ rows, actions, focusId, onTick }: {
+  rows: DoneRow[]; actions: Action[]; focusId: string | null; onTick: (c: Action) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return null;
+  const none = () => {};
+  return (
+    <View style={{ marginTop: S[6] }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={s.foldHead} hitSlop={6}>
+        <Text style={T.label}>{'Done and past · ' + rows.length}</Text>
+        <View style={s.foldRule} />
+        <Text style={{ color: C.text3, fontSize: 16 }}>{open ? '⌃' : '›'}</Text>
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: S[2] }}>
+          {rows.map((r) => (
+            <Row key={r.key} r={r} actions={actions} focusId={focusId} onTick={onTick}
+              selecting={false} pickable={false} picked={false} canAfter={false} onPick={none} onAfter={none} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// The switch, a quiet word at the very foot of Flow; this phone remembers it
+export function HideDoneToggle({ on, onPress }: { on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel="Hide done and past"
+      onPress={onPress} style={({ pressed }) => [s.footToggle, pressed && { opacity: 0.6 }]}>
+      <Text style={s.footToggleText}>{on ? 'Show done and past in the timeline' : 'Hide done and past'}</Text>
+    </Pressable>
   );
 }
 
@@ -305,7 +350,7 @@ function Handle({ hold, onTap, children }: { hold: Hold; onTap: () => void; chil
 function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfter, onPick, onAfter, onMore, onStep, hold }: {
   r: FlowRow; actions: Action[]; focusId: string | null; onTick: (c: Action) => void;
   selecting: boolean; pickable: boolean; picked: boolean; canAfter: boolean;
-  onPick: () => void; onAfter: () => void; onMore: () => void; onStep?: (dir: -1 | 1) => void; hold?: Hold;
+  onPick: () => void; onAfter: () => void; onMore?: () => void; onStep?: (dir: -1 | 1) => void; hold?: Hold;
 }) {
   const openAction = useOpenAction();
   if (r.kind === 'now') {
@@ -413,9 +458,11 @@ function Row({ r, actions, focusId, onTick, selecting, pickable, picked, canAfte
         </View>
       ) : (
         <>
-          <Pressable accessibilityRole="button" accessibilityLabel={'Move or open ' + title} onPress={onMore} hitSlop={6} style={s.more}>
-            <Text style={s.moreText}>⋯</Text>
-          </Pressable>
+          {onMore ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={'Move or open ' + title} onPress={onMore} hitSlop={6} style={s.more}>
+              <Text style={s.moreText}>⋯</Text>
+            </Pressable>
+          ) : <View style={s.more} />}
           <View style={{ paddingTop: 10 }}>
             {isAction
               ? <Tick done={r.done} onPress={() => onTick(r.c)} label={(r.done ? 'Reopen ' : 'Complete ') + title} />
@@ -468,4 +515,8 @@ const s = StyleSheet.create({
   pickMark: { color: '#fff', fontSize: 15, fontWeight: '700' },
   after: { minHeight: 30, paddingHorizontal: 10, borderRadius: 15, justifyContent: 'center', backgroundColor: C.goldSoft },
   afterText: { color: C.gold, fontSize: 13, fontWeight: '600' },
+  foldHead: { flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 44 },
+  foldRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.line },
+  footToggle: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: S[3], marginTop: S[5] },
+  footToggleText: { fontSize: 12, fontWeight: '500', color: C.text3, letterSpacing: 0.1 },
 });
