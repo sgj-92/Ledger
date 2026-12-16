@@ -19,6 +19,7 @@ import { weekOf } from '../../core/sheet';
 import { TYPE_LABEL } from '../../core/flow';
 import { planMeals } from '../../core/meals';
 import { nutritionShown, planReadiness } from '../../core/training';
+import { calShownEvents } from '../../core/hiddenEvents';
 import {
   AreaGoal, calLine, daySummary, dayNumLabel, dowLabel, outcomeGroups, outcomeMeta, relativeWeekLabel, startsOnOf, weekDays,
   weekOutcomes, WeekOutcome, weekRangeLabel,
@@ -129,7 +130,7 @@ export default function PlanTab() {
 
         <View style={{ marginTop: S[6] }}>
           {days.map((d) => (
-            <DayRow key={d} date={d} today={today} plan={plans[d] || null} acts={acts.filter((c) => c.date === d)} events={cal[d] || []} />
+            <DayRow key={d} date={d} today={today} plan={plans[d] || null} acts={acts.filter((c) => c.date === d)} events={calShownEvents(cal[d] || [], plans[d] || null)} />
           ))}
         </View>
 

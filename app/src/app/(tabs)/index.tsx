@@ -18,6 +18,8 @@ import { focusActive, focusBlockLeft, focusBlockOf, focusBlockPhase, focusLeftMs
 import { primeState, progressLabel } from '../../core/prime';
 import { buildFlow } from '../../core/flow';
 import { FlowView } from '../../ui/Flow';
+import { HiddenEvents } from '../../ui/HiddenEvents';
+import { calHiddenEvents, calShownEvents } from '../../core/hiddenEvents';
 import { Health } from '../../ui/Health';
 import { WindDownCard } from '../../ui/WindDownCard';
 import { DayUtils, ShareFoot } from '../../ui/DayUtils';
@@ -58,7 +60,8 @@ export default function Today() {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);
   // the line moves on with the minute, not the second
-  const flow = useMemo(() => buildFlow(actions, plan, events, today, today, new Date(minute * 60000)), [actions, plan, events, today, minute]);
+  const flow = useMemo(() => buildFlow(actions, plan, calShownEvents(events, plan), today, today, new Date(minute * 60000)), [actions, plan, events, today, minute]);
+  const hiddenEvs = useMemo(() => calHiddenEvents(events, plan), [events, plan]);
   const fb = focusBlockOf(plan);
   const fbPhase = fb ? focusBlockPhase(fb, today, today, new Date(now)) : null;
   const fbAction = fb && fb.actionId ? actions.find((c) => c.id === fb.actionId) || null : null;
@@ -127,6 +130,7 @@ export default function Today() {
             <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick}
               focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
             <WindDownCard flow now={now} />
+            <HiddenEvents events={hiddenEvs} />
             </>
           )
         ) : (
