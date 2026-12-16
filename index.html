@@ -5942,6 +5942,18 @@
     box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .set-row.on .ls-switch { background: var(--gold); }
   .set-row.on .ls-switch::after { transform: translateX(16px); }
+  /* Let people know (2026-12-16): tell chosen people at Home the list is updated */
+  .ls-notify { margin-bottom: var(--sp-3); }
+  .ls-notify-go .set-row-label { font-weight: 600; }
+  .ls-notify-go svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--gold); }
+  .ls-notify-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+  .ls-notify-title { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--text); }
+  .ls-notify-sum { margin: 3px 0 0; font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ls-notify-note { display: block; width: calc(100% - 28px); margin: 12px 14px 0; min-height: 44px; font: inherit; font-size: 15px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px; }
+  .ls-notify-btns { display: flex; align-items: center; gap: 12px; padding: 12px 14px 14px; }
+  .ls-notify-btns .btn-primary { width: auto; flex: 1; margin: 0; }
+  .ls-notify-btns .btn-link { flex-shrink: 0; margin: 0; padding: 10px 4px; }
   .ls-rename { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 4px 8px; }
   .ln-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); }
   .hl-done-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
@@ -21110,6 +21122,42 @@
     });
     setTimeout(function(){ try { name.focus(); } catch(e){} }, 60);
   }
+  // ---- Let people know: who can be told, and what's left (the server works it out the same way) ----
+  var LIST_NOTIFY_PICK_KEY = 'ledger_list_notify_pick';
+  var LN_BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
+  // everyone else at Home who can see the list: admins, the people in it, or all when it's Home's
+  function listNotifyPeople(r){
+    var me = homeMe();
+    return homeActiveMembers().filter(function(m){
+      return m.uid !== me && (m.role === 'admin' || (r.participants || []).indexOf(m.uid) > -1 || r.visibility === 'home');
+    }).sort(function(a, b){ return String(a.displayName || '').localeCompare(String(b.displayName || '')); });
+  }
+  function listNotifySaved(){
+    try { var v = JSON.parse(lsGet(LIST_NOTIFY_PICK_KEY, '[]')); return Array.isArray(v) ? v.filter(function(x){ return typeof x === 'string'; }) : []; }
+    catch(e){ return []; }
+  }
+  // "4 to buy · Aldi 2, Tesco 1, Any shop 1": open items, shops by count, Any shop last
+  function listNotifySummary(rid){
+    var shops = {}, left = 0;
+    hrItems(rid).forEach(function(it){
+      if (it.done === true || !it.text) return;
+      left++;
+      var name = typeof it.shop === 'string' ? it.shop.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+      var k = name.toLowerCase();
+      if (!shops[k]) shops[k] = { name: name || 'Any shop', n: 0, any: !name };
+      shops[k].n++;
+    });
+    if (!left) return 'Nothing left to buy';
+    var keys = Object.keys(shops);
+    var by = keys.map(function(k){ return shops[k]; }).filter(function(x){ return !x.any || keys.length > 1; })
+      .sort(function(a, b){ return ((a.any ? 1 : 0) - (b.any ? 1 : 0)) || (b.n - a.n) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+    var parts = by.length && !(by.length === 1 && by[0].any) ? ' · ' + by.slice(0, 4).map(function(x){ return x.name + ' ' + x.n; }).join(', ') : '';
+    return left + ' to buy' + parts;
+  }
+  function listNotifyNames(names){
+    if (names.length < 2) return names.join('');
+    return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
   // a list, open: what's on it, add, tick, clear; an admin pins, renames, and (whoever
   // made it) removes it
   function openListSheet(rid){
@@ -21131,9 +21179,10 @@
       sh.querySelector('#lsKicker').textContent = r.pinned ? 'Pinned list' : 'List';
       if (!sh.querySelector('#lsRename')) sh.querySelector('#lsTitle').textContent = r.text;
       hrChecklistInto(listEl, rid);
+      lnPaint(r);
       var mine = r.createdByUid === homeMe(), s2 = [r.pinned, homeIsAdmin(), mine, r.text].join('|');
       if (s2 !== sig){
-        sig = s2; actsEl.innerHTML = '';
+        sig = s2; adminEl.innerHTML = '';
         if (homeIsAdmin()){
           var card = document.createElement('div'); card.className = 'set-card';
           card.innerHTML = '<button type="button" class="set-row" id="lsPin" role="switch"><span class="set-row-label">Pinned to the top of Home</span><span class="ls-switch" aria-hidden="true"></span></button>' +
@@ -21149,10 +21198,99 @@
             if (!x || !cfOk(this, 'Remove “' + x.text + '”?\n\nEverything on it goes too.', { yes: 'Remove' })) return;
             hrDelete(x).then(function(){ homeCloseAll(); showPinToast('List removed', false, CHECK_SVG); }).catch(hrFail('remove it'));
           });
-          actsEl.appendChild(card);
+          adminEl.appendChild(card);
         }
       }
       return true;
+    }
+    // ---- Let people know (2026-12-16, Shaun): the people the sender ticks hear the list is
+    // updated — what's left, by shop (the server reads it from the list), and a note. Each
+    // person's last pick is remembered on this device. ----
+    var notifyEl = document.createElement('div'), adminEl = document.createElement('div');
+    notifyEl.className = 'ls-notify';
+    actsEl.appendChild(notifyEl); actsEl.appendChild(adminEl);
+    var ln = { open: false, pick: null, key: '', sending: false };
+    function lnPaint(r){
+      var people = listNotifyPeople(r), key = people.map(function(m){ return m.uid + ':' + (m.displayName || ''); }).join(',');
+      if (!people.length){ if (notifyEl.firstChild) notifyEl.innerHTML = ''; ln.open = false; ln.key = ''; return; }
+      if (!ln.open){
+        if (ln.key === 'closed') return;
+        ln.key = 'closed'; notifyEl.innerHTML = '';
+        var card = document.createElement('div'); card.className = 'set-card';
+        card.innerHTML = '<button type="button" class="set-row ls-notify-go" id="lsNotifyGo">' + LN_BELL_SVG + '<span class="set-row-label">Let people know</span></button>';
+        card.querySelector('#lsNotifyGo').addEventListener('click', function(){ ln.open = true; ln.key = ''; ln.pick = null; var x = homeReq(rid); if (x) lnPaint(x); var n = notifyEl.querySelector('.ls-notify-note'); if (n) try { n.focus({ preventScroll: true }); } catch(e){} });
+        notifyEl.appendChild(card);
+        return;
+      }
+      if (key !== ln.key){
+        ln.key = key;
+        var offered = people.map(function(m){ return m.uid; });
+        if (!ln.pick){
+          var saved = listNotifySaved().filter(function(u){ return offered.indexOf(u) > -1; });
+          ln.pick = saved.length ? saved : offered.slice();
+        } else ln.pick = ln.pick.filter(function(u){ return offered.indexOf(u) > -1; });
+        var keepNote = notifyEl.querySelector('.ls-notify-note');
+        var noteVal = keepNote ? keepNote.value : '';
+        notifyEl.innerHTML = '';
+        var panel = document.createElement('div'); panel.className = 'set-card'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-labelledby', 'lsNotifyTitle');
+        panel.innerHTML = '<div class="ls-notify-head"><p class="ls-notify-title" id="lsNotifyTitle">Let people know</p><p class="ls-notify-sum" id="lsNotifySum"></p></div>' +
+          '<div class="ls-notify-people"></div>' +
+          '<input type="text" class="ls-notify-note" maxlength="200" placeholder="Add a note (optional)" aria-label="Add a note (optional)" enterkeyhint="send">' +
+          '<div class="ls-notify-btns"><button type="button" class="btn-primary" id="lsNotifySend">Send</button><button type="button" class="btn-link" id="lsNotifyCancel">Cancel</button></div>';
+        var list = panel.querySelector('.ls-notify-people');
+        people.forEach(function(m){
+          var row = document.createElement('button'); row.type = 'button'; row.className = 'set-row'; row.setAttribute('role', 'switch'); row.setAttribute('data-ln-uid', m.uid);
+          var lab = document.createElement('span'); lab.className = 'set-row-label'; lab.textContent = m.displayName || 'Someone';
+          var sw = document.createElement('span'); sw.className = 'ls-switch'; sw.setAttribute('aria-hidden', 'true');
+          row.appendChild(lab); row.appendChild(sw);
+          row.addEventListener('click', function(){
+            var i = ln.pick.indexOf(m.uid);
+            if (i > -1) ln.pick.splice(i, 1); else ln.pick.push(m.uid);
+            lnMarks();
+          });
+          list.appendChild(row);
+        });
+        var note = panel.querySelector('.ls-notify-note');
+        note.value = noteVal;
+        note.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); lnSend(); } });
+        panel.querySelector('#lsNotifySend').addEventListener('click', lnSend);
+        panel.querySelector('#lsNotifyCancel').addEventListener('click', function(){ ln.open = false; ln.key = ''; ln.pick = null; var x = homeReq(rid); if (x) lnPaint(x); });
+        notifyEl.appendChild(panel);
+        lnMarks();
+      }
+      var sum = notifyEl.querySelector('#lsNotifySum');
+      if (sum) sum.textContent = listNotifySummary(rid);
+    }
+    function lnMarks(){
+      Array.prototype.forEach.call(notifyEl.querySelectorAll('[data-ln-uid]'), function(row){
+        var on = ln.pick.indexOf(row.getAttribute('data-ln-uid')) > -1;
+        row.classList.toggle('on', on); row.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var send = notifyEl.querySelector('#lsNotifySend');
+      if (send) send.disabled = ln.sending || !ln.pick.length;
+    }
+    function lnSend(){
+      var r = homeReq(rid);
+      if (!r || ln.sending || !ln.pick || !ln.pick.length) return;
+      if (!dbRef || !homeOn()){ showPinToast('Couldn’t send — check your connection.', true); return; }
+      var people = listNotifyPeople(r), offered = people.map(function(m){ return m.uid; });
+      var to = ln.pick.filter(function(u){ return offered.indexOf(u) > -1; });
+      if (!to.length) return;
+      var noteEl = notifyEl.querySelector('.ls-notify-note');
+      var note = noteEl ? noteEl.value.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      ln.sending = true; lnMarks();
+      // only the entry, not the list's summary: anyone who can see a list may add a comment
+      // to it, but only some may touch the list itself. The server reads it and sends the push.
+      homeRef(r.id).collection('updates').doc().set(hrEntry('comment', note || 'Updated the list', { kind: 'list_notify', notify: to, note: !!note })).then(function(){
+        lsSet(LIST_NOTIFY_PICK_KEY, JSON.stringify(to));
+        ln.sending = false; ln.open = false; ln.key = ''; ln.pick = null;
+        var x = homeReq(rid); if (x) lnPaint(x);
+        showPinToast('Sent to ' + listNotifyNames(to.map(homeNameOf)), false, CHECK_SVG);
+      }).catch(function(e){
+        console.error('home list notify failed', e);
+        ln.sending = false; lnMarks();
+        showPinToast('Couldn’t send — check your connection.', true);
+      });
     }
     function rename(){
       var r = homeReq(rid), t = sh.querySelector('#lsTitle');

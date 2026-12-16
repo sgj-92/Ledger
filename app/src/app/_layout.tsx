@@ -42,6 +42,7 @@ export default function Layout() {
             <Stack.Screen name="home-request" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="home-new" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="home-list" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="home-list-notify" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="home-daily" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="home-meals" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="home-ongoing" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />

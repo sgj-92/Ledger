@@ -65,3 +65,56 @@ export function memoryDoc(text: string, shop: string, me: string, nowIso: string
   return { text: String(text).slice(0, 200), shop: cleanShop(shop), updatedByUid: me, updatedAt: nowIso };
 }
 export const shopCount = (n: number) => n + ' left';
+
+// ---- "Let people know" (2026-12-16, Shaun): a standing list's update, sent to the people its
+// sender ticks. The server reads the list itself for the notification (functions/push.js);
+// this summary is what the sender sees first, built the same way.
+
+// what's left on the list, by shop: "4 to buy · Aldi 2, Tesco 1, Any shop 1", or "Nothing left
+// to buy". Shops merge whatever their case (the first spelling seen); "Any shop" is named only
+// beside other shops, and goes last; the rest by count, most first, then A–Z; four at most.
+export function listSummary(items: { text?: string; done?: boolean; shop?: string | null }[]): { left: number; text: string } {
+  const shops: Record<string, { name: string; n: number; any: boolean }> = {};
+  let left = 0;
+  items.forEach((it) => {
+    if (it.done === true || !it.text) return;
+    left++;
+    const v = shopOf(it) || '';
+    const k = v.toLowerCase();
+    if (!shops[k]) shops[k] = { name: v || 'Any shop', n: 0, any: !v };
+    shops[k].n++;
+  });
+  if (!left) return { left, text: 'Nothing left to buy' };
+  const keys = Object.keys(shops);
+  const by = keys.map((k) => shops[k]).filter((x) => !x.any || keys.length > 1)
+    .sort((a, b) => (Number(a.any) - Number(b.any)) || (b.n - a.n) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { left, text: left + ' to buy' + (by.length ? ' · ' + by.slice(0, 4).map((x) => x.name + ' ' + x.n).join(', ') : '') };
+}
+
+// who can be told: everyone else still at Home who can see the list (an admin, someone in it, or
+// anyone when it's shared with Home), as the server checks again
+export function notifyPeople(
+  members: { uid: string; role: string; status: string; displayName?: string }[],
+  r: { participants?: string[]; visibility?: string },
+  me: string,
+): { uid: string; name: string }[] {
+  return members
+    .filter((m) => m.status === 'active' && m.uid !== me && (m.role === 'admin' || (r.participants || []).includes(m.uid) || r.visibility === 'home'))
+    .map((m) => ({ uid: m.uid, name: String(m.displayName || 'Someone') }));
+}
+// who's ticked when it opens: their last choice, of those still offered; the first time, everyone
+export function startPick(offered: string[], saved: string[] | null): string[] {
+  if (!Array.isArray(saved)) return offered.slice();
+  return offered.filter((u) => saved.includes(u));
+}
+// "Abi", "Abi and Shaun", "Abi, Magda and Shaun"
+export function joinNames(names: string[]): string {
+  return names.length <= 1 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+export const NOTIFY_PICK_KEY = 'ledger_list_notify_pick';
+// the update the server sends from: a comment on the list, with whom to tell. A note, if typed,
+// is its text; otherwise "Updated the list" (a comment needs some text)
+export function notifyEntry(uids: string[], note: string): { text: string; metadata: { kind: 'list_notify'; notify: string[]; note: boolean } } {
+  const n = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { text: n || 'Updated the list', metadata: { kind: 'list_notify', notify: uids.slice(0, 20), note: !!n } };
+}

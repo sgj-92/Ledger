@@ -1,12 +1,12 @@
 // Shops on a standing list at Home (index.html setItemShop, addWithShopMemory): an item's shop and
 // the list's memory of it, ledger_home_requests/<rid>/shops/<key>. Each write sends exactly the
 // keys its rule in firestore.rules allows, as me; core/homeShops.ts builds them.
-import { collection, doc, onSnapshot, writeBatch } from '@react-native-firebase/firestore';
+import { collection, doc, onSnapshot, serverTimestamp, setDoc, writeBatch } from '@react-native-firebase/firestore';
 
 import { db, queued } from './firebase';
 import { itemDoc } from '../core/home';
 import type { ShopMemory } from '../core/homeShops';
-import { cleanShop, memoryDoc, shopForNew, shopKey, shopPatch } from '../core/homeShops';
+import { cleanShop, memoryDoc, notifyEntry, shopForNew, shopKey, shopPatch } from '../core/homeShops';
 
 type Stop = () => void;
 const REQ = 'ledger_home_requests';
@@ -40,4 +40,12 @@ export function addListItems(rid: string, me: string, lines: string[], top: numb
     if (shop && k) b.set(doc(db(), REQ, rid, 'shops', k), memoryDoc(t, shop, me, now));
   });
   return queued(b.commit());
+}
+
+// "Let people know": a comment on the list naming whom to tell; the server sends the notification
+// to those of them still at Home who can see the list (functions/push.js). Only the entry: the
+// list itself isn't changed.
+export function notifyList(rid: string, me: string, uids: string[], note: string): Promise<void> {
+  const e = notifyEntry(uids, note);
+  return queued(setDoc(doc(collection(db(), REQ, rid, 'updates')), { type: 'comment', actorUid: me, text: e.text, createdAt: serverTimestamp(), metadata: e.metadata }));
 }

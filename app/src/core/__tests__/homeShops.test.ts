@@ -1,5 +1,5 @@
 import type { HomeItem } from '../home';
-import { cleanShop, groupByShop, isGrouped, memoryDoc, shopForNew, shopKey, shopOf, shopPatch, shopsOf } from '../homeShops';
+import { cleanShop, groupByShop, isGrouped, joinNames, listSummary, memoryDoc, notifyEntry, notifyPeople, shopForNew, shopKey, shopOf, shopPatch, shopsOf, startPick } from '../homeShops';
 
 const item = (id: string, text: string, order: number, shop?: string | null): HomeItem => ({ id, text, order, done: false, ...(shop !== undefined ? { shop } : {}) });
 
@@ -63,5 +63,37 @@ describe('memory', () => {
     expect(Object.keys(m).sort()).toEqual(['shop', 'text', 'updatedAt', 'updatedByUid']);
     expect(m).toMatchObject({ shop: 'Tesco', updatedByUid: 'shaun', updatedAt: 'now' });
     expect(String(m.text)).toHaveLength(200);
+  });
+});
+
+describe('Let people know', () => {
+  const it3 = (text: string, shop?: string | null, done = false) => ({ text, shop, done });
+  test('listSummary: what is left, by shop, Any shop last, as the server says it', () => {
+    expect(listSummary([it3('Milk', 'Aldi'), it3('Eggs', 'aldi'), it3('Bread', 'Tesco'), it3('Foil'), it3('Done', 'Aldi', true)]).text).toBe('4 to buy · Aldi 2, Tesco 1, Any shop 1');
+    expect(listSummary([it3('Milk'), it3('Foil')]).text).toBe('2 to buy');
+    expect(listSummary([it3('Milk', null, true)])).toEqual({ left: 0, text: 'Nothing left to buy' });
+    expect(listSummary([it3('a', 'B'), it3('b', 'A'), it3('c', 'C'), it3('d', 'D'), it3('e', 'E')]).text).toBe('5 to buy · A 1, B 1, C 1, D 1');
+  });
+  test('notifyPeople: others at Home who can see the list', () => {
+    const ms = [
+      { uid: 'me', role: 'admin', status: 'active', displayName: 'Shaun' },
+      { uid: 'abi', role: 'admin', status: 'active', displayName: 'Abi' },
+      { uid: 'magda', role: 'member', status: 'active', displayName: 'Magda' },
+      { uid: 'ex', role: 'member', status: 'removed', displayName: 'Ex' },
+    ];
+    expect(notifyPeople(ms, { visibility: 'home' }, 'me').map((p) => p.uid)).toEqual(['abi', 'magda']);
+    expect(notifyPeople(ms, { visibility: 'private', participants: ['me'] }, 'me').map((p) => p.uid)).toEqual(['abi']);
+    expect(notifyPeople(ms, { visibility: 'home' }, 'magda').map((p) => p.name)).toEqual(['Shaun', 'Abi']);
+  });
+  test('startPick: the last choice of those still offered; everyone the first time', () => {
+    expect(startPick(['abi', 'magda'], null)).toEqual(['abi', 'magda']);
+    expect(startPick(['abi', 'magda'], ['magda', 'gone'])).toEqual(['magda']);
+  });
+  test('joinNames and notifyEntry', () => {
+    expect(joinNames(['Abi'])).toBe('Abi');
+    expect(joinNames(['Abi', 'Shaun'])).toBe('Abi and Shaun');
+    expect(joinNames(['Abi', 'Magda', 'Shaun'])).toBe('Abi, Magda and Shaun');
+    expect(notifyEntry(['abi'], '  Out of   milk ')).toEqual({ text: 'Out of milk', metadata: { kind: 'list_notify', notify: ['abi'], note: true } });
+    expect(notifyEntry(['abi'], '')).toEqual({ text: 'Updated the list', metadata: { kind: 'list_notify', notify: ['abi'], note: false } });
   });
 });

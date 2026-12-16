@@ -3,7 +3,7 @@
 // them); the lists' memory of shops is kept here, in memory. Never part of the iPhone app.
 import * as hd from './home';
 import type { ShopMemory } from '../core/homeShops';
-import { cleanShop, shopForNew, shopKey, shopPatch } from '../core/homeShops';
+import { cleanShop, notifyEntry, shopForNew, shopKey, shopPatch } from '../core/homeShops';
 
 type Stop = () => void;
 const subs = new Set<() => void>();
@@ -36,4 +36,10 @@ export async function addListItems(rid: string, me: string, lines: string[], top
     l.forEach((x) => { const i = x.order - top - 1; if (i >= 0 && i < lines.length && shops[i]) hd.updateItem(rid, x.id, { shop: shops[i] }); });
   });
   if (shop) lines.forEach((t) => remember(rid, t, shop));
+}
+
+// "Let people know": the stand-in keeps the comment in the list's history, as the app would
+export async function notifyList(rid: string, me: string, uids: string[], note: string): Promise<void> {
+  const e = notifyEntry(uids, note);
+  await hd.write(rid, me, {}, 'comment', e.text, e.metadata);
 }

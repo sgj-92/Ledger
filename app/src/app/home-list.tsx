@@ -8,13 +8,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../data/store';
 import { useHome } from '../data/homeStore';
 import * as hd from '../data/home';
-import { SheetHead } from '../ui/parts';
+import { Button, SheetHead, Toast } from '../ui/parts';
+import { notifyPeople } from '../core/homeShops';
 import { Checklist, Opt } from '../ui/Home';
 import { C, R, S, T } from '../ui/theme';
 
 export default function HomeListSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { say } = useStore();
+  const { say, notice, clearNotice } = useStore();
   const h = useHome();
   const { watchExtra } = h;
   const [naming, setNaming] = useState<string | null>(null);
@@ -52,6 +53,10 @@ export default function HomeListSheet() {
           />
         ) : null}
         <Checklist rid={r.id} r={r} title="On the list" addPlaceholder="Add an item — or paste a list" empty="Nothing on it yet." />
+        {r.kind === 'list' && notifyPeople(h.ctx.members, r, h.me).length ? (
+          <Button kind="quiet" title="Let people know" style={{ marginTop: S[4] }}
+            onPress={() => router.push({ pathname: '/home-list-notify', params: { id: r.id } })} />
+        ) : null}
         {h.ctx.admin ? (
           <View style={{ marginTop: S[4] }}>
             <Opt
@@ -71,6 +76,8 @@ export default function HomeListSheet() {
           </View>
         ) : null}
       </ScrollView>
+      {/* what this sheet's own actions say ("Sent to Abi"), shown here rather than behind it */}
+      <Toast msg={notice} onDone={clearNotice} />
     </KeyboardAvoidingView>
   );
 }
