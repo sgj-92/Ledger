@@ -22,7 +22,7 @@ export function routineSummary(items: { enabled?: boolean }[]): string {
   return items.filter((it) => it.enabled !== false).length + ' of ' + items.length + ' on';
 }
 
-export const SHORT_TYPE_LABEL: Record<string, string> = { resistance: 'Strength', cardio: 'Cardio', hiit: 'HIIT', yoga: 'Yoga', padel: 'Padel' };
+export const SHORT_TYPE_LABEL: Record<string, string> = { resistance: 'Strength', cardio: 'Cardio', hiit: 'HIIT', yoga: 'Mobility', padel: 'Padel' };
 // Ledger's order for the activities (PLAN_TRAINING_TYPES)
 export const PLAN_TYPES = TRAINING_TYPES;
 

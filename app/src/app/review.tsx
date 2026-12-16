@@ -13,6 +13,7 @@ import { useMe } from '../data/meStore';
 import { useList } from '../data/live';
 import { Button, Chip, SectionHead, SheetHead } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
+import { addDays } from '../core/dates';
 import type { Plan } from '../core/types';
 import { Conv, MatterRec } from '../core/commsCentre';
 import { WeekOutcome, outcomesWith } from '../core/plan';
@@ -28,9 +29,9 @@ export default function Review() {
   const area = p.area === 'personal' ? 'personal' : 'business';
   const { today } = useStore();
   const { loaded, weeks, so } = useMe();
-  const [next, setNext] = useState(false);
+  const [next, setNext] = useState<string | null>(null);
   const R0 = REVIEW_META[area];
-  if (next) return <NextWeek />;
+  if (next) return <NextWeek ws={next} />;
   if (!loaded) {
     return (
       <View style={s.wrap}>
@@ -40,15 +41,15 @@ export default function Review() {
     );
   }
   const ws = p.ws ? String(p.ws) : area === 'personal' ? personalReviewWeek(weeks, today, so) : reviewWeekFor('business', today, so);
-  return <Form key={area + ws} area={area} ws={ws} onNext={() => setNext(true)} />;
+  return <Form key={area + ws} area={area} ws={ws} onNext={() => setNext(ws)} />;
 }
 
 // Sunday plans the coming week
-function NextWeek() {
+function NextWeek({ ws }: { ws: string }) {
   return (
     <View style={s.wrap}>
       <SheetHead title="Review saved" sub="Now set up the coming week: what will it move on each goal?" onClose={() => router.back()} />
-      <Button title="Plan next week" onPress={() => { router.back(); router.navigate('/plan'); }} style={{ marginTop: S[4] }} />
+      <Button title="Plan next week" onPress={() => { router.back(); router.navigate({ pathname: '/plan', params: { week: addDays(ws, 7) } }); }} style={{ marginTop: S[4] }} />
       <Button title="Not now" kind="quiet" onPress={() => router.back()} style={{ marginTop: S[2] }} />
     </View>
   );

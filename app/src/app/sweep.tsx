@@ -16,9 +16,10 @@ import { addEntries, checkChannel, sweepChannels, sweepCounts, sweepOf, sweepPar
 import { addMsEntries, msAdds, msPullSay } from '../core/commsMs';
 
 export default function Sweep() {
-  const { plans, presets, today, sweepEdit, sweepDone, say } = useStore();
+  const { plans, presets, today, sweepEdit, sweepDone } = useStore();
   const conn = useMsConn();
   const [pulling, setPulling] = useState(false);
+  const [pullMsg, setPullMsg] = useState('');
   const [channel, setChannel] = useState<string | null>(null);
   const [text, setText] = useState('');
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -50,13 +51,13 @@ export default function Sweep() {
   }
   // the pull: who's waiting in Outlook and Teams, new names only
   async function check() {
-    setPulling(true);
+    setPulling(true); setPullMsg('');
     const res = await msPull();
     setPulling(false);
-    if (!res.ok) { say(res.body.error || 'Couldn’t check Outlook & Teams.'); return; }
+    if (!res.ok) { setPullMsg(res.body.error || 'Couldn’t check Outlook & Teams.'); return; }
     const add = msAdds(res.body.found || [], plans, today, chans, presets);
     if (add.length) await sweepEdit(today, addMsEntries(add, new Date().toISOString()));
-    say(msPullSay(add.length, res.body.errors));
+    setPullMsg(msPullSay(add.length, res.body.errors));
   }
 
   return (
@@ -65,9 +66,12 @@ export default function Sweep() {
         <SheetHead title="Comms sweep" sub="Go through each channel. Note who needs a reply." onClose={() => router.back()} />
 
         {conn && conn.connected ? (
-          <Pressable onPress={check} disabled={pulling} accessibilityRole="button" style={({ pressed }) => [s.ms, (pressed || pulling) && { opacity: 0.6 }]}>
-            <Text style={{ color: C.gold, fontWeight: '600', fontSize: 15 }}>{pulling ? 'Checking…' : 'Check Outlook & Teams'}</Text>
-          </Pressable>
+          <View style={{ marginBottom: S[4] }}>
+            <Pressable onPress={check} disabled={pulling} accessibilityRole="button" style={({ pressed }) => [s.ms, (pressed || pulling) && { opacity: 0.6 }]}>
+              <Text style={{ color: C.gold, fontWeight: '600', fontSize: 15 }}>{pulling ? 'Checking…' : 'Check Outlook & Teams'}</Text>
+            </Pressable>
+            {pullMsg ? <Text style={[T.meta, { marginTop: S[2] }]} accessibilityLiveRegion="polite">{pullMsg}</Text> : null}
+          </View>
         ) : null}
         <View style={s.chips} accessibilityLabel="Channels">
           {chans.map((ch) => {
@@ -115,7 +119,7 @@ export default function Sweep() {
 
 const s = StyleSheet.create({
   wrap: { padding: S[5], paddingBottom: S[8] },
-  ms: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: S[4], marginBottom: S[4], borderRadius: R.md, backgroundColor: C.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line2 },
+  ms: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: S[4], borderRadius: R.md, backgroundColor: C.surface2, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2] },
   chan: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18,

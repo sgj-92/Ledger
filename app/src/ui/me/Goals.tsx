@@ -8,7 +8,6 @@ import Constants from 'expo-constants';
 
 import { useStore } from '../../data/store';
 import { useMe } from '../../data/meStore';
-import { openInLedger } from '../../data/links';
 import { SectionHead } from '../parts';
 import { C, R, S, T } from '../theme';
 import type { MeGo } from './nav';
@@ -117,10 +116,7 @@ export function MeGoals({ switcher, onGo }: { switcher: React.ReactNode; jump?: 
       <SectionHead label="Settings" />
       <Card style={{ paddingVertical: S[1] }}>
         <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={s.row}>
-          <Text style={[T.body, { flex: 1 }]}>Reminders and updates</Text><Text style={ms.chev}>›</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => openInLedger()} style={[s.row, s.divider]}>
-          <Text style={[T.body, { flex: 1 }]}>Appearance, routines and wind-down</Text><Text style={T.meta}>In Ledger</Text>
+          <Text style={[T.body, { flex: 1 }]}>Appearance, routines and wind-down</Text><Text style={ms.chev}>›</Text>
         </Pressable>
       </Card>
       <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={s.footer}>

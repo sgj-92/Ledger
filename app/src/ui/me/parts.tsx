@@ -1,10 +1,9 @@
 // What Me's three views and their sheets share: the header (kicker, title, line, ‹ ›), a card,
 // a recorded session's row (renderSessionItem) and where tapping it goes, a dot, a link.
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 
-import { openInLedger } from '../../data/links';
 import { C, R, S, T } from '../theme';
 import { Sess, TRAINING_TYPES, TYPE_COLOR, TYPE_LABEL, sessionDetailText } from '../../core/me';
 import { hhmm } from '../../core/dates';
@@ -54,7 +53,7 @@ export function LinkText({ title, onPress, style }: { title: string; onPress: ()
   );
 }
 
-// a recorded session opens its own form here where the app has one, else in Ledger
+// a recorded session opens its own form; any other kind shows what was recorded
 export function openSession(s: Sess, today: string): void {
   if (s.type === 'weight') router.push({ pathname: '/weigh-in', params: { date: s.date } });
   else if (s.type === 'steps') router.push({ pathname: '/steps', params: { date: s.date } });
@@ -62,7 +61,7 @@ export function openSession(s: Sess, today: string): void {
   else if (s.type === 'photo') router.push(s.date === today ? '/body-photo' : { pathname: '/body-photo', params: { date: s.date } });
   else if (s.type === 'nutrition') router.push({ pathname: '/nutrition', params: { date: s.date } });
   else if (s.type === 'symptom' || s.type === 'gluten') router.push({ pathname: '/symptom', params: { id: s.id } });
-  else openInLedger();
+  else Alert.alert(TYPE_LABEL[s.type] || s.type, sessionDetailText(s) || 'Recorded on ' + s.date);
 }
 
 export function SessionRow({ s, all, today, onPress }: { s: Sess; all?: Sess[]; today: string; onPress?: () => void }) {

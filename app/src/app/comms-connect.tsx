@@ -18,27 +18,28 @@ import { SWEEP_DEFAULT_CHANNELS, lines, sweepChannels } from '../core/sweep';
 import { MS_SIGN_IN, msChannelFor, msStateLine } from '../core/commsMs';
 
 export default function CommsConnect() {
-  const { presets, say } = useStore();
+  const { presets } = useStore();
   const conn = useMsConn();
   const before = sweepChannels(presets);
   const [text, setText] = useState(() => before.join('\n'));
   const [mail, setMail] = useState(() => msChannelFor('mail', before, presets));
   const [teams, setTeams] = useState(() => msChannelFor('teams', before, presets));
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
   const on = !!(conn && conn.connected);
 
   async function connect() {
-    setBusy(true);
+    setBusy(true); setMsg('');
     const res = await msStart();
     setBusy(false);
-    if (res.ok && res.body.url && MS_SIGN_IN.test(res.body.url)) Linking.openURL(res.body.url).catch(() => say('Couldn’t start the sign-in.'));
-    else say(res.body.error || 'Couldn’t start the sign-in.');
+    if (res.ok && res.body.url && MS_SIGN_IN.test(res.body.url)) Linking.openURL(res.body.url).catch(() => setMsg('Couldn’t start the sign-in.'));
+    else setMsg(res.body.error || 'Couldn’t start the sign-in.');
   }
   async function disconnect() {
-    setBusy(true);
+    setBusy(true); setMsg('');
     const res = await msDisconnect();
     setBusy(false);
-    say(res.ok ? 'Outlook & Teams disconnected' : res.body.error || 'Couldn’t disconnect.');
+    setMsg(res.ok ? 'Outlook & Teams disconnected' : res.body.error || 'Couldn’t disconnect.');
   }
   async function pick(kind: 'mail' | 'teams') {
     const cur = kind === 'mail' ? mail : teams;
@@ -90,6 +91,7 @@ export default function CommsConnect() {
             </>
           ) : null}
         </View>
+        {msg ? <Text style={[T.sub, { marginTop: S[2], color: C.text }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
         <Text style={[T.meta, { marginTop: S[2] }]}>
           Adds who’s waiting for a reply — names only, never what they wrote. WhatsApp, Instagram and LinkedIn can’t be read by any app, so they stay yours to note.
           {!on ? ' Connect opens Microsoft’s sign-in in Safari; come back here once it’s done.' : ''}

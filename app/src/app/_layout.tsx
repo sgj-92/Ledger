@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StoreProvider } from '../data/store';
 import { HomeProvider } from '../data/homeStore';
 import { MeProvider } from '../data/meStore';
-import { C } from '../ui/theme';
+import { C, SCHEME } from '../ui/theme';
 
 // The tabs (Plan, Today, Me, Comms, S&J, Home) are the screens; everything else is a sheet over them, as in the web app
 export default function Layout() {
@@ -14,7 +14,7 @@ export default function Layout() {
       <StoreProvider>
         <HomeProvider>
         <MeProvider>
-          <StatusBar style="light" />
+          <StatusBar style={SCHEME === 'light' ? 'dark' : 'light'} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="action/[id]" options={{ presentation: 'formSheet', sheetGrabberVisible: false, sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />

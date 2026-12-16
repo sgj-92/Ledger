@@ -1,11 +1,11 @@
 // Plan (index.html renderPlan): the week, one row a day. A week switcher (step, pick a nearby
 // week, back to this week), the week's Outcomes, the seven days (readiness, what's planned, the
 // calendar's first event, a constraint mark; today's row with its strip), and Meal ideas.
-// A day opens the Day Plan; an outcome or a meal idea opens its own sheet.
+// A day opens the Day Plan; an outcome or a meal idea opens its own sheet. ?week= opens on a week.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import * as fb from '../../data/firebase';
 import { useStore } from '../../data/store';
@@ -31,6 +31,11 @@ export default function PlanTab() {
   const startsOn = startsOnOf(presets as never);
   const thisWeek = weekOf(today, startsOn);
   const [ws, setWs] = useState(thisWeek);
+  // a link to a week (the Sunday review's "Plan next week": ?week=<a date in it>) opens on it
+  const { week: linkWeek } = useLocalSearchParams<{ week?: string }>();
+  useEffect(() => {
+    if (linkWeek && /^\d{4}-\d{2}-\d{2}$/.test(String(linkWeek))) { setWs(weekOf(String(linkWeek), startsOn)); router.setParams({ week: undefined }); }
+  }, [linkWeek, startsOn]);
   const days = useMemo(() => weekDays(ws), [ws]);
   const end = days[6];
 
