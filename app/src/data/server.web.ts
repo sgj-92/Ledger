@@ -4,13 +4,16 @@
 import { addDays, todayStr } from '../core/dates';
 import { mealsDayOf, mealsMonday } from '../core/home';
 
+export type ServerFn = 'assistant' | 'connections';
 export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
 
 let turn = 0;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function callServer<T = Record<string, unknown>>(name: 'assistant', body: Record<string, unknown>): Promise<ServerReply<T>> {
+export async function callServer<T = Record<string, unknown>>(name: ServerFn, body: Record<string, unknown>): Promise<ServerReply<T>> {
   await wait(600);
+  // Outlook & Teams has its own stand-in (commsMs.web.ts); nothing calls this for it
+  if (name === 'connections') return { ok: false, status: 400, body: { error: 'Unknown action' } as unknown as T };
   if (typeof window !== 'undefined' && /acerror/.test(window.location.search)) {
     return { ok: false, status: 502, body: { error: 'Claude is busy. Try again in a minute.' } as unknown as T };
   }

@@ -4,6 +4,7 @@
 // conversations, then the loose ones, then what's closed). A row opens its sheet.
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -17,6 +18,7 @@ import { choose } from '../../ui/choose';
 import { Row, s as cs, stateColor } from '../../ui/Comms';
 import { C, R, S, T } from '../../ui/theme';
 import type { Action } from '../../core/types';
+import { focusForAction, focusIsAction } from '../../core/focus';
 import { addEntries, sweepChannels, sweepCounts, sweepOf, sweepParse } from '../../core/sweep';
 import {
   Cat, Conv, Filter, MatterRec, Person, commsAll, commsCounts, commsVisible, convFollowUpDue, convRowSub, convStateLine, convTitle, emptyText,
@@ -36,7 +38,7 @@ export default function CommsTab() {
   const [showClosed, setShowClosed] = useState(false);
   const setCat = (c: Cat) => { setCatS(c); setPref('commsCat', c); };
   // S&J's "Business in Comms" sets the category, then comes here
-  useFocusEffect(useCallback(() => { setCatS((getPref('commsCat') as Cat) || 'all'); }, []));
+  useFocusEffect(useCallback(() => { setCatS((getPref('commsCat') as Cat) || 'all'); setFilterS((getPref('commsFilter') as Filter) || 'needs'); }, []));
   const setFilter = (f: Filter) => { setFilterS(f); setPref('commsFilter', f); };
 
   // each record's Actions, from what's open (and today's, done or not)
@@ -197,7 +199,7 @@ function AddBtn({ title, onPress }: { title: string; onPress: () => void }) {
 
 // Replies: today's sweep, who still needs a reply, and a name to add
 function Replies() {
-  const { plans, presets, today, sweepEdit } = useStore();
+  const { plans, presets, today, sweepEdit, actions, unfinished, focus, setFocus, say } = useStore();
   const [open, setOpenS] = useState(() => getPref('commsRepliesOpen') !== '0');
   const setOpen = (v: boolean) => { setOpenS(v); setPref('commsRepliesOpen', v ? '1' : '0'); };
   const chans = sweepChannels(presets);
@@ -214,6 +216,14 @@ function Replies() {
     const v = i < chans.length ? chans[i] : '';
     setChan(v); setPref('sweepLastChannel', v);
   }
+  // the Current Focus on the whole list (sweepFocus): the Replies Action
+  const act = [...actions, ...unfinished].find((x) => x.sourceType === 'sweep' && x.date === today) || null;
+  const focusOn = !!(act && focusIsAction(focus, act.id));
+  function toggleFocus() {
+    if (!act || act.status === 'completed') { say('Add a name first — then Replies can be the focus'); return; }
+    if (focusOn) { setFocus(null); say('Focus cleared'); }
+    else { setFocus(focusForAction(act)); say('Current focus · Replies'); }
+  }
   function add() {
     const entries = sweepParse(name, chan || null, chans);
     if (!entries.length) return;
@@ -229,6 +239,18 @@ function Replies() {
           <Text style={[T.meta, c.open.length ? { color: C.gold } : null]}>{status}</Text>
           <Text style={[cs.chev, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>
         </Pressable>
+        {c.open.length ? (
+          <Pressable
+            onPress={toggleFocus} accessibilityRole="button" accessibilityState={{ selected: focusOn }}
+            accessibilityLabel={focusOn ? 'Replies is the focus' : 'Focus on replies'} hitSlop={4} style={s.focusBtn}
+          >
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={focusOn ? C.gold : C.text2} strokeWidth={1.6}>
+              <Circle cx={12} cy={12} r={8.5} />
+              <Circle cx={12} cy={12} r={4} />
+              <Circle cx={12} cy={12} r={0.9} fill={focusOn ? C.gold : C.text2} stroke="none" />
+            </Svg>
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => router.push('/sweep')} accessibilityRole="button" accessibilityLabel="Comms sweep" hitSlop={8} style={s.plus}>
           <Text style={{ color: C.gold, fontSize: 24, lineHeight: 26 }}>+</Text>
         </Pressable>
@@ -271,6 +293,7 @@ const s = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center' },
   cardToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 56, paddingLeft: S[4] },
   plus: { width: 52, height: 56, alignItems: 'center', justifyContent: 'center' },
+  focusBtn: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
   addName: { flexDirection: 'row', gap: S[2], marginTop: S[3], alignItems: 'center' },
   chan: { minHeight: 44, maxWidth: 110, paddingHorizontal: S[3], borderRadius: R.md, backgroundColor: C.surface2, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: C.line2 },
 });

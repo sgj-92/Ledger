@@ -10,9 +10,8 @@ import { router } from 'expo-router';
 import { useStore } from '../data/store';
 import { Button, SectionHead, SheetHead, Tick } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
-import { checkPatch, ItemState, NATIVE_STEP_KEYS, primeState, SectionState, savePatch, skipDayPatch, skipPatch, unresolvedSteps, unskipDayPatch } from '../core/prime';
+import { checkPatch, ItemState, primeState, SectionState, savePatch, skipDayPatch, skipPatch, unresolvedSteps, unskipDayPatch } from '../core/prime';
 import { relativeDayLabel } from '../core/dates';
-import { openPrimeStepInLedger } from '../data/links';
 import { focusForPrime } from '../core/focus';
 
 export default function Prime() {
@@ -39,8 +38,8 @@ export default function Prime() {
     if (k === 'meals') { router.push('/meals'); return; }
     if (k === 'weighIn') { router.push('/weigh-in'); return; }
     if (k === 'bodyPhoto') { router.push('/body-photo'); return; }
-    if (k === 'plan') { router.push({ pathname: '/plan-day', params: { open: 'direction,actions,health' } }); return; }
-    openPrimeStepInLedger(k);
+    if (k === 'plan') router.push({ pathname: '/plan-day', params: { open: 'direction,actions,health' } });
+    // supplements, water, a stretch and your own steps are plain ticks, as in Ledger
   }
 
   async function save() {
@@ -156,7 +155,6 @@ function StepRow({ x, skipMode, onTick, onOpen, onSkip, onLater, onUnlater, toda
   x: ItemState; skipMode: boolean; onTick: () => void; onOpen: () => void; onSkip: (on: boolean) => void;
   onLater: () => void; onUnlater: () => void; today: string;
 }) {
-  const here = !!x.item.key && NATIVE_STEP_KEYS.includes(x.item.key);
   const la = x.laterAction;
   const value = x.skipped ? 'Skipped today' : x.later ? (la && la.date !== today ? 'Later · ' + relativeDayLabel(la.date, today) : 'Later today') : x.value;
   const opens = x.linked && x.item.key !== 'intention';
@@ -177,7 +175,6 @@ function StepRow({ x, skipMode, onTick, onOpen, onSkip, onLater, onUnlater, toda
       >
         <Text style={[T.body, x.done && { color: C.text2 }]}>{x.item.label}</Text>
         {value ? <Text style={T.meta}>{value}</Text> : null}
-        {opens && !here && !x.done ? <Text style={[T.meta, { color: C.gold2 }]}>Opens in Ledger</Text> : null}
       </Pressable>
       {x.skipped ? (
         <Pressable accessibilityRole="button" accessibilityLabel={'Undo skip: ' + x.item.label} hitSlop={10} onPress={() => onSkip(false)}><Text style={s.small}>Undo</Text></Pressable>

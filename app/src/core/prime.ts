@@ -5,8 +5,7 @@
 //
 // Ledger Native reads the evidence from the records it loads: the plan (meals, review, the
 // focus block, the Comms sweep), the day's Actions (key tasks) and the day's weigh-in and
-// body photo. The steps it doesn't do itself (meals, the plan review, the sweep, weighing
-// in, the photo) open in Ledger.
+// body photo. Every linked step opens its own sheet here; the rest are plain ticks.
 
 import { Action, MorningPrimeRecord, Plan, Presets, RoutineItem } from './types';
 import { focusBlockOf } from './focus';
@@ -119,8 +118,6 @@ export function routineEvidence(key: string, f: PrimeFacts): Evidence | null {
 }
 
 const RECORD_KEYS = ['meals', 'keys', 'plan', 'intention', 'sweep', 'focusBlock', 'weighIn', 'bodyPhoto'];
-// Steps this app does itself; the other record steps open in Ledger.
-export const NATIVE_STEP_KEYS = ['intention', 'keys', 'focusBlock', 'sweep', 'meals', 'weighIn', 'plan', 'bodyPhoto'];
 
 export interface ItemState {
   item: RoutineItem;

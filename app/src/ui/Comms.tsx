@@ -8,6 +8,15 @@ import { Chip } from './parts';
 import type { Action } from '../core/types';
 import { relativeDayLabel } from '../core/dates';
 import { Entry, LOG_ADD_KINDS, LOG_KIND_LABEL, dayOf, friendlyDay } from '../core/commsCentre';
+import { MsConn } from '../core/commsMs';
+import { watchMsConn } from '../data/commsMs';
+
+// Microsoft 365 for the sweep: connected or not, live (undefined until the first answer)
+export function useMsConn(): MsConn | null | undefined {
+  const [c, setC] = useState<MsConn | null | undefined>(undefined);
+  useEffect(() => watchMsConn(setC), []);
+  return c;
+}
 
 // the state's colour, as the web's cv-mark: needs me is gold, waiting is soft, the rest quiet
 export function stateColor(state: string | undefined): string {

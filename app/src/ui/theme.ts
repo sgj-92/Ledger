@@ -1,25 +1,24 @@
-// Ledger's tokens (index.html :root), for the native app. The serif is iOS's own Iowan Old
-// Style (the web's first fallback for Playfair Display); the sans is the system font.
-import { Platform, TextStyle } from 'react-native';
+// Ledger's tokens (index.html :root and its theme and colour blocks), for the native app. The
+// serif is iOS's own Iowan Old Style (the web's first fallback for Playfair Display); the sans
+// is the system font.
+//
+// The look is this phone's own choice (Settings › Appearance, kept in prefs as the web keeps it
+// in localStorage) and is read once, at launch: every screen builds its styles from these
+// tokens when it loads, so a new choice restarts the app (core/appearance.ts, data/restart.ts).
+import { Appearance, Platform, TextStyle } from 'react-native';
 
-export const C = {
-  bg: '#0e0b08',
-  surface: '#16120d',
-  surface2: '#1c1712',
-  surface3: '#241d16',
-  line: 'rgba(234,223,204,0.07)',
-  line2: 'rgba(234,223,204,0.13)',
-  text: '#f0e9dd',
-  text2: '#a89b88',
-  text3: '#766a5b',
-  gold: '#dcb878',
-  gold2: '#c9a468',
-  goldSoft: 'rgba(220,184,120,0.12)',
-  ink: '#1a1409',
-  danger: '#c66a54',
-  good: '#7aa561',
-  backdrop: 'rgba(0,0,0,0.62)',
-};
+import { getPref } from '../data/prefs';
+import { followDevice } from '../data/restart';
+import { paletteOf, resolveScheme, Scheme, themePrefOf, ThemePref, tokensFor } from '../core/appearance';
+
+export const THEME_PREF: ThemePref = themePrefOf(getPref('theme'));
+export const PALETTE = paletteOf(getPref('palette'));
+export const SCHEME: Scheme = resolveScheme(THEME_PREF, Appearance.getColorScheme());
+// iOS's own parts (alerts, the keyboard, menus, the More list) follow the choice too
+if (Platform.OS === 'ios' && THEME_PREF !== 'system') { try { Appearance.setColorScheme(SCHEME); } catch { /* older runtime */ } }
+if (THEME_PREF === 'system') followDevice(SCHEME, () => Appearance.getColorScheme());
+
+export const C = tokensFor(PALETTE, SCHEME);
 
 export const R = { sm: 10, md: 14, lg: 20 };
 export const S = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40 };
