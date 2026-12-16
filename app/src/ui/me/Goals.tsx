@@ -142,8 +142,8 @@ function WeekCard({ ws }: { ws: string }) {
   const pws = personalReviewWeek(weeks, today, so);
   const q = quarterDue(goals, quarters, today);
   const chips = [
-    { area: 'business', ws, open: 'review-business' },
-    { area: 'personal', ws: pws, open: 'review-personal' },
+    { area: 'business', ws },
+    { area: 'personal', ws: pws },
   ].map((x) => ({ ...x, done: !!weekReview(weeks, x.ws, x.area), due: due.some((d) => d.area === x.area && d.ws === x.ws) }));
   return (
     <Card style={{ marginTop: S[4] }}>
@@ -164,9 +164,9 @@ function WeekCard({ ws }: { ws: string }) {
       </Pressable>
       <View style={s.chips}>
         {chips.map((c) => (
-          <ReviewChip key={c.area} title={REVIEWS[c.area].title} done={c.done} due={c.due} onPress={() => openInLedger({ open: c.open })} />
+          <ReviewChip key={c.area} title={REVIEWS[c.area].title} done={c.done} due={c.due} onPress={() => router.push({ pathname: '/review', params: { area: c.area, ws: c.ws } })} />
         ))}
-        {q ? <ReviewChip title="Quarter review" done={false} due onPress={() => openInLedger({ open: 'review-quarter' })} /> : null}
+        {q ? <ReviewChip title="Quarter review" done={false} due onPress={() => router.push({ pathname: '/quarter-review', params: { q } })} /> : null}
       </View>
     </Card>
   );

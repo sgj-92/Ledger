@@ -8,7 +8,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as fb from '../data/firebase';
 import { useStore } from '../data/store';
 import { useMe } from '../data/meStore';
-import { openInLedger } from '../data/links';
 import { Button, SectionHead, SheetHead } from '../ui/parts';
 import { Bars, Legend, LineChart } from '../ui/me/charts';
 import { Dot, LinkText, ms } from '../ui/me/parts';
@@ -222,7 +221,7 @@ export default function GoalPage() {
               </View>
             ))}
             {h.revs.map((x) => (
-              <Pressable key={x.area} accessibilityRole="button" onPress={() => openInLedger({ open: x.area === 'business' ? 'review-business' : 'review-personal' })} style={s.review}>
+              <Pressable key={x.area} accessibilityRole="button" onPress={() => router.push({ pathname: '/review', params: { area: x.area, ws: h.ws } })} style={s.review}>
                 <Text style={[T.meta, { color: C.text2, fontWeight: '600' }]}>{REVIEWS[x.area].title}</Text>
                 <Text style={T.sub}>{reviewExcerpt(x.r) || 'Approved, no notes'}</Text>
               </Pressable>

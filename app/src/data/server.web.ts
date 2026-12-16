@@ -1,0 +1,40 @@
+// DESIGN PREVIEW ONLY. Metro uses this file instead of server.ts when the app is bundled for
+// the web (`npm run preview`). It never calls Ledger's server: Ask Claude gets made-up
+// answers, so the sheet can be looked at in a browser. ?acerror shows the busy error.
+import { todayStr } from '../core/dates';
+
+export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
+
+let turn = 0;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function callServer<T = Record<string, unknown>>(name: 'assistant', body: Record<string, unknown>): Promise<ServerReply<T>> {
+  await wait(600);
+  if (typeof window !== 'undefined' && /acerror/.test(window.location.search)) {
+    return { ok: false, status: 502, body: { error: 'Claude is busy. Try again in a minute.' } as unknown as T };
+  }
+  const t = todayStr(), msg = String(body.message || '');
+  turn++;
+  if (/what/i.test(msg) && !/run|kg/i.test(msg)) {
+    return { ok: true, status: 200, body: { threadId: 'preview-thread', reply: 'You have 3 Actions left today, and nothing logged for food yet.', proposal: null } as unknown as T };
+  }
+  return {
+    ok: true, status: 200, body: {
+      threadId: 'preview-thread',
+      reply: 'Logged the run and the weigh-in. The old Henderson Action looks done with — remove it?',
+      proposal: {
+        id: 'preview-proposal-' + turn, summary: 'Log a run and a weigh-in; remove a stale Action',
+        changes: [
+          { n: 1, kind: 'session_create', collection: 'ledger_sessions', id: 'pv-s' + turn, before: null, auto: true,
+            after: { type: 'cardio', date: t, cardioType: 'Running', distance: 5, distanceUnit: 'km', durationMin: 28, createdVia: 'claude' } },
+          { n: 2, kind: 'session_create', collection: 'ledger_sessions', id: 'pv-w' + turn, before: null, auto: true,
+            after: { type: 'weight', date: t, weightKg: 88.4, createdVia: 'claude' } },
+          { n: 3, kind: 'action_delete', collection: 'ledger_commitments', id: 'b1', auto: false,
+            before: { title: 'Renew the car insurance', date: t, status: 'not_done', time: null } },
+          { n: 4, kind: 'action_update', collection: 'ledger_commitments', id: 'a3', auto: false,
+            before: { title: 'Review Sam’s reading log', date: t }, patch: { date: '2099-01-01' } },
+        ],
+      },
+    } as unknown as T,
+  };
+}
