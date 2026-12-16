@@ -57,7 +57,13 @@ async function fakeFetch(url, init) {
   // "ledger: …" capture: its own chats and their messages, when a test sets them
   if (captureChats && u.pathname === '/v1.0/me/chats') return json(200, { value: captureChats });
   const cm = /^\/v1\.0\/me\/chats\/([^/]+)\/messages$/.exec(u.pathname);
-  if (cm && captureMsgs[decodeURIComponent(cm[1])]) return json(200, { value: captureMsgs[decodeURIComponent(cm[1])] });
+  if (cm && captureMsgs[decodeURIComponent(cm[1])]) {
+    const v = captureMsgs[decodeURIComponent(cm[1])];
+    if (Array.isArray(v)) return json(200, { value: v });
+    const pg = Number(u.searchParams.get('$skiptoken') || 0);           // paged: Ask Claude's read
+    const nx = pg + 1 < v.pages.length ? (v.nextHost || 'https://graph.microsoft.com') + '/v1.0/me/chats/' + cm[1] + '/messages?$skiptoken=' + (pg + 1) : undefined;
+    return json(200, { value: v.pages[pg], '@odata.nextLink': nx });
+  }
   if (u.pathname === '/v1.0/me/chats') return json(200, { value: [
     { id: 'ch1', chatType: 'oneOnOne', lastMessagePreview: { id: 'm1', createdDateTime: '2026-11-11T07:00:00Z', messageType: 'message', from: { user: { id: 'u-jc', displayName: 'JC' } } } },
     { id: 'ch2', chatType: 'oneOnOne', lastMessagePreview: { id: 'm2', createdDateTime: '2026-11-11T07:30:00Z', messageType: 'message', from: { user: { id: 'me-id', displayName: 'Shaun' } } } },
@@ -189,6 +195,50 @@ const connect = (clientId) => createConnect({ db, fetch: fakeFetch, clientId: cl
   told.length = 0;
   const cap2 = await connect().capture({ timezone: 'Europe/London', notify: async (uid, a) => { told.push(a.title); } });
   check(cap2.added.length === 0 && !told.length && (await teamsActs()).length === 2, 'capture: a message already made into an Action never makes a second', cap2);
+
+  // ---- Ask Claude reads one Teams chat, on request (2026-12-16): the last 14 days ----
+  await db.collection('ledger_connections').doc('microsoft').delete();
+  check(/isn't connected/.test((await connect().readChat({ chat: 'working group' })).error || ''), 'read chat: says so when Microsoft 365 isn\'t connected');
+  await db.collection('ledger_connections').doc('microsoft').set({ uid: 'shaun', refreshToken: 'rt-r', msUserId: 'me-id', account: 'shaun@sj.example' });
+  NOW = new Date('2026-12-16T10:00:00Z');
+  const tom = { user: { id: 'u-tom', displayName: 'Tom Hale' } };
+  captureChats = [
+    { id: 'wg', chatType: 'group', topic: 'SJ Working Group', members: [{ userId: 'me-id', displayName: 'Shaun' }, { userId: 'u-kori', displayName: 'Kori Lane' }, { userId: 'u-tom', displayName: 'Tom Hale' }], lastMessagePreview: { createdDateTime: '2026-12-16T09:00:00Z' } },
+    { id: 'k1', chatType: 'oneOnOne', members: [{ userId: 'me-id', displayName: 'Shaun' }, { userId: 'u-kori', displayName: 'Kori Lane' }], lastMessagePreview: { createdDateTime: '2026-12-15T09:00:00Z' } }
+  ];
+  captureMsgs.wg = { pages: [
+    [
+      { id: 'w5', messageType: 'message', createdDateTime: '2026-12-16T09:00:00Z', from: kori, body: { contentType: 'html', content: '<p>Can someone send the <b>fee schedule</b> for Q1?</p>' } },
+      { id: 'w4', messageType: 'systemEventMessage', createdDateTime: '2026-12-15T09:00:00Z', from: null, body: { contentType: 'html', content: '<systemEventMessage/>' } },
+      { id: 'w3', messageType: 'message', createdDateTime: '2026-12-14T09:00:00Z', from: me, body: { contentType: 'text', content: 'Done, sent the deck' } }
+    ],
+    [
+      { id: 'w2', messageType: 'message', createdDateTime: '2026-12-10T09:00:00Z', from: tom, body: { contentType: 'text', content: 'Shaun, can you check the VAT return?' } },
+      { id: 'w1', messageType: 'message', createdDateTime: '2026-11-20T09:00:00Z', from: tom, body: { contentType: 'text', content: 'TOO OLD' } }
+    ],
+    [{ id: 'w0', messageType: 'message', createdDateTime: '2026-11-01T09:00:00Z', from: tom, body: { contentType: 'text', content: 'NEVER READ' } }]
+  ] };
+  calls.length = 0;
+  const list = await connect().readChat({ chat: null });
+  check(list.chats && list.chats.length === 2 && list.chats[0].name === 'SJ Working Group' && list.chats[1].name === 'Kori Lane', 'read chat: with no name, lists his chats by name', list);
+  calls.length = 0;
+  const wg = await connect().readChat({ chat: 'working group' });
+  check(wg.chat === 'SJ Working Group' && wg.days === 14, 'read chat: "working group" finds the group chat by its topic', wg.chat);
+  check(wg.messages && wg.messages.map((m) => m.text).join(' | ') === 'Shaun, can you check the VAT return? | Done, sent the deck | Can someone send the fee schedule for Q1?',
+    'read chat: the last 14 days, oldest first, as text; system messages and older ones left out', wg.messages);
+  check(wg.messages[1].from === 'Shaun' && wg.messages[0].from === 'Tom Hale', 'read chat: his own messages are marked Shaun', wg.messages.map((m) => m.from));
+  check(!calls.some((c) => /skiptoken=2/.test(c.query)), 'read chat: stops paging once it reaches 14 days back');
+  const rc = (await db.collection('ledger_connections').doc('microsoft').get()).data();
+  check(rc.refreshToken !== 'rt-r' && /^rt/.test(rc.refreshToken) && Object.keys(rc).every((k) => ['uid', 'refreshToken', 'msUserId', 'account'].indexOf(k) > -1), 'read chat: the rotated token is kept, and nothing of the chat is stored', Object.keys(rc));
+  const kor = await connect().readChat({ chat: 'Kori' });
+  check(kor.chat === 'SJ Working Group' || kor.chat === 'Kori Lane', 'read chat: a person\'s name matches the chats they\'re in');
+  check(kor.also_matched && kor.also_matched.length === 1, 'read chat: says when another chat matched as well, so Claude can ask', kor.also_matched);
+  const none = await connect().readChat({ chat: 'board meeting' });
+  check(/No Teams chat matches/.test(none.error || '') && none.chats.length === 2, 'read chat: no match says so and names the chats', none);
+  captureMsgs.wg.nextHost = 'https://evil.example';
+  calls.length = 0;
+  const safe = await connect().readChat({ chat: 'working group' });
+  check(safe.messages.length === 2 && !calls.some((c) => c.path.indexOf('/me/chats/wg/messages') > -1 && /skiptoken/.test(c.query)), 'read chat: a next link off Microsoft Graph is never followed (the token stays put)', safe.messages.length);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

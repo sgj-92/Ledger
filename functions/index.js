@@ -266,7 +266,9 @@ exports.assistant = onRequest(
     const client = new AnthropicClient({ apiKey: ANTHROPIC_API_KEY.value() });
     const body = req.body || {};
     try {
-      const out = await createAssistant({ db, client, log: (...a) => logger.warn(...a) })
+      // Teams for Ask Claude (2026-12-16): one named chat, the last 14 days, read only when asked
+      const teams = (q) => connector().readChat(q);
+      const out = await createAssistant({ db, client, teams, log: (...a) => logger.warn(...a) })
         .handle({ uid, threadId: body.threadId, message: body.message, today: body.today, image: body.image });
       res.status(out.status).json(out.body);
     } catch (e) {

@@ -28,6 +28,7 @@ const grantedScopes = (c) => (c && c.scopes) || LEGACY_SCOPES;
 const CONN = 'ledger_connections';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const FIRST_DAYS = 2, MAX_DAYS = 7;
+const READ_DAYS = 14, READ_PAGES = 8, READ_CHARS = 1500, READ_TOTAL = 60000;   // Ask Claude's read of one chat: 8 pages of 50 at most, newest kept
 const NOT_PEOPLE = /(^|[._-])(no-?reply|do-?not-?reply|notifications?|mailer-daemon|postmaster|alerts?|newsletter|marketing|bounce)([._-]|@)/i;
 
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -55,7 +56,8 @@ function createConnect(deps) {
     return j;
   }
   async function graph(token, path) {
-    const r = await http(GRAPH + path, { headers: { authorization: 'Bearer ' + token } });
+    // a path, or a next-page link Graph gave (already checked to be on GRAPH)
+    const r = await http(path.indexOf(GRAPH + '/') === 0 ? path : GRAPH + path, { headers: { authorization: 'Bearer ' + token } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error((j.error && j.error.message) || ('graph ' + r.status)); e.status = r.status; throw e; }
     return j;
@@ -268,7 +270,84 @@ function createConnect(deps) {
     return out;
   }
 
-  return { start, callback, disconnect, pull, capture, configured };
+  // 5. one Teams chat, read for Ask Claude (2026-12-16, Shaun: "Yes, on request", last 14 days).
+  // Only when he asks, only the chat that best matches what he named, and only the last
+  // READ_DAYS. The text goes back to the assistant for that one request and is never stored
+  // here. With no name, it lists his recent chats by name so Claude can ask which one.
+  async function readChat(opts) {
+    const o = opts || {};
+    const ref = db.collection(CONN).doc('microsoft');
+    const snap = await ref.get();
+    if (!snap.exists) return { error: 'Microsoft 365 isn\'t connected. Shaun connects it in Comms (Check Outlook & Teams).' };
+    const c = snap.data() || {};
+    let t;
+    try {
+      t = await form(AUTH + '/token', { client_id: clientId, grant_type: 'refresh_token', refresh_token: c.refreshToken, scope: grantedScopes(c) });
+    } catch (e) {
+      if (e.code === 'invalid_grant') {
+        await ref.delete();
+        await meta({ connected: false, account: c.account || null, expired: true });
+        return { error: 'Microsoft 365 needs connecting again (in Comms).' };
+      }
+      throw e;
+    }
+    try {
+      const nowD = clock();
+      const floorIso = new Date(nowD.getTime() - READ_DAYS * 86400000).toISOString();
+      const order = '&$top=50&$orderby=' + encodeURIComponent('lastMessagePreview/createdDateTime desc');
+      let list;
+      try { list = await graph(t.access_token, '/me/chats?$expand=members,lastMessagePreview' + order); }
+      catch (e) { if (e.status !== 400) throw e; list = await graph(t.access_token, '/me/chats?$expand=lastMessagePreview' + order); }   // names from topics only
+      const chats = (list.value || []).map((ch) => ({ ch, name: chatName(ch, c.msUserId) }));
+      const words = cleanLine(o.chat).toLowerCase().split(' ').filter((w) => w.length > 1);
+      if (!words.length) {
+        return { chats: chats.filter((x) => x.name).slice(0, 30).map((x) => ({ name: x.name, kind: x.ch.chatType || 'chat', last_message_at: (x.ch.lastMessagePreview || {}).createdDateTime || null })) };
+      }
+      const score = (x) => {
+        const hay = (x.name + ' ' + memberNames(x.ch, c.msUserId).join(' ')).toLowerCase();
+        return words.filter((w) => hay.indexOf(w) > -1).length + ((x.ch.topic || '').toLowerCase().indexOf(words.join(' ')) > -1 ? 2 : 0);
+      };
+      const ranked = chats.map((x) => ({ x, n: score(x) })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+      if (!ranked.length) return { error: 'No Teams chat matches "' + cleanLine(o.chat).slice(0, 60) + '".', chats: chats.filter((x) => x.name).slice(0, 30).map((x) => x.name) };
+      const pick = ranked[0].x;
+      const others = ranked.slice(1, 4).filter((r) => r.n === ranked[0].n).map((r) => r.x.name);
+      const out = [];
+      let next = '/me/chats/' + encodeURIComponent(pick.ch.id) + '/messages?$top=50&$orderby=' + encodeURIComponent('createdDateTime desc');
+      let done = false, total = 0, full = false;
+      for (let page = 0; next && !done && !full && page < READ_PAGES; page++) {
+        const j = await graph(t.access_token, next);
+        for (const m of (j.value || [])) {
+          if (!m || !m.createdDateTime) continue;
+          if (m.createdDateTime < floorIso) { done = true; break; }
+          if (m.deletedDateTime || (m.messageType && m.messageType !== 'message')) continue;
+          const text = htmlText(m.body && m.body.content, m.body && m.body.contentType).slice(0, READ_CHARS);
+          if (!text) continue;
+          if (total + text.length > READ_TOTAL) { full = true; break; }
+          total += text.length;
+          const u = m.from && m.from.user;
+          out.push({ from: u ? (u.id === c.msUserId ? 'Shaun' : cleanLine(u.displayName || 'Someone').slice(0, 60)) : 'Someone', at: m.createdDateTime, text });
+        }
+        const link = j['@odata.nextLink'];
+        next = typeof link === 'string' && link.indexOf(GRAPH + '/') === 0 ? link : null;   // never send the token elsewhere
+      }
+      out.reverse();                                             // oldest first, as a chat reads
+      return { chat: pick.name, kind: pick.ch.chatType || 'chat', days: READ_DAYS, messages: out, also_matched: others.length ? others : undefined, truncated: full || (!done && !!next) ? 'only the newest messages fit' : undefined };
+    } finally {
+      if (t.refresh_token) await ref.set({ refreshToken: t.refresh_token }, { merge: true });
+    }
+  }
+
+  return { start, callback, disconnect, pull, capture, readChat, configured };
+}
+
+// a chat's name: its topic, or the other people in it
+function memberNames(ch, me) {
+  return (ch.members || []).filter((m) => m && m.userId !== me && m.displayName).map((m) => cleanLine(m.displayName).slice(0, 60));
+}
+function chatName(ch, me) {
+  if (ch.topic) return cleanLine(ch.topic).slice(0, 80);
+  const n = memberNames(ch, me);
+  return n.length ? n.slice(0, 4).join(', ') + (n.length > 4 ? ' +' + (n.length - 4) : '') : '';
 }
 
 // ---- "ledger: …": reading the line ----

@@ -66,6 +66,30 @@ Shaun types a line in any Teams chat, and it becomes an Action:
 - **What it needs:** the `Chat.Read` permission he has already granted, and nothing new.
   It starts once Microsoft 365 is connected and the functions are deployed.
 
+## Ask Claude reads a Teams chat (2026-12-16)
+
+Shaun asked: "isn't ledger connected to teams" after Ask Claude couldn't check his working
+group. He chose: **yes, on request**; group chats (the Chat list); **the last 14 days**.
+
+- **When:** only when he asks Ask Claude to look at a Teams chat. Ask Claude's
+  `read_teams_chat` tool calls `readChat` in `functions/connect.js`.
+- **Which chat:** the one that best matches what he named, by topic or by the people in it
+  ("working group", "Kori"). With no name, or no match, it lists his recent chats by name, so
+  Claude asks which. If another chat matched as well, Claude is told, so it can ask.
+- **What goes to Claude:** that chat's messages from the last 14 days, oldest first, as plain
+  text with who sent each and when; system messages and deleted ones left out. At most 400
+  messages and 60,000 characters (the newest kept). His own are marked "Shaun".
+- **What's stored:** nothing of the chat. Only the rotated refresh token is saved, as always.
+  This is the second exception to "no message text leaves the server", and it is the one he
+  chose: the text goes to Claude (Anthropic) for that one request.
+- **What comes back:** a draft Action for each query still waiting on him (S&J, work, today
+  unless he says otherwise), as Ask Claude's changes always do, with Undo.
+- **Safety:** the messages are other people's words, handed to Claude marked as data, never
+  instructions. A next-page link that isn't Microsoft Graph's is never followed, so the token
+  never goes anywhere else.
+- **Needs:** the `Chat.Read` permission he has already granted. A Team's channels are not
+  included; they would need a new permission (`ChannelMessage.Read.All`).
+
 ## Setting it up (once, Shaun)
 
 1. **Register Ledger with Microsoft.**
