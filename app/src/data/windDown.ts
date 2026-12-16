@@ -9,11 +9,11 @@ import { saveDayStatus, watchDayRecords } from './catchup';
 import { addDays } from '../core/dates';
 import { wdCheckPatch, windDownState, WdState } from '../core/windDown';
 import type { DayRec } from '../core/catchup';
-import { isMinimumDay } from '../core/minimum';
+import { minimumDayOn } from '../core/minimum';
 
 export function useWindDown(): { st: WdState; dayRec: DayRec | null; ready: boolean; tick: (itemId: string, on: boolean) => Promise<void> } {
   const { today, presets, actions, plan } = useStore();
-  const minimum = isMinimumDay(plan);
+  const minimum = minimumDayOn(plan);
   const tomorrowStr = addDays(today, 1);
   const { plan: tomorrow } = useDayPlan(tomorrowStr);
   const [day, setDay] = useState<{ date: string; rec: DayRec | null } | null>(null);

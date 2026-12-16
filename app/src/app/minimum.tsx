@@ -8,9 +8,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { useMinimumDay } from '../data/minimum';
 import { useStore } from '../data/store';
-import { MINIMUM_DAY_AREAS, MINIMUM_TEXT_MAX, MinimumArea, MinimumItems } from '../core/minimum';
+import { MINIMUM_TEXT_MAX, MinimumArea, MinimumItems, minimumStepAreas } from '../core/minimum';
 import { Button, SheetHead } from '../ui/parts';
 import { C, S, T } from '../ui/theme';
+
+const AREAS = minimumStepAreas();
 
 export default function TodaysMinimum() {
   const { by: byParam } = useLocalSearchParams<{ by?: string }>();
@@ -18,14 +20,14 @@ export default function TodaysMinimum() {
   const md = useMinimumDay();
   const [v, setV] = useState<Record<MinimumArea, string>>(() => ({ ...md.draft }));
   const [busy, setBusy] = useState(false);
-  const any = MINIMUM_DAY_AREAS.some((a) => (v[a.key] || '').trim());
+  const any = AREAS.some((a) => (v[a.key] || '').trim());
   const by: 'prime' | 'today' = byParam === 'prime' ? 'prime' : 'today';
 
   async function commit() {
     if (!any || busy) return;
     setBusy(true);
     const items: MinimumItems = {};
-    MINIMUM_DAY_AREAS.forEach((a) => { const t = (v[a.key] || '').trim(); if (t) items[a.key] = t; });
+    AREAS.forEach((a) => { const t = (v[a.key] || '').trim(); if (t) items[a.key] = t; });
     const was = md.on;
     try {
       await md.commit(items, by);
@@ -41,7 +43,7 @@ export default function TodaysMinimum() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <SheetHead title="What will you commit to today?" sub="Just the smallest version. One is enough." onClose={() => router.back()} closeLabel="Cancel" />
-        {MINIMUM_DAY_AREAS.map((a) => (
+        {AREAS.map((a) => (
           <View key={a.key} style={s.field}>
             <Text style={s.label}>{a.label}</Text>
             <TextInput

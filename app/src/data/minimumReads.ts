@@ -1,4 +1,4 @@
-// Minimum day's look-back (core/minimum.ts showedUpRun): read once, when Today or Progress first
+// Minimum day's look-back (core/minimum.ts showedUpStats): read once, when Today or Progress first
 // needs the run, never before the owner gate. The past year's Actions by date (one field, no
 // index), the training and nutrition sessions by type (one field; never the body photos), and the
 // last five weeks' plans (a minimum day and a sweep done). Today's own records come live from

@@ -32,7 +32,7 @@ export default function Prime() {
   }), [presets, plan, actions, today, draft, sessionTypes]);
   const now = () => new Date().toISOString();
   // a minimum day: only the intention counts; the minimums are today's Actions
-  const mp = primeMinimumProgress([...st.plan.items, ...st.move.items], st.intention);
+  const mp = primeMinimumProgress(st.plan.items, st.intention);
   const view = md.on ? { ...st, complete: mp.complete, resolved: mp.resolved, total: mp.total } : st;
   const minActs = actions.filter((c) => c.date === today && isMinimumAction(c));
   const primeFocused = !!(focus && focus.status === 'active' && focus.type === 'prime' && focus.sourceId === today);
@@ -104,8 +104,8 @@ export default function Prime() {
 
         <Text style={[T.label, { marginBottom: S[2] }]}>How’s today?</Text>
         <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel="How’s today?">
-          <Chip title="Normal" on={md.choice === false} onPress={() => { if (md.choice !== false) md.off('prime').catch(() => say('Couldn’t save that. Try again.')); }} />
-          <Chip title="Minimum" on={md.choice === true} onPress={() => { if (!md.on) router.push('/minimum?by=prime'); }} />
+          <Chip title="Normal" on={md.choice === 'normal'} onPress={() => { if (md.choice !== 'normal') md.off('prime').catch(() => say('Couldn’t save that. Try again.')); }} />
+          <Chip title="Minimum" on={md.choice === 'minimum'} onPress={() => { if (!md.on) router.push('/minimum?by=prime'); }} />
         </View>
         {md.on ? (
           <Text style={[T.sub, { marginBottom: S[4] }]}>

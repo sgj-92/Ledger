@@ -1,7 +1,8 @@
 import {
-  minimumAction, minimumActionsToRemove, minimumAreaMet, minimumChanges, minimumDayChoice, minimumDayCommit, minimumDraft, minimumIndex,
-  minimumItemsClean, minimumPreselect, minimumsForDay, minimumsFromItems, minimumsOf, minimumsWith, minimumSplit, primeMinimumProgress,
-  showedUpLine, showedUpOn, showedUpRun, windDownMinimumKeeps, isMinimumDay, MinimumSources,
+  isMinimumAction, minimumActionPlan, minimumActionRecord, minimumActionsToRemove, minimumAreaMet, minimumAreasOn, minimumDayChoice,
+  minimumDayCommit, minimumDayItems, minimumDayOn, minimumDayValue, minimumItemsClean, minimumPreselect, minimumRoutineKeep,
+  minimumsForDay, minimumsFromItems, minimumsOf, minimumSplit, minimumStepAreas, minimumStepDraft, minimumsWith, primeMinimumProgress,
+  showedUpAny, showedUpIndex, showedUpLine, showedUpOn, showedUpStats, windDownMinimumKeeps,
 } from '../minimum';
 import { windDownState } from '../windDown';
 import { addDays } from '../dates';
@@ -9,9 +10,8 @@ import type { Action, Plan, Presets, RoutineItem } from '../types';
 
 const today = '2026-12-16';
 const a = (id: string, x: Partial<Action>): Action => ({ id, title: id, date: today, status: 'planned', category: 'work', ...x } as Action);
+const plan = (x: Record<string, unknown>, date = today): Plan => ({ date, ...x } as Plan);
 const presets = { minimums: { training: { text: ' 10 press-ups ' }, comms: { text: 'Reply to one person' }, bogus: { text: 'x' }, work: { text: '' } } } as unknown as Presets;
-const plan = (x: Record<string, unknown>): Plan => ({ date: today, ...x } as Plan);
-const src = (x: Partial<MinimumSources>): MinimumSources => ({ actions: [], sessions: [], plans: {}, ...x });
 
 test('minimums from presets: known areas in order, trimmed, empty ones left out', () => {
   expect(minimumsOf(null)).toEqual([]);
@@ -19,6 +19,7 @@ test('minimums from presets: known areas in order, trimmed, empty ones left out'
     ['training', '10 press-ups', 'training'], ['comms', 'Reply to one person', 'communicate'],
   ]);
   expect(minimumsOf({ minimums: { food: { text: 'x'.repeat(100) } } } as unknown as Presets)[0].text).toHaveLength(80);
+  expect(minimumStepAreas().map((x) => x.key)).toEqual(['training', 'food', 'comms', 'work', 'home', 'other']);
 });
 
 test('Settings: one area, built on the stored minimums; empty deletes it', () => {
@@ -28,25 +29,26 @@ test('Settings: one area, built on the stored minimums; empty deletes it', () =>
   expect(minimumsWith(presets, 'training', '  ').training).toBeUndefined();
 });
 
-test('the day: choice, items cleaned, its own minimums over the defaults', () => {
+test('the day: on, choice, its own items over the defaults', () => {
   expect(minimumDayChoice(null)).toBeNull();
-  expect(minimumDayChoice(plan({ minimumDay: { on: false } }))).toBe(false);
+  expect(minimumDayChoice(plan({ minimumDay: { on: false } }))).toBe('normal');
+  expect(minimumDayChoice(plan({ minimumDay: { on: true } }))).toBe('minimum');
+  expect(minimumDayValue(false, 'prime', 'T')).toEqual({ on: false, at: 'T', by: 'prime' });
   expect(minimumItemsClean({ training: ' two sets ', food: '', nope: 'x', other: 'walk' })).toEqual({ training: 'two sets', other: 'walk' });
   expect(minimumsFromItems({ other: 'walk', training: 'two sets' }).map((m) => m.area)).toEqual(['training', 'other']);
   const on = plan({ minimumDay: { on: true, items: { training: 'two sets per muscle group', other: 'walk' } } });
+  expect(minimumDayOn(on)).toBe(true);
+  expect(minimumDayItems(plan({ minimumDay: { on: false, items: { other: 'walk' } } }))).toBeNull();
   expect(minimumsForDay(on, presets).map((m) => m.text)).toEqual(['two sets per muscle group', 'walk']);
   expect(minimumsForDay(plan({ minimumDay: { on: true } }), presets).map((m) => m.area)).toEqual(['training', 'comms']);
-  expect(minimumsForDay(null, presets)).toHaveLength(2);
 });
 
 test('the step: prefilled from defaults, or the day’s own while it is on', () => {
-  const d = minimumDraft(null, presets);
-  expect(d).toEqual({ training: '10 press-ups', food: '', comms: 'Reply to one person', work: '', home: '', other: '' });
-  expect(minimumDraft(null, null).other).toBe('');
+  expect(minimumStepDraft(null, presets)).toEqual({ training: ' 10 press-ups ', food: '', comms: 'Reply to one person', work: '', home: '', other: '' });
+  expect(minimumStepDraft(null, null).other).toBe('');
   const on = plan({ minimumDay: { on: true, items: { other: 'walk' } } });
-  expect(minimumDraft(on, presets)).toEqual({ training: '', food: '', comms: '', work: '', home: '', other: 'walk' });
-  // a day switched off again starts from the defaults
-  expect(minimumDraft(plan({ minimumDay: { on: false, items: { other: 'walk' } } }), presets).training).toBe('10 press-ups');
+  expect(minimumStepDraft(on, presets)).toEqual({ training: '', food: '', comms: '', work: '', home: '', other: 'walk' });
+  expect(minimumStepDraft(plan({ minimumDay: { on: false, items: { other: 'walk' } } }), presets).comms).toBe('Reply to one person');
 });
 
 test('Commit: built on the record, first at/by kept when changing', () => {
@@ -58,12 +60,12 @@ test('Commit: built on the record, first at/by kept when changing', () => {
 });
 
 test('the Action: fixed id, the area’s category, sourced as minimum', () => {
-  const x = minimumAction(today, { area: 'comms', label: 'Comms', text: 'Reply to one person', category: 'communicate' }, 'T');
-  expect(x.id).toBe('minimum-2026-12-16-comms');
-  expect(x.record).toMatchObject({ date: today, title: 'Reply to one person', category: 'communicate', status: 'planned', sourceType: 'minimum', minimumArea: 'comms' });
+  const x = minimumActionRecord(today, { area: 'comms', text: 'Reply to one person', category: 'communicate' }, 'T');
+  expect(x).toMatchObject({ id: 'minimum-2026-12-16-comms', date: today, title: 'Reply to one person', category: 'communicate', status: 'planned', sourceType: 'minimum', minimumArea: 'comms' });
+  expect(isMinimumAction(x)).toBe(true);
 });
 
-test('Commit’s changes: make the new, rename the changed, remove the cleared; a ticked one is kept', () => {
+test('the Action plan: add the new, rename the changed, remove the cleared; a ticked one is kept', () => {
   const acts = [
     a('minimum-2026-12-16-training', { sourceType: 'minimum', minimumArea: 'training', title: 'old', category: 'training' }),
     a('minimum-2026-12-16-comms', { sourceType: 'minimum', minimumArea: 'comms', title: 'Reply', category: 'communicate' }),
@@ -71,13 +73,12 @@ test('Commit’s changes: make the new, rename the changed, remove the cleared; 
     a('minimum-2026-12-16-home', { sourceType: 'minimum', minimumArea: 'home', title: 'ticked', status: 'completed' }),
     a('other-1', {}),
   ];
-  const ch = minimumChanges(today, { training: 'two sets', work: 'renamed', other: 'walk' }, acts, 'T');
-  expect(ch.make.map((x) => x.id)).toEqual(['minimum-2026-12-16-other']);
-  expect(ch.make[0].record).toMatchObject({ category: 'personal', title: 'walk' });
+  const ch = minimumActionPlan(today, { training: 'two sets', work: 'renamed', other: 'walk' }, acts, 'T');
+  expect(ch.add.map((x) => x.id)).toEqual(['minimum-2026-12-16-other']);
+  expect(ch.add[0]).toMatchObject({ category: 'personal', title: 'walk' });
   expect(ch.rename).toEqual([{ id: 'minimum-2026-12-16-training', title: 'two sets' }]);
   expect(ch.remove).toEqual(['minimum-2026-12-16-comms']);
-  // twice makes nothing new
-  expect(minimumChanges(today, { comms: 'Reply' }, acts, 'T').make).toEqual([]);
+  expect(minimumActionPlan(today, { comms: 'Reply' }, acts, 'T').add).toEqual([]);   // twice adds nothing
 });
 
 test('turning it off removes only the day’s minimum Actions not done', () => {
@@ -91,80 +92,79 @@ test('turning it off removes only the day’s minimum Actions not done', () => {
 });
 
 test('met per area: sessions, Actions, the sweep, the minimum Action; other only by its Action', () => {
-  const idx = minimumIndex(src({
-    actions: [
+  const ix = showedUpIndex(
+    [{ type: 'padel', date: '2026-12-09' }, { type: 'nutrition', date: '2026-12-08' }, { type: 'weight', date: '2026-12-07' }],
+    [
       a('c1', { category: 'communicate', status: 'completed', date: '2026-12-10' }),
       a('w1', { category: 'work', status: 'completed', date: '2026-12-11' }),
       a('f1', { category: 'family', status: 'planned', date: '2026-12-11' }),
       a('m1', { sourceType: 'minimum', minimumArea: 'home', category: 'family', status: 'completed', date: '2026-12-12' }),
       a('m2', { sourceType: 'minimum', minimumArea: 'other', category: 'personal', status: 'completed', date: '2026-12-13' }),
       a('p1', { category: 'personal', status: 'completed', date: '2026-12-14' }),
+      a('r1', { category: 'roadblock', status: 'completed', date: '2026-12-05' }),
     ],
-    sessions: [{ type: 'padel', date: '2026-12-09' }, { type: 'nutrition', date: '2026-12-08' }, { type: 'weight', date: '2026-12-07' }],
-    plans: { '2026-12-06': plan({ sweep: { sweptAt: 'x' } }) },
-  }));
-  expect(minimumAreaMet('training', '2026-12-09', idx)).toBe(true);
-  expect(minimumAreaMet('training', '2026-12-07', idx)).toBe(false);
-  expect(minimumAreaMet('food', '2026-12-08', idx)).toBe(true);
-  expect(minimumAreaMet('comms', '2026-12-10', idx)).toBe(true);
-  expect(minimumAreaMet('comms', '2026-12-06', idx)).toBe(true);
-  expect(minimumAreaMet('work', '2026-12-11', idx)).toBe(true);
-  expect(minimumAreaMet('home', '2026-12-11', idx)).toBe(false);
-  expect(minimumAreaMet('home', '2026-12-12', idx)).toBe(true);
-  expect(minimumAreaMet('other', '2026-12-13', idx)).toBe(true);
-  expect(minimumAreaMet('other', '2026-12-14', idx)).toBe(false);   // a personal Action isn't the free line
+    [plan({ sweep: { sweptAt: 'x' } }, '2026-12-06')],
+  );
+  expect(minimumAreaMet('training', ix['2026-12-09'])).toBe(true);
+  expect(minimumAreaMet('training', ix['2026-12-07'])).toBe(false);
+  expect(minimumAreaMet('food', ix['2026-12-08'])).toBe(true);
+  expect(minimumAreaMet('comms', ix['2026-12-10'])).toBe(true);
+  expect(minimumAreaMet('comms', ix['2026-12-06'])).toBe(true);
+  expect(minimumAreaMet('work', ix['2026-12-11'])).toBe(true);
+  expect(minimumAreaMet('home', ix['2026-12-11'])).toBe(false);
+  expect(minimumAreaMet('home', ix['2026-12-12'])).toBe(true);
+  expect(minimumAreaMet('other', ix['2026-12-13'])).toBe(true);
+  expect(minimumAreaMet('other', ix['2026-12-14'])).toBe(false);   // a personal Action isn't the free line
+  expect(ix['2026-12-05']).toBeUndefined();                          // a roadblock is no evidence
 });
 
-test('showedUp: a day’s own minimums count that day, else the defaults', () => {
+test('showedUp: a day’s own minimums count that day, else the defaults; a ticked minimum always counts', () => {
   const defaults = minimumsOf(presets);   // training, comms
-  const idx = minimumIndex(src({
-    actions: [a('m', { sourceType: 'minimum', minimumArea: 'other', status: 'completed', date: '2026-12-15' })],
-    sessions: [{ type: 'padel', date: '2026-12-14' }],
-    plans: {
-      '2026-12-15': plan({ minimumDay: { on: true, items: { other: 'walk' } } }),
-      '2026-12-14': plan({ minimumDay: { on: true, items: { food: 'one meal' } } }),
-    },
-  }));
-  expect(showedUpOn(defaults, '2026-12-15', idx)).toBe(true);
-  // the 14th set only food, so its training session isn't that day's minimum
-  expect(showedUpOn(defaults, '2026-12-14', idx)).toBe(false);
-  // a ticked minimum Action counts even after its area was cleared from the day's items
-  const idx2 = minimumIndex(src({
-    actions: [a('m', { sourceType: 'minimum', minimumArea: 'training', status: 'completed', date: today })],
-    plans: { [today]: plan({ minimumDay: { on: true, items: { other: 'walk' } } }) },
-  }));
-  expect(showedUpOn(defaults, today, idx2)).toBe(true);
+  const ix = showedUpIndex(
+    [{ type: 'padel', date: '2026-12-14' }],
+    [a('m', { sourceType: 'minimum', minimumArea: 'other', status: 'completed', date: '2026-12-15' })],
+    [plan({ minimumDay: { on: true, items: { other: 'walk' } } }, '2026-12-15'), plan({ minimumDay: { on: true, items: { food: 'one meal' } } }, '2026-12-14')],
+  );
+  expect(minimumAreasOn(defaults, ix['2026-12-14'])).toEqual(['food']);
+  expect(minimumAreasOn(defaults, undefined)).toEqual(['training', 'comms']);
+  expect(showedUpOn(defaults, ix['2026-12-15'])).toBe(true);
+  expect(showedUpOn(defaults, ix['2026-12-14'])).toBe(false);   // the 14th set only food
+  const ix2 = showedUpIndex([], [a('m', { sourceType: 'minimum', minimumArea: 'training', status: 'completed' })],
+    [plan({ minimumDay: { on: true, items: { other: 'walk' } } })]);
+  expect(showedUpOn(defaults, ix2[today])).toBe(true);           // cleared after it was ticked: still counts
+  expect(showedUpAny([], ix2)).toBe(true);
+  expect(showedUpAny([], showedUpIndex([], [], []))).toBe(false);
 });
 
-test('the run: ends today if met, else yesterday; capped at a year; longest and minimum days', () => {
+test('the stats: run ends today if met, else yesterday; 365+ cap; longest and minimum days', () => {
   const defaults = minimumsOf(presets);
   const sessions = [0, 1, 2].map((i) => ({ type: 'cardio', date: addDays(today, -i) }));
-  const older = [10, 11, 12, 13, 14].map((i) => ({ type: 'gym', date: addDays(today, -i) }));
-  const plans = { [addDays(today, -1)]: plan({ minimumDay: { on: true } }), [addDays(today, -40)]: plan({ minimumDay: { on: true } }) };
-  const r = showedUpRun(today, defaults, minimumIndex(src({ sessions: [...sessions, ...older], plans })));
-  expect(r).toEqual({ run: 3, today: true, longest: 5, minimumDays30: 1, capped: false });
-  const y = showedUpRun(today, defaults, minimumIndex(src({ sessions: sessions.slice(1) })));
-  expect([y.run, y.today]).toEqual([2, false]);
+  const older = [10, 11, 12, 13, 14].map((i) => ({ type: 'hiit', date: addDays(today, -i) }));
+  const plans = [plan({ minimumDay: { on: true } }, addDays(today, -1)), plan({ minimumDay: { on: true } }, addDays(today, -40))];
+  expect(showedUpStats(today, defaults, showedUpIndex([...sessions, ...older], [], plans)))
+    .toEqual({ run: 3, metToday: true, longest: 5, minimumDays30: 1, capped: false });
+  const y = showedUpStats(today, defaults, showedUpIndex(sessions.slice(1), [], []));
+  expect([y.run, y.metToday]).toEqual([2, false]);
   const all = Array.from({ length: 400 }, (_, i) => ({ type: 'yoga', date: addDays(today, -i) }));
-  const c = showedUpRun(today, defaults, minimumIndex(src({ sessions: all })));
+  const c = showedUpStats(today, defaults, showedUpIndex(all, [], []));
   expect([c.run, c.capped]).toEqual([365, true]);
-  expect(showedUpRun(today, [], minimumIndex(src({ sessions }))).run).toBe(0);
+  expect(showedUpStats(today, [], showedUpIndex(sessions, [], [])).run).toBe(0);
 });
 
 test('the line', () => {
-  const m = minimumsOf(presets);
-  const r = (x: Partial<ReturnType<typeof showedUpRun>>) => ({ run: 0, today: false, longest: 0, minimumDays30: 0, capped: false, ...x });
-  expect(showedUpLine([], r({}))).toBeNull();
-  expect(showedUpLine(m, r({ today: true, run: 1 }))).toBe('✓ Showed up today');
-  expect(showedUpLine(m, r({ today: true, run: 4 }))).toBe('✓ Showed up today · 4 days running');
-  expect(showedUpLine(m, r({ today: true, run: 365, capped: true }))).toBe('✓ Showed up today · 365+ days running');
-  expect(showedUpLine(m, r({ run: 3 }))).toBe('Showed up 3 days running — one minimum keeps it going');
-  expect(showedUpLine(m, r({ run: 1 }))).toBe('Showed up 1 day running — one minimum keeps it going');
-  expect(showedUpLine(m, r({}))).toBe('One minimum starts a run');
+  const r = (x: Partial<ReturnType<typeof showedUpStats>>) => ({ run: 0, metToday: false, longest: 0, minimumDays30: 0, capped: false, ...x });
+  expect(showedUpLine(r({ metToday: true, run: 1 }))).toBe('✓ Showed up today');
+  expect(showedUpLine(r({ metToday: true, run: 4 }))).toBe('✓ Showed up today · 4 days running');
+  expect(showedUpLine(r({ metToday: true, run: 365, capped: true }))).toBe('✓ Showed up today · 365+ days running');
+  expect(showedUpLine(r({ run: 3 }))).toBe('Showed up 3 days running — one minimum keeps it going');
+  expect(showedUpLine(r({ run: 1 }))).toBe('Showed up 1 day running — one minimum keeps it going');
+  expect(showedUpLine(r({}))).toBe('One minimum starts a run');
 });
 
 test('Prime on a minimum day: only the intention counts', () => {
   const it = (key: string | null, resolved: boolean) => ({ item: { id: key || 'x', key, label: 'L', enabled: true } as RoutineItem, resolved });
+  expect(minimumRoutineKeep('plan', it('intention', false).item)).toBe(true);
+  expect(minimumRoutineKeep('move', it('intention', false).item)).toBe(false);
   expect(primeMinimumProgress([it('intention', false), it(null, false)], '')).toEqual({ resolved: 0, total: 1, complete: false });
   expect(primeMinimumProgress([it('intention', true), it(null, false)], '')).toEqual({ resolved: 1, total: 1, complete: true });
   expect(primeMinimumProgress([it(null, false)], 'Go gently')).toEqual({ resolved: 1, total: 1, complete: true });
@@ -184,12 +184,11 @@ test('Wind-down on a minimum day: only Review today counts, the rest folds', () 
   expect(normal.rest).toEqual({ checks: [], items: [] });
 });
 
-test('Catch-up preselects Minimum day; Today splits the minimums out', () => {
+test('Catch-up preselects Minimum day; Today splits the minimums out in the areas’ order', () => {
   const on = plan({ minimumDay: { on: true } });
-  expect(isMinimumDay(on)).toBe(true);
   expect(minimumPreselect(null, on)).toBe('minimum');
   expect(minimumPreselect('partial', on)).toBe('partial');
   expect(minimumPreselect(null, null)).toBeNull();
-  const sp = minimumSplit([a('m', { sourceType: 'minimum' }), a('x', {})]);
-  expect([sp.minimum.map((c) => c.id), sp.rest.map((c) => c.id)]).toEqual([['m'], ['x']]);
+  const sp = minimumSplit([a('o', { sourceType: 'minimum', minimumArea: 'other' }), a('x', {}), a('t', { sourceType: 'minimum', minimumArea: 'training' })]);
+  expect([sp.minimum.map((c) => c.id), sp.rest.map((c) => c.id)]).toEqual([['t', 'o'], ['x']]);
 });

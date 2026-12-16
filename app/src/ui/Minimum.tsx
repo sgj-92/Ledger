@@ -21,7 +21,7 @@ export function MinimumBar() {
   return (
     <View style={st.wrap}>
       {su.line ? (
-        <Text style={[T.meta, st.line, su.r && su.r.today && { color: C.gold }]} accessibilityLiveRegion="polite">{su.line}</Text>
+        <Text style={[T.meta, st.line, su.r && su.r.metToday && { color: C.gold }]} accessibilityLiveRegion="polite">{su.line}</Text>
       ) : null}
       <View style={st.row}>
         <View style={{ flex: 1 }}>
@@ -34,15 +34,17 @@ export function MinimumBar() {
   );
 }
 
+const actionsLabel = (n: number) => n + (n === 1 ? ' Action' : ' Actions');
+
 export function EverythingElse({ count, open, onToggle, children }: { count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <View style={{ marginTop: S[5] }}>
       <Pressable
-        accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={'Everything else' + (count ? ', ' + count : '')}
+        accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={'Everything else' + (count ? ', ' + actionsLabel(count) : '')}
         onPress={onToggle} style={({ pressed }) => [st.fold, pressed && { opacity: 0.7 }]}
       >
         <Text style={[T.label, { flex: 1 }]}>Everything else</Text>
-        {count ? <Text style={T.meta}>{String(count)}</Text> : null}
+        {count ? <Text style={T.meta}>{actionsLabel(count)}</Text> : null}
         <Text style={[st.chev, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>
       </Pressable>
       {open ? children : null}

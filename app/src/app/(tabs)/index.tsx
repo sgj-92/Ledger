@@ -23,7 +23,7 @@ import { WindDownCard } from '../../ui/WindDownCard';
 import { DayUtils, ShareFoot } from '../../ui/DayUtils';
 import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
 import { EverythingElse, MinimumBar } from '../../ui/Minimum';
-import { isMinimumAction, isMinimumDay } from '../../core/minimum';
+import { isMinimumAction, minimumDayOn } from '../../core/minimum';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -45,14 +45,15 @@ export default function Today() {
 
   const list = useMemo(() => todayActions(actions, today, plan), [actions, today, plan]);
   // a minimum day: the minimums' Actions lead; everything else folds away, untouched
-  const minDay = isMinimumDay(plan);
+  const minDay = minimumDayOn(plan);
   const [elseOpen, setElseOpen] = useState(false);
   const minOpen = minDay ? list.open.filter(isMinimumAction) : [];
   const minDone = minDay ? list.done.filter(isMinimumAction) : [];
   const rest = minDay
     ? { ...list, open: list.open.filter((c) => !isMinimumAction(c)), done: list.done.filter((c) => !isMinimumAction(c)), outstanding: Math.max(0, list.outstanding - minOpen.length) }
     : list;
-  const restCount = rest.open.length + rest.roadblocks.length;
+  // the day's other Actions, any state (as index.html counts them)
+  const restCount = rest.open.length + rest.done.length + rest.roadblocks.length;
   const prime = useMemo(() => primeState(presets, {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);

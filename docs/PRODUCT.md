@@ -181,6 +181,15 @@ Today is the centre of the product. Everything else supports it.
   on the Calendar (a hollow champagne ring under each covered date — ongoing ones
   only up to today — and a Life context section in the day's detail that opens
   the same editor). Never shared with a partner.
+- **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
+  today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
+  one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'
+  defaults and editable for the day, plus Anything else — and makes those Actions. Today shows
+  only them and folds the rest under "Everything else", untouched; Prime and Wind-down shrink to
+  the intention and Review today; Catch-up offers "Minimum day", never counted as disrupted.
+  **Showed up** counts consecutive days with at least one minimum met, from evidence only (a
+  logged session, a nutrition log, a done Action, the sweep), never a self-report tick, and
+  never says missed or broken.
 - **Reset Sprint.** A short session for clearing the small things taking up
   attention (put washing on, shower, tidy desk) before focusing properly.
   - **Not commitments.** Its items are temporary execution aids, never Actions,
@@ -227,7 +236,8 @@ Today is the centre of the product. Everything else supports it.
   what Ledger already holds about a client; there is no pipeline, billing or contact
   database.
 - The S&J team are people Shaun keeps track of; they never sign in (Shaun, 2026-11-18).
-- Not a habit-streak app that rewards self-report over evidence.
+- Not a habit-streak app that rewards self-report over evidence. (Minimum day's Showed up count is the one run Ledger keeps, and it counts
+  only recorded evidence.)
 - Not an automatic scheduler — it does not move work without being told.
 - Not a system that carries unfinished work forward silently.
 - Not a diagnostic tool — it records possible correlations, never conclusions
