@@ -525,3 +525,11 @@ app/sections."
   - Undo of all of it;
   - Abi's meals at once, and her request to Magda waiting.
 - `tests/e2e/assistant.test.js`: 68.
+
+## 15. Teams chats (2026-12-16)
+
+Ask Claude can read one of Shaun's Teams chats when he asks, through Ledger's Microsoft 365
+connection: `read_teams_chat` (`functions/assistant.js`) calls `readChat`
+(`functions/connect.js`), which returns that chat's last 14 days as text. Nothing of the chat
+is stored. Tasks drafted from it are S&J work Actions (`propose_create_action` now takes
+`sj`). The details are in `docs/MICROSOFT_365.md`.
