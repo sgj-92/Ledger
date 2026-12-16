@@ -31,7 +31,9 @@ export default function HomeBulkSheet() {
   const people = useMemo(() => meFirst(c, activeMembers(c)), [c]);
   const [stage, setStage] = useState<'list' | 'check'>('list');
   const [text, setText] = useState(() => getPref<string>(DRAFT) || '');
-  const [forUid, setFor] = useState<string | null>(() => bulkDefaultFor(c, activeMembers(c)));
+  // chosen, or (until then) who it's usually for, read now rather than when the sheet opened
+  const [forPick, setFor] = useState<string | null>(null);
+  const forUid = forPick || bulkDefaultFor(c, activeMembers(c));
   const [when, setWhen] = useState<BulkWhen>({ kind: 'today' });
   const [why, setWhy] = useState('');
   const [note, setNote] = useState('');

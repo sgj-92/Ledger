@@ -125,7 +125,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const moving = useRef<string | null>(null);
+  const ended = useRef<string | null>(null);
   const watches = useWatches();
   const made = !!r;
   useEffect(() => { if (!made) { setItems([]); return; } return hd.watchItems(rid, setItems); }, [rid, made]);
@@ -141,8 +141,9 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   }
   function rename(it: HomeItem) {
     const t = draft.trim();
+    if (ended.current === it.id) return;
+    ended.current = it.id;
     setEditing(null);
-    if (moving.current === it.id) return;
     if (!t) { hd.deleteItem(rid, it.id); return; }
     if (t !== it.text) hd.updateItem(rid, it.id, { text: t.slice(0, 200), updatedByUid: h.me, updatedAt: new Date().toISOString() });
   }
@@ -153,13 +154,13 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
       {editing === it.id ? (
         <View style={{ flex: 1 }}>
           <TextInput
-            style={[s.input, { minHeight: 40 }]} value={draft} onChangeText={setDraft} autoFocus onBlur={() => rename(it)} onSubmitEditing={() => rename(it)}
+            style={[s.input, { minHeight: 40 }]} value={draft} onChangeText={setDraft} autoFocus onBlur={() => setTimeout(() => rename(it), 150)} onSubmitEditing={() => rename(it)}
             returnKeyType="done" maxLength={200} accessibilityLabel="Rename item"
           />
-          {r && !it.done ? <ItemMoveTools r={r} it={it} text={draft} onMoved={() => { moving.current = it.id; setEditing(null); }} /> : null}
+          {r && !it.done ? <ItemMoveTools r={r} it={it} text={draft} onMoved={() => { ended.current = it.id; setEditing(null); }} /> : null}
         </View>
       ) : (
-        <Pressable style={{ flex: 1, paddingVertical: S[2] }} disabled={!editor} onPress={() => { setEditing(it.id); setDraft(it.text); }} accessibilityRole="button" accessibilityLabel={'Rename: ' + it.text}>
+        <Pressable style={{ flex: 1, paddingVertical: S[2] }} disabled={!editor} onPress={() => { ended.current = null; setEditing(it.id); setDraft(it.text); }} accessibilityRole="button" accessibilityLabel={'Rename: ' + it.text}>
           <Text style={[T.body, it.done && { color: C.text3, textDecorationLine: 'line-through' }]}>{it.text}</Text>
           {it.carriedFrom && !it.done ? <Text style={[T.meta, { fontSize: 12 }]}>{carriedLabel(it.carriedFrom, c.today)}</Text> : null}
         </Pressable>
