@@ -52,10 +52,9 @@ export default function FocusTimer() {
   }
 
   return (
-    <View style={st.fill}>
-      <SheetHead title="Focus timer" sub="How long, then what to focus on." onClose={() => router.back()} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
         <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+          <SheetHead title="Focus timer" sub="How long, then what to focus on." onClose={() => router.back()} />
           <View style={st.chips} accessibilityRole="radiogroup" accessibilityLabel="How long">
             {FOCUS_TIMER_CHOICES.map((m) => <Chip key={m} title={m + ' min'} on={min === m} onPress={() => setMin(m)} />)}
           </View>
@@ -84,13 +83,12 @@ export default function FocusTimer() {
           ))}
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
   );
 }
 
 const st = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.surface },
-  body: { paddingHorizontal: S[5], paddingBottom: S[8] },
+  body: { padding: S[5], paddingBottom: S[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2], marginTop: S[2] },
   newRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginTop: S[2] },
   input: { flex: 1, color: C.text, fontSize: 16, minHeight: 44, paddingHorizontal: S[3], borderRadius: R.md, backgroundColor: C.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },

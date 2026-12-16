@@ -22,7 +22,7 @@ export default function SprintSheet() {
   const { id, wrap } = useLocalSearchParams<{ id?: string; wrap?: string }>();
   const { today } = useStore();
   const sp = useSprints(today);
-  if (!sp.loaded) return <View style={st.fill}><SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} /></View>;
+  if (!sp.loaded) return <View style={st.pad}><SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} /></View>;
   const s = id ? sp.list.find((x) => x.id === id) || null : sp.active;
   if (!s) {
     if (id) return <Gone />;
@@ -31,12 +31,10 @@ export default function SprintSheet() {
   if (wrap === '1' && s.state === 'active') return <WrapUp s={s} sp={sp} />;
   if (s.state === 'active') {
     return (
-      <View style={st.fill}>
-        <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled"><SprintPanel s={s} inSheet /></ScrollView>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
+          <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+            <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} /><SprintPanel s={s} inSheet /></ScrollView>
         </KeyboardAvoidingView>
-      </View>
     );
   }
   return <Record s={s} />;
@@ -44,9 +42,9 @@ export default function SprintSheet() {
 
 function Gone() {
   return (
-    <View style={st.fill}>
+    <View style={st.pad}>
       <SheetHead title="Reset sprint" onClose={() => router.back()} />
-      <Text style={[T.sub, { paddingHorizontal: S[5] }]}>This sprint isn’t here any more.</Text>
+      <Text style={T.sub}>This sprint isn’t here any more.</Text>
     </View>
   );
 }
@@ -72,10 +70,9 @@ function Start({ sp }: { sp: Sprints }) {
   };
 
   return (
-    <View style={st.fill}>
-      <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
         <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+          <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} />
           <Text style={T.label}>One thing per line</Text>
           <TextInput
             value={text} onChangeText={setText} multiline autoFocus placeholder={'Put washing on\nShower\nTidy desk\nEat lunch\nSeason chicken'}
@@ -96,7 +93,6 @@ function Start({ sp }: { sp: Sprints }) {
           <Button title="Start sprint" disabled={!n} onPress={start} style={{ marginTop: S[5] }} />
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
   );
 }
 
@@ -133,9 +129,8 @@ function WrapUp({ s, sp }: { s: Sprint; sp: Sprints }) {
   });
 
   return (
-    <View style={st.fill}>
-      <SheetHead title={open.length ? 'Wrap up' : 'Finish sprint'} sub={sprintCleared(s) + ' cleared · ' + open.length + ' left'} onClose={() => router.back()} />
-      <ScrollView contentContainerStyle={st.body}>
+    <ScrollView style={st.fill} contentContainerStyle={st.body}>
+        <SheetHead title={open.length ? 'Wrap up' : 'Finish sprint'} sub={sprintCleared(s) + ' cleared · ' + open.length + ' left'} onClose={() => router.back()} />
         {open.map((it) => (
           <View key={it.id} style={st.wuRow}>
             <Text style={T.body}>{it.text}</Text>
@@ -152,7 +147,6 @@ function WrapUp({ s, sp }: { s: Sprint; sp: Sprints }) {
         {open.length ? <Text style={[T.meta, { marginTop: S[3] }]}>Keep holds it for another sprint — it comes back the next time you start one. Nothing goes to the Backlog.</Text> : null}
         <Button title="Finish sprint" disabled={busy} onPress={finish} style={{ marginTop: S[5] }} />
       </ScrollView>
-    </View>
   );
 }
 
@@ -162,9 +156,8 @@ function Record({ s }: { s: Sprint }) {
   const kept = sprintItems(s).filter((it) => it.outcome === 'kept').length;
   const made = sprintItems(s).filter((it) => it.outcome === 'action').length;
   return (
-    <View style={st.fill}>
-      <SheetHead title="Reset sprint" sub={cleared.length + ' cleared · ' + fmtDuration(Math.max(1, sprintElapsedMin(s)))} onClose={() => router.back()} />
-      <ScrollView contentContainerStyle={st.body}>
+    <ScrollView style={st.fill} contentContainerStyle={st.body}>
+        <SheetHead title="Reset sprint" sub={cleared.length + ' cleared · ' + fmtDuration(Math.max(1, sprintElapsedMin(s)))} onClose={() => router.back()} />
         {cleared.map((it) => (
           <View key={it.id} style={st.roRow}>
             <View style={[st.box, st.boxOn, { borderRadius: 11 }]}><Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>✓</Text></View>
@@ -173,13 +166,13 @@ function Record({ s }: { s: Sprint }) {
         ))}
         {kept || made ? <Text style={[T.meta, { marginTop: S[3] }]}>{[kept ? kept + ' kept for another sprint' : '', made ? made + ' made an Action' : ''].filter(Boolean).join(' · ')}</Text> : null}
       </ScrollView>
-    </View>
   );
 }
 
 const st = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.surface },
-  body: { paddingHorizontal: S[5], paddingBottom: S[8] },
+  body: { padding: S[5], paddingBottom: S[8] },
+  pad: { flex: 1, padding: S[5], backgroundColor: C.surface },
   area: { color: C.text, fontSize: 16, minHeight: 150, textAlignVertical: 'top', marginTop: S[2], padding: S[3], borderRadius: R.md, backgroundColor: C.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2], marginTop: S[2] },
   opt: { flexDirection: 'row', alignItems: 'flex-start', gap: S[3], marginTop: S[5], minHeight: 44 },
