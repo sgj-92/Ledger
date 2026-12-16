@@ -14,12 +14,14 @@ import { checkPatch, ItemState, primeState, SectionState, savePatch, skipDayPatc
 import { relativeDayLabel } from '../core/dates';
 import { focusForPrime } from '../core/focus';
 import { useMinimumDay } from '../data/minimum';
+import { MinimumStep } from '../ui/MinimumStep';
 import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
 
 export default function Prime() {
   const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say, toggle } = useStore();
   const md = useMinimumDay();
   const [restOpen, setRestOpen] = useState(false);
+  const [stepOpen, setStepOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [skipMode, setSkipMode] = useState(false);
   // each half folds itself once every step in it is resolved; a tap on its header opens or folds it
@@ -105,9 +107,15 @@ export default function Prime() {
         <Text style={[T.label, { marginBottom: S[2] }]}>How’s today?</Text>
         <View style={s.choice} accessibilityRole="radiogroup" accessibilityLabel="How’s today?">
           <Chip title="Normal" on={md.choice === 'normal'} onPress={() => { if (md.choice !== 'normal') md.off('prime').catch(() => say('Couldn’t save that. Try again.')); }} />
-          <Chip title="Minimum" on={md.choice === 'minimum'} onPress={() => { if (!md.on) router.push('/minimum?by=prime'); }} />
+          <Chip title="Minimum" on={md.choice === 'minimum' || stepOpen} onPress={() => { if (!md.on) setStepOpen(true); }} />
         </View>
-        {md.on ? (
+        {stepOpen ? (
+          <View style={{ marginBottom: S[5] }}>
+            <Text style={T.h2}>What will you commit to today?</Text>
+            <Text style={[T.sub, { marginTop: 4 }]}>Just the smallest version. One is enough.</Text>
+            <MinimumStep by="prime" onDone={() => setStepOpen(false)} onCancel={() => setStepOpen(false)} />
+          </View>
+        ) : md.on ? (
           <Text style={[T.sub, { marginBottom: S[4] }]}>
             Just the minimum today. One is enough.
           </Text>
@@ -120,7 +128,7 @@ export default function Prime() {
           onSubmitEditing={() => { if (draft != null) patchPrime({ intention: draft.trim() }); }}
         />
 
-        {md.on ? (
+        {md.on && !stepOpen ? (
           <>
             <SectionHead label="Minimum" value="One is enough" />
             {minActs.map((c) => (
@@ -129,7 +137,7 @@ export default function Prime() {
                 <View style={s.rowMain}><Text style={[T.body, c.status === 'completed' && { color: C.text2 }]}>{c.title}</Text></View>
               </View>
             ))}
-            <Pressable accessibilityRole="button" onPress={() => router.push('/minimum?by=prime')} hitSlop={8} style={s.change}>
+            <Pressable accessibilityRole="button" onPress={() => setStepOpen(true)} hitSlop={8} style={s.change}>
               <Text style={{ color: C.gold, fontWeight: '600' }}>Change today’s minimum</Text>
             </Pressable>
           </>

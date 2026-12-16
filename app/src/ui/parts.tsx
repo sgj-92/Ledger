@@ -100,7 +100,7 @@ export function Toast({ msg, onDone, aboveTabs }: { msg: ToastMsg | null; onDone
     Animated.timing(a, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const t = setTimeout(() => {
       Animated.timing(a, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => onDone());
-    }, 4000);
+    }, 3000);
     return () => clearTimeout(t);
   }, [msg, a, onDone]);
   if (!msg) return null;
@@ -115,6 +115,9 @@ export function Toast({ msg, onDone, aboveTabs }: { msg: ToastMsg | null; onDone
           <Text style={{ color: C.gold, fontWeight: '700', fontSize: 15 }}>Undo</Text>
         </Pressable>
       ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={12} onPress={onDone} style={{ paddingLeft: 4 }}>
+        <Text style={{ color: C.text3, fontSize: 17, fontWeight: '600' }}>✕</Text>
+      </Pressable>
     </Animated.View>
   );
 }
