@@ -3954,6 +3954,18 @@
     font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--gold);
   }
   .flow-wd svg { width: 12px; height: 12px; display: block; }
+  .flow-hidden { margin-top: var(--sp-6); }
+  .flow-hidden-head { cursor: pointer; list-style: none; min-height: 44px; margin: 0; }
+  .flow-hidden-head::-webkit-details-marker { display: none; }
+  .flow-hidden-head::after { content: '\203A'; color: var(--text-3); font-size: 16px; transition: transform 0.15s; }
+  .flow-hidden[open] .flow-hidden-head::after { transform: rotate(90deg); }
+  .flow-hidden-row {
+    display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: start; width: 100%; min-height: 48px; padding: 8px 0;
+    background: none; border: none; border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; color: inherit; font: inherit;
+  }
+  .flow-hidden-row .tl-time { padding-top: 3px; }
+  .flow-hidden-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .flow-hidden-main .tl-title { color: var(--text-2); }
   .flow-sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .flow-sheet-btns button:disabled { opacity: 0.4; }
   .flow-rest-btn { width: 100%; margin: 0 0 8px; }
@@ -10168,6 +10180,7 @@
   var actionsCollapsed = lsGet(ACTIONS_COLLAPSED_KEY, '0') === '1';
   var actionsDoneOpen = lsGet(ACTIONS_DONE_OPEN_KEY, '0') === '1';
   var flowHideDone = lsGet(FLOW_HIDE_DONE_KEY, '0') === '1';
+  var flowHiddenOpen = false;      // the Hidden events fold, for this visit only
   // Flow's Select mode, for this screen only: { date, keys: { flowKey: true } } or null
   var flowSel = null;
   // Reordering what is shown never moves what is not: the shown ids, in their new order,
@@ -10882,7 +10895,7 @@
     var parts = [], prevEnd = null;
     // the calendar's events (2026-12-11): all-day ones above the line, timed ones on it in
     // their places; read only, and never part of the Flow's order
-    var calEvs = calEventsFor(dateStr), calTimed = calEvs.filter(function(e){ return !e.allDay; }), calAllDay = calEvs.filter(function(e){ return e.allDay; });
+    var calEvs = calShownEventsFor(dateStr), calHid = calHiddenEventsFor(dateStr), calTimed = calEvs.filter(function(e){ return !e.allDay; }), calAllDay = calEvs.filter(function(e){ return e.allDay; });
     var ci = 0, nowPlaced = false;
     if (isToday && nowAt === -1 && calTimed.length) nowAt = shown.length;     // only events have times: now sits among them
     function calRowHtml(e){
@@ -10993,6 +11006,14 @@
           : '<button type="button" class="dpa-add-btn quiet" id="flowOpenOverview">Open Overview</button>') +
       '</div>' +
       (wdReady ? '<button type="button" class="flow-wd" id="flowWindDown">Evening Wind-down ready' + UI_ICON.arrowRight + '</button>' : '') +
+      (calHid.length
+        ? '<details class="flow-hidden"' + (flowHiddenOpen ? ' open' : '') + ' id="flowHidden"><summary class="sec-head flow-hidden-head">' +
+            '<span class="sec-label">Hidden events · ' + calHid.length + '</span><span class="sec-rule"></span></summary>' +
+            calHid.map(function(e, i){
+              return '<button type="button" class="flow-hidden-row" data-cal-hid="' + i + '"><span class="tl-time" data-cal-hid-when="' + i + '"></span>' +
+                '<span class="flow-hidden-main"><span class="tl-title" data-cal-hid-title="' + i + '"></span><span class="tl-meta" data-cal-hid-meta="' + i + '"></span></span></button>';
+            }).join('') + '</details>'
+        : '') +
     '</div>';
 
     // wide screens only: the day's context beside the sequence, never a second dashboard
@@ -11016,6 +11037,16 @@
     wrap.querySelectorAll('[data-cal-ev]').forEach(function(b){
       b.addEventListener('click', function(){ var e = calEvs[Number(b.dataset.calEv)]; if (e) openCalEventSheet(e, dateStr); });
     });
+    calHid.forEach(function(e, i){
+      var t = wrap.querySelector('[data-cal-hid-title="' + i + '"]'); if (t) t.textContent = e.title;
+      var w = wrap.querySelector('[data-cal-hid-when="' + i + '"]'); if (w) w.textContent = e.allDay ? 'All day' : e.start;
+      var m = wrap.querySelector('[data-cal-hid-meta="' + i + '"]'); if (m) m.textContent = e.cal;
+    });
+    wrap.querySelectorAll('[data-cal-hid]').forEach(function(b){
+      b.addEventListener('click', function(){ var e = calHid[Number(b.dataset.calHid)]; if (e) openCalEventSheet(e, dateStr); });
+    });
+    var hidSec = document.getElementById('flowHidden');
+    if (hidSec) hidSec.addEventListener('toggle', function(){ flowHiddenOpen = hidSec.open; });
     var fbBand = document.getElementById('flowFocusBlock');
     if (fbBand){
       var fbA = focusBlockAction(fbF);
@@ -13905,6 +13936,31 @@
       return String(a.start || '').localeCompare(String(b.start || '')) || a.title.localeCompare(b.title);
     });
   }
+  // Events hidden from the day (Shaun, 2026-12-16: a shared calendar with Abi, and some of her
+  // events aren't his day). One occurrence at a time, by the id the server gives each event on
+  // each day, kept on that day's plan as hiddenEvents. The server stores no recurring-series id
+  // (Google is read with singleEvents; Outlook's calendarView expands them), so there is no
+  // "every time". Hidden events leave Flow's timeline, its free time and Plan; they stay in the
+  // calendar. Mirrored by app/src/core/hiddenEvents.ts.
+  function calHiddenIds(dateStr){
+    var p = getPlanForDate(dateStr), list = p && Array.isArray(p.hiddenEvents) ? p.hiddenEvents : [];
+    return list.filter(function(x){ return typeof x === 'string' && !!x; });
+  }
+  function calEventHidden(e, dateStr){ return !!(e && e.id) && calHiddenIds(dateStr).indexOf(e.id) > -1; }
+  function calShownEventsFor(dateStr){
+    var h = calHiddenIds(dateStr);
+    return calEventsFor(dateStr).filter(function(e){ return !e.id || h.indexOf(e.id) === -1; });
+  }
+  function calHiddenEventsFor(dateStr){
+    var h = calHiddenIds(dateStr);
+    return calEventsFor(dateStr).filter(function(e){ return !!e.id && h.indexOf(e.id) > -1; });
+  }
+  function setCalEventHidden(dateStr, id, hide){
+    if (!id) return;
+    var next = calHiddenIds(dateStr).filter(function(x){ return x !== id; });
+    if (hide) next.push(id);
+    savePlanForDate(dateStr, Object.assign({}, planBase(dateStr), { hiddenEvents: next }));
+  }
   function calSrcName(src){ return src === 'microsoft' ? 'Outlook' : 'Google Calendar'; }
   function calWhen(e){
     if (e.allDay) return 'All day';
@@ -13928,9 +13984,11 @@
         '<div class="set-row static cal-kv"><span class="set-row-label">Calendar</span><span class="set-row-val" id="calEvCal"></span></div>' +
         (e.location ? '<div class="set-row static cal-kv"><span class="set-row-label">Where</span><span class="set-row-val" id="calEvWhere"></span></div>' : '') +
       '</div>' +
+      (calEventHidden(e, dateStr) ? '<p class="set-note">Hidden from Flow on this day. It’s still in your calendar.</p>' : '') +
       '<p class="set-note">From your calendar, so it changes there. Ledger shows it beside your day.</p>' +
       '<div class="sheet-actionbar">' +
         (e.link ? '<a class="btn-primary" id="calEvOpen" target="_blank" rel="noopener noreferrer"></a>' : '') +
+        (e.id ? '<button type="button" class="btn-secondary" id="calEvHide">' + (calEventHidden(e, dateStr) ? 'Show in Flow' : 'Hide from Flow') + '</button>' : '') +
         '<button type="button" class="btn-secondary" id="calEvClose">Close</button>' +
       '</div>';
     document.getElementById('calEvTitle').textContent = e.title;
@@ -13943,6 +14001,14 @@
     backdrop.classList.add('open');
     document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
     document.getElementById('calEvClose').addEventListener('click', closeSheet);
+    var hideBtn = document.getElementById('calEvHide');
+    if (hideBtn) hideBtn.addEventListener('click', function(){
+      var hide = !calEventHidden(e, dateStr);
+      setCalEventHidden(dateStr, e.id, hide);
+      closeSheet();
+      showPinToast(hide ? 'Hidden from Flow' : 'Back in Flow', false, CHECK_SVG);
+      calChanged();
+    });
   }
 
   // Settings → Calendars: the accounts, which calendars show, and Sync now
@@ -31716,7 +31782,7 @@
             (isToday && sum.title === 'Nothing planned' ? 'An open day' : sum.title) + '</div>' +
           (sum.sub ? '<div class="pday-sub">' + sum.sub + '</div>' : '') +
           // the calendar's day (2026-12-11): the first event, and how many more
-          (calEventsFor(dateStr).length ? '<div class="pday-cal">' + UI_ICON.calendar + '<span data-pcal="' + dateStr + '"></span></div>' : '') +
+          (calShownEventsFor(dateStr).length ? '<div class="pday-cal">' + UI_ICON.calendar + '<span data-pcal="' + dateStr + '"></span></div>' : '') +
         '</div>' +
         // quiet marks: priorities the day supports, and a known constraint
         ((sum.priorities || sum.constraint)
@@ -31761,7 +31827,7 @@
       row.innerHTML = html;
       var pcal = row.querySelector('[data-pcal]');
       if (pcal){
-        var evs = calEventsFor(dateStr), first = evs.filter(function(e){ return !e.allDay; })[0] || evs[0];
+        var evs = calShownEventsFor(dateStr), first = evs.filter(function(e){ return !e.allDay; })[0] || evs[0];
         pcal.textContent = (first.allDay ? 'All day' : first.start) + ' ' + first.title + (evs.length > 1 ? ' \u00b7 +' + (evs.length - 1) + ' more' : '');   // outside text, as text
       }
       row.addEventListener('click', function(ds, p){
@@ -31825,7 +31891,7 @@
       head('Direction') +
       '<textarea class="pdp-input pdp-intention" data-role="pane-intention" rows="1" maxlength="' + MP_INTENTION_MAX + '" placeholder="Intention for the day" aria-label="Intention"></textarea>' +
       '<div class="pdp-support" data-role="pane-support"></div>' +
-      (calEventsFor(dateStr).length ? head('Calendar', '<span class="sec-value">' + calEventsFor(dateStr).length + '</span>') + '<div class="pdp-cal" data-role="pane-cal"></div>' : '') +
+      (calShownEventsFor(dateStr).length ? head('Calendar', '<span class="sec-value">' + calShownEventsFor(dateStr).length + '</span>') + '<div class="pdp-cal" data-role="pane-cal"></div>' : '') +
       head('Actions', '<span class="sec-value" data-role="pane-count"></span>') +
       '<div data-role="pane-actions"></div>' +
       '<div class="today-plan-widget" data-role="pane-widget"></div>' +
@@ -31837,7 +31903,7 @@
 
     renderDaySupport(pane.querySelector('[data-role="pane-support"]'), dateStr, plannedTrainingTypes(plan));
     var paneCal = pane.querySelector('[data-role="pane-cal"]');
-    if (paneCal) calEventsFor(dateStr).forEach(function(e){
+    if (paneCal) calShownEventsFor(dateStr).forEach(function(e){
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'pdp-cal-row';
       var t = document.createElement('span'); t.className = 'pdp-cal-when'; t.textContent = e.allDay ? 'All day' : e.start;

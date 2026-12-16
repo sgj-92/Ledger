@@ -49,6 +49,7 @@ export default function Today() {
   // a minimum day: the minimums' Actions lead; everything else folds away, untouched
   const minDay = minimumDayOn(plan);
   const [elseOpen, setElseOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);   // a Flow row is held: the page stays still
   const minOpen = minDay ? list.open.filter(isMinimumAction) : [];
   const minDone = minDay ? list.done.filter(isMinimumAction) : [];
   const rest = minDay
@@ -85,7 +86,7 @@ export default function Today() {
 
   return (
     <SafeAreaView style={s.fill} edges={['top']}>
-      <ScrollView contentContainerStyle={s.scroll}>
+      <ScrollView contentContainerStyle={s.scroll} scrollEnabled={!dragging}>
         <View style={s.head}>
           <View style={{ flex: 1 }}>
             <Text style={T.title} accessibilityRole="header">Today</Text>
@@ -127,7 +128,7 @@ export default function Today() {
         {mode === 'flow' ? (
           !loaded ? <Text style={[T.meta, { marginTop: S[5] }]}>Loading…</Text> : (
             <>
-            <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick}
+            <FlowView flow={flow} intention={prime.intention.trim()} actions={actions} onTick={onTick} onDragChange={setDragging}
               focusId={cur && cur.type === 'action' ? cur.sourceId || null : null} />
             <WindDownCard flow now={now} />
             <HiddenEvents events={hiddenEvs} />
