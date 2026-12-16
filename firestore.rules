@@ -523,6 +523,17 @@ service cloud.firestore {
                              : (request.resource.data.get('doneByUid', null) == null && request.resource.data.get('doneAt', null) == null)));
         allow delete: if itemEditor(get(homeReqPath()).data) && notDeleted(get(homeReqPath()).data);
       }
+      // Shops on a standing list (2026-12-16): one document per item name (its key the name,
+      // lower-cased letters and digits), remembering the shop it was last put under, so the
+      // next "Butter" goes under the same shop. Anyone at Home who can tick the list keeps it.
+      match /shops/{key} {
+        allow read: if canSee(get(homeReqPath()).data);
+        allow create, update: if key.matches('^[a-z0-9]{1,40}$')
+                      && get(homeReqPath()).data.get('kind', null) == 'list'
+                      && itemEditor(get(homeReqPath()).data) && notDeleted(get(homeReqPath()).data)
+                      && shopMemoryShape(request.resource.data);
+        allow delete: if itemEditor(get(homeReqPath()).data) && notDeleted(get(homeReqPath()).data);
+      }
       // Photos (2026-10-29): phone-quality JPEGs, one document each. Seen by whoever can
       // see the request; added by the people who can edit its checklist, as themselves;
       // removed by whoever added one, or an admin. Never changed; frozen once deleted.
@@ -874,13 +885,23 @@ service cloud.firestore {
     }
     function itemShape(d) {
       return d.keys().hasOnly(['text', 'done', 'order', 'createdByUid', 'createdAt', 'doneByUid', 'doneAt', 'updatedByUid', 'updatedAt', 'starred',
-                               'carriedFrom', 'repeatId'])
+                               'carriedFrom', 'repeatId', 'shop'])
           && d.text is string && d.text.size() > 0 && d.text.size() <= 200
           && d.done is bool && d.order is number
           && d.get('starred', false) is bool
           && (d.get('carriedFrom', null) == null || recurDate(d.carriedFrom))
           && (d.get('repeatId', null) == null || (d.repeatId is string && d.repeatId.size() <= 40))
+          && (d.get('shop', null) == null || (d.shop is string && d.shop.size() > 0 && d.shop.size() <= 40))
           && d.createdAt is string && d.updatedAt is string;
+    }
+    // a standing list's memory of where an item is bought (2026-12-16): the item's name, the
+    // shop, and who last set it, as themselves
+    function shopMemoryShape(d) {
+      return d.keys().hasOnly(['text', 'shop', 'updatedByUid', 'updatedAt'])
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 200
+          && d.shop is string && d.shop.size() > 0 && d.shop.size() <= 40
+          && d.updatedByUid == request.auth.uid
+          && d.updatedAt is string;
     }
     // a photo: the JPEG as base64 (well under Firestore's 1 MiB a document), and who added it
     function photoShape(d) {

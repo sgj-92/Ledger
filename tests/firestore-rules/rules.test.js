@@ -923,6 +923,19 @@ async function check(name, fn){
   await check('list: the nanny adds to it', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/m1').set(item('nanny1', { text: 'Milk' }))));
   await check('list: …and ticks it, as herself', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/m1').update({ done: true, doneByUid: 'nanny1', doneAt: 'now', updatedByUid: 'nanny1', updatedAt: 'now' })));
   await check('list: Shaun clears what is ticked', () => assertSucceeds(owner.doc(HR + '/Lshop/items/m1').delete()));
+  // shops on a list (2026-12-16)
+  await check('list: the nanny adds an item under a shop', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/s1').set(item('nanny1', { text: 'Butter', shop: 'Tesco' }))));
+  await check('list: …and moves it to another shop', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/s1').update({ shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: …or to no shop', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/s1').update({ shop: null, updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: a shop is a short name', () => assertFails(nanny.doc(HR + '/Lshop/items/s2').set(item('nanny1', { text: 'Eggs', shop: 'x'.repeat(41) }))));
+  await check('list: …never empty', () => assertFails(nanny.doc(HR + '/Lshop/items/s3').set(item('nanny1', { text: 'Eggs', shop: '' }))));
+  await check('list: the nanny remembers where butter is bought', () => assertSucceeds(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: …as herself only', () => assertFails(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'partner1', updatedAt: 'now' })));
+  await check('list: …with nothing else on it', () => assertFails(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now', note: 'x' })));
+  await check('list: …under a plain key', () => assertFails(nanny.doc(HR + '/Lshop/shops/Butter!').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: Abi reads what the list remembers', () => assertSucceeds(partner.doc(HR + '/Lshop/shops/butter').get()));
+  await check('list: someone not at Home cannot read it', () => assertFails(nanny2.doc(HR + '/Lshop/shops/butter').get()));
+  await check('list: only a standing list remembers shops', () => assertFails(nanny.doc(HR + '/G1/shops/rice').set({ text: 'Rice', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now' })));
   await check('list: someone not at Home cannot add', () => assertFails(nanny2.doc(HR + '/Lshop/items/m2').set(item('nanny2', { text: 'Eggs' }))));
   await check('list: Shaun unpins Abi\'s list', () => assertSucceeds(owner.doc(HR + '/Lshop').update({ pinned: false, updatedAt: 'now' })));
   await check('list: the nanny cannot pin', () => assertFails(nanny.doc(HR + '/Lshop').update({ pinned: true, updatedAt: 'now' })));
