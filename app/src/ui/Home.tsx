@@ -1,7 +1,7 @@
 // Home's shared pieces: a request's row (ticked off with Undo), a section with its count, a
 // checklist (ticks, stars, renames, a pasted list), the updates timeline with its composer,
 // and the on/off option. Everything shown was written by someone at Home: text only.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -9,6 +9,8 @@ import * as hd from '../data/home';
 import { useHome } from '../data/homeStore';
 import { Check, Tick } from './parts';
 import { DayPicker } from './Pickers';
+import { ItemBell, ItemMoveTools, MoveLeft, useWatches } from './HomeLists';
+import { carriedLabel } from '../core/homeLists';
 import { C, R, S, T } from './theme';
 import type { HomeCtx, HomeEntry, HomeItem, HomeReq } from '../core/home';
 import {
@@ -123,6 +125,8 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const moving = useRef<string | null>(null);
+  const watches = useWatches();
   const made = !!r;
   useEffect(() => { if (!made) { setItems([]); return; } return hd.watchItems(rid, setItems); }, [rid, made]);
   const editor = r ? isItemEditor(c, r) : true;
@@ -138,6 +142,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   function rename(it: HomeItem) {
     const t = draft.trim();
     setEditing(null);
+    if (moving.current === it.id) return;
     if (!t) { hd.deleteItem(rid, it.id); return; }
     if (t !== it.text) hd.updateItem(rid, it.id, { text: t.slice(0, 200), updatedByUid: h.me, updatedAt: new Date().toISOString() });
   }
@@ -146,14 +151,17 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
       <Tick done={it.done} label={(it.done ? 'Untick: ' : 'Tick: ') + it.text} disabled={!editor}
         onPress={() => hd.updateItem(rid, it.id, tickPatch(h.me, !it.done, new Date().toISOString()))} />
       {editing === it.id ? (
-        <TextInput
-          style={[s.input, { flex: 1, minHeight: 40 }]} value={draft} onChangeText={setDraft} autoFocus onBlur={() => rename(it)} onSubmitEditing={() => rename(it)}
-          returnKeyType="done" maxLength={200} accessibilityLabel="Rename item"
-        />
+        <View style={{ flex: 1 }}>
+          <TextInput
+            style={[s.input, { minHeight: 40 }]} value={draft} onChangeText={setDraft} autoFocus onBlur={() => rename(it)} onSubmitEditing={() => rename(it)}
+            returnKeyType="done" maxLength={200} accessibilityLabel="Rename item"
+          />
+          {r && !it.done ? <ItemMoveTools r={r} it={it} text={draft} onMoved={() => { moving.current = it.id; setEditing(null); }} /> : null}
+        </View>
       ) : (
         <Pressable style={{ flex: 1, paddingVertical: S[2] }} disabled={!editor} onPress={() => { setEditing(it.id); setDraft(it.text); }} accessibilityRole="button" accessibilityLabel={'Rename: ' + it.text}>
           <Text style={[T.body, it.done && { color: C.text3, textDecorationLine: 'line-through' }]}>{it.text}</Text>
-          {it.carriedFrom && !it.done ? <Text style={[T.meta, { fontSize: 12 }]}>From before</Text> : null}
+          {it.carriedFrom && !it.done ? <Text style={[T.meta, { fontSize: 12 }]}>{carriedLabel(it.carriedFrom, c.today)}</Text> : null}
         </Pressable>
       )}
       {editor && !it.done ? (
@@ -162,6 +170,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
           <Text style={{ color: it.starred ? C.gold : C.text3, fontSize: 18 }}>{it.starred ? '★' : '☆'}</Text>
         </Pressable>
       ) : null}
+      <ItemBell r={r} it={it} watches={watches} />
     </View>
   );
   const count = !list.length ? '' : r && r.kind === 'list' ? (open.length ? open.length + ' left' : 'All ticked') : done.length + ' of ' + list.length;
@@ -186,6 +195,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
           </Pressable>
         </View>
       ) : null}
+      <MoveLeft r={r && !r.deletedAt ? r : null} open={open} editor={editor} />
       {done.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable onPress={() => setShowDone(!showDone)} accessibilityRole="button" accessibilityState={{ expanded: showDone }} style={s.fold}>

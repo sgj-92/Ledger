@@ -174,6 +174,12 @@ function Detail({ r, setMode }: { r: HomeReq; setMode: (m: Mode) => void }) {
           ) : null}
         </View>
       ) : null}
+      {/* something bigger than one request: an admin files it under an ongoing task, where its other steps go */}
+      {c.admin && ['requested', 'planned', 'in_progress'].includes(r.status) && !r.ongoingId && !r.recurringId && !r.kind ? (
+        <Pressable onPress={() => router.push({ pathname: '/home-ongoing-form', params: { fromReq: r.id } })} accessibilityRole="button" style={[s.quiet, { alignSelf: 'flex-start' }]}>
+          <Text style={s.linkT}>Move to Ongoing</Text>
+        </Pressable>
+      ) : null}
       {r.hasChecklist || isListEditor(c, r) ? (
         <Checklist
           rid={r.id} r={r} title={r.hasChecklist ? 'Checklist' : 'Add a checklist'}

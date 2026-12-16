@@ -21,6 +21,8 @@ import {
   isOpen, listMeta, listPeek, mealsPeople, mealsPin, mealsWeeks, ongoingMeta, steps, templateMeta, templatePill, templateRows, visible,
 } from '../../core/home';
 import { addDays } from '../../core/dates';
+import * as hp from '../../data/homePeople';
+import { homeSetup, shareMemberOf } from '../../core/homePeople';
 
 export default function HomeTab() {
   const { notice, clearNotice } = useStore();
@@ -34,7 +36,7 @@ export default function HomeTab() {
           <View style={s.setup}>
             <Text style={T.h2}>Set up Home</Text>
             <Text style={[T.sub, { marginTop: S[2] }]}>One shared place for requests between you, Abi and the people who help at home. Never your Ledger.</Text>
-            <Button title="Set it up in Ledger" onPress={() => openInLedger({ view: 'home' })} style={{ marginTop: S[4] }} />
+            <SetUpHome />
           </View>
         ) : null}
         {h.state === 'ready' ? <Overview /> : null}
@@ -163,9 +165,9 @@ function Overview() {
         </Section>
       ) : null}
       {tmpl.length ? (
-        <Section title="Recurring" count={String(tmpl.length)} onMore={() => openInLedger({ view: 'home' })}>
+        <Section title="Recurring" count={String(tmpl.length)} onMore={() => router.push('/home-recurring')}>
           {tmpl.slice(0, 4).map(({ t, next }) => (
-            <Pressable key={t.id} onPress={() => openInLedger({ view: 'home' })} accessibilityRole="button" style={({ pressed }) => [s.chase, pressed && { opacity: 0.6 }]}>
+            <Pressable key={t.id} onPress={() => router.push({ pathname: '/home-recurring', params: { id: t.id } })} accessibilityRole="button" style={({ pressed }) => [s.chase, pressed && { opacity: 0.6 }]}>
               <Text style={{ color: C.text3, fontSize: 16, width: 26, textAlign: 'center' }}>↻</Text>
               <View style={{ flex: 1 }}>
                 <Text style={T.body} numberOfLines={1}>{t.title}</Text>
@@ -249,18 +251,43 @@ function Recent({ list, onAll }: { list: HomeReq[]; onAll: () => void }) {
   );
 }
 
+// not at Home yet: Shaun sets it up (index.html createHome), with his partner as an admin
+function SetUpHome() {
+  const { user, say } = useStore();
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!user || busy) return;
+    setBusy(true);
+    const share = shareMemberOf(await hp.shareMembers(user.uid));
+    const x = homeSetup(user.uid, share, (user as { displayName?: string | null }).displayName, new Date().toISOString());
+    try { await hp.createHome(user.uid, x.home, x.members); say('Home is set up'); } catch { say('Couldn’t set up Home — the updated rules may not be published yet.'); }
+    setBusy(false);
+  }
+  return <Button title={busy ? 'Setting up…' : 'Set up Home'} onPress={go} disabled={busy} style={{ marginTop: S[4] }} />;
+}
+
+// the people, and (for an admin) Notifications
 function People() {
   const h = useHome();
   const ppl = activeMembers(h.ctx);
   return (
-    <Pressable onPress={() => openInLedger({ view: 'home' })} accessibilityRole="button" accessibilityLabel={'People at Home: ' + ppl.length}
-      style={({ pressed }) => [s.people, pressed && { opacity: 0.7 }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={T.body}>People</Text>
-        <Text style={[T.meta, { marginTop: 2 }]} numberOfLines={1}>{ppl.map((m) => (m.uid === h.me ? 'You' : m.displayName || 'Someone')).join(', ')}</Text>
-      </View>
-      <Text style={T.meta}>{String(ppl.length)}  ›</Text>
-    </Pressable>
+    <View style={[s.people, { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingHorizontal: 0, overflow: 'hidden' }]}>
+      <Pressable onPress={() => router.push('/home-people')} accessibilityRole="button" accessibilityLabel={'People at Home: ' + ppl.length}
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: S[3], minHeight: 60, paddingHorizontal: S[4] }, pressed && { opacity: 0.7 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={T.body}>People</Text>
+          <Text style={[T.meta, { marginTop: 2 }]} numberOfLines={1}>{ppl.map((m) => (m.uid === h.me ? 'You' : m.displayName || 'Someone')).join(', ')}</Text>
+        </View>
+        <Text style={T.meta}>{String(ppl.length)}  ›</Text>
+      </Pressable>
+      {h.ctx.admin ? (
+        <Pressable onPress={() => router.push('/home-notify')} accessibilityRole="button"
+          style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: S[4], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }, pressed && { opacity: 0.7 }]}>
+          <Text style={[T.body, { flex: 1 }]}>Notifications</Text>
+          <Text style={T.meta}>›</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 

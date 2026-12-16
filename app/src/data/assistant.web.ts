@@ -1,7 +1,7 @@
 // DESIGN PREVIEW ONLY. Metro uses this file instead of assistant.ts when the app is bundled
 // for the web (`npm run preview`): Ask Claude's applies go to a small in-memory store, so the
 // proposal card's Apply and Undo can be tried in a browser. Never part of the iPhone app.
-import type { Docs } from '../core/assistantApply';
+import type { Docs, ListOp } from '../core/assistantApply';
 import type { Rec } from '../core/assistant';
 import { todayStr } from '../core/dates';
 
@@ -23,3 +23,13 @@ export const docs: Docs = {
 };
 export const newItemId = (rid: string) => rid + '-i' + Math.random().toString(36).slice(2, 8);
 export async function addHomeItems(): Promise<void> { /* the preview's Home lists stay as they are */ }
+
+// the preview's Home writes: noted, so a proposal's Apply and Undo can be tried (nothing at Home changes)
+export const homeWrites: string[] = [];
+const note = (w: string) => { homeWrites.push(w); console.log('[preview home] ' + w); return Promise.resolve(); };
+export const dailyItems = (rid: string, listRec: Rec | null, items: { id: string }[]) => note('daily ' + rid + (listRec ? ' (new list)' : '') + ' +' + items.length);
+export const newRepeatId = (uid: string) => uid + '-rp' + Math.random().toString(36).slice(2, 8);
+export const setRepeat = (uid: string, id: string) => note('repeat set ' + uid + '/' + id);
+export const delRepeat = (uid: string, id: string) => note('repeat del ' + uid + '/' + id);
+export const listBatch = (rid: string, ops: ListOp[]) => note('list ' + rid + ' ×' + ops.length);
+export const templateStatus = (id: string, _me: string, status: string) => note('recurring ' + id + ' → ' + status);

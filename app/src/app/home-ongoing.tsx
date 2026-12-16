@@ -1,6 +1,7 @@
 // An ongoing task at Home (index.html openHomeOngoing): something bigger than one request — why
 // it matters, who it's waiting on, its steps (each an ordinary request), finishing it, and its
-// updates. Adding steps, setting what it's waiting on and editing it open in Ledger.
+// updates. An admin adds steps, says who it's waiting on, chases them, and edits it
+// (home-ongoing-form.tsx).
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,17 +9,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../data/store';
 import { useHome } from '../data/homeStore';
 import * as hd from '../data/home';
-import { openInLedger } from '../data/links';
 import { SheetHead } from '../ui/parts';
 import { Composer, HomeRow, Timeline } from '../ui/Home';
 import { C, R, S, T } from '../ui/theme';
 import type { HomeEntry } from '../core/home';
 import { chaseDue, chaseWord, dayWord, isOpen, nameOf, shortDay, steps } from '../core/home';
+import { chaseTitle } from '../core/homeForms';
 import { fmtDate } from '../core/dates';
 
 export default function HomeOngoingSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { say } = useStore();
+  const { say, actions, addAction } = useStore();
   const h = useHome(), c = h.ctx, me = h.me;
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -42,6 +43,14 @@ export default function HomeOngoingSheet() {
   const kick = 'Ongoing · ' + (o.createdByUid === me ? 'started by you' : 'from ' + nameOf(c, o.createdByUid)) + (o.visibility === 'home' ? ' · everyone at Home' : '');
   const w = active ? o.waiting : null;
 
+  const form = (mode: string) => router.push({ pathname: '/home-ongoing-form', params: { id: o!.id, mode } });
+  // "Chase Tara — Kitchen refit" on his day, once
+  function chase() {
+    const title = chaseTitle(o!);
+    if (actions.some((x) => x.date === c.today && x.title === title && x.status !== 'completed')) { say('Already on your day'); return; }
+    addAction(title, { category: 'family' });
+    say('On your day: Chase ' + (o!.waiting ? o!.waiting.on : ''));
+  }
   function finish() {
     const left = all.filter(isOpen).length;
     const go = () => { hd.ongoingStatus(o!.id, me, true); say('Finished — it moves to Finished in Ongoing'); };
@@ -68,7 +77,8 @@ export default function HomeOngoingSheet() {
                 <Pressable accessibilityRole="button" style={s.btn} onPress={() => { hd.ongoingPost(o.id, me, 'waiting_cleared', null, { on: w.on }, { waiting: null }); say('No longer waiting — add an update if there’s news'); }}>
                   <Text style={s.btnT}>They replied</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" style={s.btn} onPress={() => openInLedger({ view: 'home' })}><Text style={s.btnT}>Change in Ledger</Text></Pressable>
+                <Pressable accessibilityRole="button" style={s.btn} onPress={chase}><Text style={s.btnT}>Chase today</Text></Pressable>
+                <Pressable accessibilityRole="button" style={s.btn} onPress={() => form('waiting')}><Text style={s.btnT}>Change</Text></Pressable>
               </View>
             ) : null}
           </View>
@@ -78,7 +88,7 @@ export default function HomeOngoingSheet() {
         <Text style={[T.label, { marginTop: S[6], marginBottom: S[2] }]}>{c.admin ? 'Steps' : 'Your steps'}</Text>
         <View style={s.card}>
           {open.map((r) => <HomeRow key={r.id} r={r} inOngoing />)}
-          {!open.length ? <Text style={[T.sub, { padding: S[4] }]}>{all.length ? 'Every step is done.' : c.admin ? 'No steps yet. Add the first in Ledger — each one is for someone, with a date if it has one.' : 'No steps for you yet.'}</Text> : null}
+          {!open.length ? <Text style={[T.sub, { padding: S[4] }]}>{all.length ? 'Every step is done.' : c.admin ? 'No steps yet. Add the first — each one is for someone, with a date if it has one.' : 'No steps for you yet.'}</Text> : null}
         </View>
         {done.length ? (
           <Pressable onPress={() => setDoneOpen(!doneOpen)} accessibilityRole="button" accessibilityState={{ expanded: doneOpen }} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -90,13 +100,20 @@ export default function HomeOngoingSheet() {
           <View style={s.btns}>
             {active ? (
               <>
-                <Pressable accessibilityRole="button" style={[s.btn, { backgroundColor: C.gold }]} onPress={() => openInLedger({ view: 'home' })}><Text style={[s.btnT, { color: C.ink }]}>Add steps in Ledger</Text></Pressable>
+                <Pressable accessibilityRole="button" style={[s.btn, { backgroundColor: C.gold }]} onPress={() => form('steps')}><Text style={[s.btnT, { color: C.ink }]}>＋ Add steps</Text></Pressable>
+                {o.waiting ? null : <Pressable accessibilityRole="button" style={s.btn} onPress={() => form('waiting')}><Text style={s.btnT}>Waiting on…</Text></Pressable>}
                 <Pressable accessibilityRole="button" style={s.btn} onPress={finish}><Text style={s.btnT}>Mark finished</Text></Pressable>
               </>
             ) : (
               <Pressable accessibilityRole="button" style={s.btn} onPress={() => { hd.ongoingStatus(o.id, me, false); say('Reopened'); }}><Text style={s.btnT}>Reopen</Text></Pressable>
             )}
           </View>
+        ) : null}
+
+        {c.admin ? (
+          <Pressable onPress={() => form('edit')} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: S[2] }}>
+            <Text style={s.link}>Edit task</Text>
+          </Pressable>
         ) : null}
 
         <Text style={[T.label, { marginTop: S[6] }]}>Updates</Text>

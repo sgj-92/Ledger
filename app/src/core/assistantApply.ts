@@ -10,7 +10,7 @@ import { actionTimelineEvents, TimelineEvent } from './actions';
 import { acNorm, acPlanMeals, acUnchanged, actionStill, appendLines, Change, PlanMeal, Rec, REVIEWS, sessionStill, stillAfter, wasOf } from './assistant';
 import { COMMS_LOG_MAX, convStatePatch } from './comms';
 import { GOAL_VALUES_MAX, goalStatus, goalValues, GoalRec } from './goals';
-import { HomeReq, itemDoc, newRequestDoc } from './home';
+import { dailyDoc, dailyId, HomeReq, itemDoc, MealsDoc, newRequestDoc, Template } from './home';
 import { newMealId, planMeals } from './meals';
 import { completedDetails } from './training';
 import type { Action, Plan } from './types';
@@ -36,7 +36,25 @@ export interface HomeEnv {
   deleteItems: (rid: string, ids: string[]) => Promise<void>;
   finish: (r: HomeReq) => Promise<void>;
   remove: (r: HomeReq) => Promise<void>;
+  // the rest of Home's full access (2026-12-01): daily tasks, the week's meals, list edits, repeating tasks
+  admin: boolean;
+  dailyOn: (uid: string) => boolean;
+  mealsDoc: (ws: string) => MealsDoc | null;
+  mealsPeople: (ws: string) => { id: string; name: string }[];
+  template: (id: string) => Template | null;
+  newRepeatId: (uid: string) => string;
+  // a daily list's new lines, the list made with them when there's none yet (dailyWrite)
+  dailyItems: (rid: string, listRec: Rec | null, items: { id: string; doc: Rec }[]) => Promise<void>;
+  setRepeat: (uid: string, id: string, rec: Rec) => Promise<void>;
+  delRepeat: (uid: string, id: string) => Promise<void>;
+  // a merge into the week's meals record, made with its people the first time (mealsWrite)
+  mealsWrite: (ws: string, exists: boolean, people: { id: string; name: string }[], patch: Rec) => Promise<void>;
+  // a list's items, in one batch: each put whole, changed, or deleted
+  listBatch: (rid: string, ops: ListOp[]) => Promise<void>;
+  // a repeating task paused, resumed or ended (rcSetStatus)
+  templateStatus: (id: string, status: string) => Promise<void>;
 }
+export type ListOp = { id: string; put: Rec } | { id: string; update: Rec } | { id: string; del: true };
 export interface Env {
   docs: Docs;
   today: string;
@@ -351,8 +369,87 @@ async function applyHome(c: Change, env: Env): Promise<Result> {
     if (c.kind === 'home_request_remove') await h.remove(r); else await h.finish(r);
     return done({ kind: 'none' });
   }
-  // the week's meals, daily lists, repeating tasks, list edits and responsibilities
-  return fail('that one is made in Ledger for now');
+  if (c.kind === 'daily_add') {
+    const uid = s(c.uid), date = s(c.date);
+    if (!h.dailyOn(uid)) return fail('their daily tasks are off');
+    if (date < env.today) return fail('that day has gone');
+    const rid = dailyId(uid, date), have = h.find(rid), top = have ? h.topOrder(rid) : 0;
+    const list = arr(c.tasks).map((t, i) => ({ id: h.newItemId(rid), doc: itemDoc(h.me, s(t), top + i + 1, now) }));
+    await h.dailyItems(rid, have ? null : dailyDoc(h.homeId, h.me, uid, date, now), list);
+    return done({ kind: 'home_items', rid, ids: list.map((x) => x.id) });
+  }
+  if (c.kind === 'daily_repeat_add') {
+    const uid = s(c.uid);
+    if (!h.dailyOn(uid)) return fail('their daily tasks are off');
+    const id = h.newRepeatId(uid);
+    await h.setRepeat(uid, id, { text: c.text, schedule: c.schedule, starred: !!c.starred, createdByUid: h.me, createdAt: now, updatedAt: now, updatedByUid: h.me });
+    return done({ kind: 'repeat_del', uid, id });
+  }
+  if (c.kind === 'daily_repeat_remove') {
+    const uid = s(c.uid), id = s(c.id), bf = obj(c.before);
+    await h.delRepeat(uid, id);
+    return done({ kind: 'repeat_put', uid, id, doc: { text: bf.text, schedule: bf.schedule, starred: !!bf.starred, createdByUid: h.me, createdAt: now, updatedAt: now, updatedByUid: h.me } });
+  }
+  if (c.kind === 'home_meals' || c.kind === 'home_meal_cooks') {
+    if (!h.admin) return fail('only Shaun and Abi plan the meals');
+    const ws = s(c.week), cooks = c.kind === 'home_meal_cooks';
+    const days = cooks ? cookDays(arr<Rec>(c.sets).map((x) => ({ day: s(x.day), slot: s(x.slot), cook: x.cook }))) : mealDays(arr<Rec>(c.sets));
+    const back = arr<Rec>(c.sets).map((x) => (cooks ? { day: x.day, slot: x.slot, cook: x.before || '' } : { day: x.day, pid: x.pid, slot: x.slot, text: x.before || '' }));
+    const cur = h.mealsDoc(ws);
+    await h.mealsWrite(ws, !!cur, h.mealsPeople(ws), c.people && !cur ? { days, people: c.people } : { days });
+    return done({ kind: cooks ? 'meals_cooks' : 'meals_sets', week: ws, sets: back });
+  }
+  if (c.kind === 'home_meal_people') {
+    if (!h.admin) return fail('only Shaun and Abi plan the meals');
+    const weeks = arr(c.weeks).map(s);
+    for (let i = 0; i < weeks.length; i++) {
+      const cur = h.mealsDoc(weeks[i]);
+      if (!i || cur) await h.mealsWrite(weeks[i], !!cur, h.mealsPeople(weeks[i]), { people: c.people });
+    }
+    return done({ kind: 'meals_people', weeks, people: c.before });
+  }
+  if (c.kind === 'checklist_edit') {
+    const r = h.find(s(c.requestId));
+    if (!r || r.deletedAt) return fail('it’s no longer there');
+    if (!h.isListEditor(r)) return fail('you can’t change that list');
+    const ops: ListOp[] = [], back: Rec[] = [];
+    arr<Rec>(c.edits).forEach((e) => {
+      const iid = s(e.itemId), bf = obj(e.before);
+      if (e.action === 'remove') { ops.push({ id: iid, del: true }); back.push({ id: iid, put: itemDoc(h.me, s(bf.text), Date.now() / 1000, now, !!bf.done) }); return; }
+      const up: Rec = { updatedByUid: h.me, updatedAt: now };
+      if (e.action === 'rename') up.text = e.text;
+      else { const dn = e.action === 'tick'; up.done = dn; up.doneByUid = dn ? h.me : null; up.doneAt = dn ? now : null; }
+      ops.push({ id: iid, update: up });
+      back.push({ id: iid, text: bf.text, done: bf.done });
+    });
+    await h.listBatch(r.id, ops);
+    return done({ kind: 'list_back', rid: r.id, items: back });
+  }
+  if (c.kind === 'recurring_status' || c.kind === 'recurring_end') {
+    const t = h.template(s(c.id));
+    if (!t || t.status === 'ended') return fail('it’s no longer running');
+    if (!(t.createdByUid === h.me || h.admin)) return fail('you can’t change that one');
+    const prev = t.status || 'active';
+    await h.templateStatus(t.id, s(c.status));
+    return done(c.status === 'ended' ? { kind: 'none' } : { kind: 'recur_status', id: t.id, status: prev });
+  }
+  return fail('Ledger doesn’t know this kind of change');
+}
+
+// the meals' days patch from Claude's sets (or Undo's): a slot's text for a person, or the day's note
+function mealDays(sets: Rec[]): Rec {
+  const days: Record<string, Rec> = {};
+  sets.forEach((x) => {
+    const day = s(x.day), d = (days[day] = days[day] || {});
+    if (x.slot === 'note') d.note = x.text;
+    else { const meals = (d.meals = obj(d.meals)) as Record<string, Rec>; meals[s(x.pid)] = { ...obj(meals[s(x.pid)]), [s(x.slot)]: x.text }; }
+  });
+  return days;
+}
+function cookDays(sets: { day: string; slot: string; cook: unknown }[]): Rec {
+  const days: Record<string, { cooks: Rec }> = {};
+  sets.forEach((x) => { (days[x.day] = days[x.day] || { cooks: {} }).cooks[x.slot] = x.cook; });
+  return days;
 }
 
 // Undo, newest first: how many were left as they are (changed since, or can't be undone)
@@ -393,6 +490,35 @@ async function undoOne(u: Undo, env: Env): Promise<boolean> {
       const r = env.home && env.home.find(id);
       if (!r || !env.home) return false;
       await env.home.remove(r); return true;
+    }
+    case 'repeat_del': if (!env.home) return false; await env.home.delRepeat(s(u.uid), id); return true;
+    case 'repeat_put': if (!env.home) return false; await env.home.setRepeat(s(u.uid), id, obj(u.doc)); return true;
+    case 'meals_sets':
+    case 'meals_cooks': {
+      const h = env.home;
+      if (!h) return false;
+      const ws = s(u.week), sets = arr<Rec>(u.sets);
+      const days = u.kind === 'meals_cooks' ? cookDays(sets.map((x) => ({ day: s(x.day), slot: s(x.slot), cook: x.cook }))) : mealDays(sets);
+      await h.mealsWrite(ws, !!h.mealsDoc(ws), h.mealsPeople(ws), { days }); return true;
+    }
+    case 'meals_people': {
+      const h = env.home;
+      if (!h) return false;
+      for (const ws of arr(u.weeks).map(s)) if (h.mealsDoc(ws)) await h.mealsWrite(ws, true, h.mealsPeople(ws), { people: u.people });
+      return true;
+    }
+    case 'list_back': {
+      const h = env.home;
+      if (!h) return false;
+      const ops: ListOp[] = arr<Rec>(u.items).map((x) => (x.put
+        ? { id: s(x.id), put: obj(x.put) }
+        : { id: s(x.id), update: { text: x.text, done: x.done, doneByUid: x.done ? h.me : null, doneAt: x.done ? now : null, updatedByUid: h.me, updatedAt: now } }));
+      await h.listBatch(s(u.rid), ops); return true;
+    }
+    case 'recur_status': {
+      const t = env.home && env.home.template(id);
+      if (!t || !env.home || t.status === 'ended') return false;
+      await env.home.templateStatus(id, s(u.status)); return true;
     }
     case 'none': return false;
     // records

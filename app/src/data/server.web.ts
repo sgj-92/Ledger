@@ -2,6 +2,7 @@
 // the web (`npm run preview`). It never calls Ledger's server: Ask Claude gets made-up
 // answers, so the sheet can be looked at in a browser. ?acerror shows the busy error.
 import { addDays, todayStr } from '../core/dates';
+import { mealsDayOf, mealsMonday } from '../core/home';
 
 export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
 
@@ -17,6 +18,23 @@ export async function callServer<T = Record<string, unknown>>(name: 'assistant',
   turn++;
   if (/what/i.test(msg) && !/run|kg/i.test(msg)) {
     return { ok: true, status: 200, body: { threadId: 'preview-thread', reply: 'You have 3 Actions left today, and nothing logged for food yet.', proposal: null } as unknown as T };
+  }
+  if (/meal|dinner|bins|plants/i.test(msg)) {
+    const ws = mealsMonday(t), day = mealsDayOf(t);
+    return {
+      ok: true, status: 200, body: {
+        threadId: 'preview-thread',
+        reply: 'Put fish pie down for tonight, with you cooking, and paused watering the plants.',
+        proposal: {
+          id: 'preview-home-' + turn, summary: 'Tonight’s dinner and cook; pause a repeating task',
+          changes: [
+            { n: 1, kind: 'home_meals', id: 'pv-m' + turn, auto: true, week: ws, sets: [{ day, pid: 'p1', slot: 'd', name: 'Abi', text: 'Fish pie', before: '' }] },
+            { n: 2, kind: 'home_meal_cooks', id: 'pv-c' + turn, auto: true, week: ws, names: { 'me-uid': 'Shaun' }, sets: [{ day, slot: 'd', cook: 'out', before: '' }] },
+            { n: 3, kind: 'recurring_status', id: 't1', auto: false, status: 'paused', before: { text: 'Water the plants', status: 'active' } },
+          ],
+        },
+      } as unknown as T,
+    };
   }
   return {
     ok: true, status: 200, body: {

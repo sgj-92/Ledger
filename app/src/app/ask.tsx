@@ -15,7 +15,7 @@ import { useHome } from '../data/homeStore';
 import { useList } from '../data/live';
 import * as fb from '../data/firebase';
 import * as hd from '../data/home';
-import { addHomeItems, docs, newItemId } from '../data/assistant';
+import { addHomeItems, dailyItems, delRepeat, docs, listBatch, newItemId, newRepeatId, setRepeat, templateStatus } from '../data/assistant';
 import { callServer } from '../data/server';
 import { pickPhotos } from '../data/photos';
 import { choose } from '../ui/choose';
@@ -26,7 +26,7 @@ import {
 } from '../core/assistant';
 import { applyChange, Env, recordProposal, undoAll, Undo } from '../core/assistantApply';
 import { clearedFocusDoc, focusIsAction } from '../core/focus';
-import { isListEditor, topOrder } from '../core/home';
+import { isListEditor, mealsPeople, topOrder } from '../core/home';
 import { jpegDataUrl } from '../core/media';
 import { startsOnOf } from '../core/plan';
 
@@ -95,6 +95,18 @@ export default function Ask() {
       deleteItems: hd.deleteItems,
       finish: (r) => h.finish(r, true),
       remove: (r) => hd.softDelete(r.id, h.me, !!(r as { linkedActionId?: string | null }).linkedActionId),
+      admin: h.ctx.admin,
+      dailyOn: (u) => h.daily.some((x) => x.uid === u && x.status === 'active'),
+      mealsDoc: (ws) => h.meals[ws] || null,
+      mealsPeople: (ws) => mealsPeople(h.ctx, h.meals, ws, h.homeId),
+      template: (id) => h.recurring.find((t) => t.id === id) || null,
+      newRepeatId,
+      dailyItems,
+      setRepeat,
+      delRepeat,
+      mealsWrite: (ws, exists, people, patch) => hd.mealsWrite(h.homeId, ws, h.me, exists, people, patch),
+      listBatch,
+      templateStatus: (id, st) => templateStatus(id, h.me, st),
     },
   }), [uid, today, focus, writeFocusDoc, h]);
   const envRef = useRef(env);

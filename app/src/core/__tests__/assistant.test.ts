@@ -2,8 +2,8 @@ import {
   Change, acPlanMeals, acSame, acUnchanged, appendLines, applyLabel, applyToast, appliedStatus, backLabel, changeView, headLabel, replyError,
   reviewDraftMessage, splitProposal, undoToast, warnLine,
 } from '../assistant';
-import { Docs, Env, applyChange, recordProposal, undoAll } from '../assistantApply';
-import type { HomeReq } from '../home';
+import { Docs, Env, HomeEnv, ListOp, applyChange, recordProposal, undoAll } from '../assistantApply';
+import type { HomeReq, MealsDoc, Template } from '../home';
 
 const today = '2026-12-16';   // a Wednesday
 const look = { today, name: (k: string, id: string) => ({ goal: { g1: 'Fitter' }, sj: { s1: 'Henderson' } } as Record<string, Record<string, string>>)[k]?.[id] || null };
@@ -207,21 +207,110 @@ describe('Apply and Undo', () => {
     await undoAll(r.ok ? [r.undo] : [], m.env);
     expect(m.st.ledger_weeks['2026-12-14'].reviewDrafts).toEqual({});
   });
-  test('Home: unavailable, a request asked, and what is left to Ledger', async () => {
+  // a Home that notes what it was asked to write
+  function homeFake(over: Partial<HomeEnv> = {}) {
+    const log: string[] = [], meals: Record<string, MealsDoc | null> = {}, writes: { ws: string; exists: boolean; patch: Record<string, unknown> }[] = [];
+    const ops: { rid: string; ops: ListOp[] }[] = [], reps: Record<string, Record<string, unknown>> = {};
+    const tmpl: Record<string, Template> = { t1: { id: 't1', title: 'Bins', status: 'active', createdByUid: 'abi' } };
+    const home: HomeEnv = {
+      me: 'shaun', homeId: 'h1', memberActive: (u) => u === 'abi', find: (id) => (id === 'gone' ? null : ({ id } as HomeReq)), isListEditor: () => true, topOrder: () => 2,
+      newId: () => 'r9', newItemId: () => 'i' + log.length, createRequest: async (id, rec) => { log.push(id + ':' + String(rec.assigneeUid) + ':' + String(rec.requestedTiming)); },
+      addItems: async () => {}, deleteItems: async (rid, ids) => { log.push('del ' + rid + ' ' + ids.join(',')); }, finish: async () => {}, remove: async (r) => { log.push('removed:' + r.id); },
+      admin: true, dailyOn: (u) => u === 'magda', mealsDoc: (ws) => meals[ws] || null, mealsPeople: () => [{ id: 'p1', name: 'Abi' }],
+      template: (id) => tmpl[id] || null, newRepeatId: () => 'rp1',
+      dailyItems: async (rid, listRec, items) => { log.push('daily ' + rid + (listRec ? ' new:' + String(listRec.kind) : '') + ' ' + items.map((x) => String(x.doc.text) + '@' + String(x.doc.order)).join(',')); },
+      setRepeat: async (uid, id, rec) => { reps[uid + '/' + id] = rec; },
+      delRepeat: async (uid, id) => { delete reps[uid + '/' + id]; log.push('repdel ' + uid + '/' + id); },
+      mealsWrite: async (ws, exists, people, patch) => { writes.push({ ws, exists, patch }); meals[ws] = { ...(meals[ws] || { people }) }; },
+      listBatch: async (rid, o) => { ops.push({ rid, ops: o }); },
+      templateStatus: async (id, st) => { tmpl[id] = { ...tmpl[id], status: st }; },
+      ...over,
+    };
+    return { home, log, meals, writes, ops, reps, tmpl };
+  }
+  test('Home: unavailable, a request asked, and Undo', async () => {
     const m = mem();
     expect(await applyChange(ch(1, 'home_request', { assigneeUid: 'abi', text: 'Bins' }), m.env)).toEqual({ ok: false, why: 'Home isn’t available right now' });
-    const made: string[] = [];
-    m.env.home = {
-      me: 'shaun', homeId: 'h1', memberActive: (u) => u === 'abi', find: () => ({ id: 'r1' } as HomeReq), isListEditor: () => true, topOrder: () => 2,
-      newId: () => 'r9', newItemId: () => 'i1', createRequest: async (id, rec) => { made.push(id + ':' + String(rec.assigneeUid) + ':' + String(rec.requestedTiming)); },
-      addItems: async () => {}, deleteItems: async () => {}, finish: async () => {}, remove: async (r) => { made.push('removed:' + r.id); },
-    };
+    const f = homeFake();
+    m.env.home = f.home;
     const r = await applyChange(ch(2, 'home_request', { assigneeUid: 'abi', text: 'Bins' }), m.env);
-    expect(made).toEqual(['r9:abi:none']);
+    expect(f.log).toEqual(['r9:abi:none']);
     expect(await applyChange(ch(3, 'home_request', { assigneeUid: 'gone', text: 'X' }), m.env)).toEqual({ ok: false, why: 'they’re no longer at Home' });
-    expect(await applyChange(ch(4, 'home_meals', {}), m.env)).toEqual({ ok: false, why: 'that one is made in Ledger for now' });
+    expect(await applyChange(ch(4, 'home_something_new', {}), m.env)).toEqual({ ok: false, why: 'Ledger doesn’t know this kind of change' });
     await undoAll(r.ok ? [r.undo] : [], m.env);
-    expect(made).toContain('removed:r1');
+    expect(f.log).toContain('removed:r9');
+  });
+  test('Home: the week’s meals, cooks and people, and Undo', async () => {
+    const m = mem(), f = homeFake();
+    m.env.home = f.home;
+    const r = await applyChange(ch(1, 'home_meals', { week: '2026-12-14', people: [{ id: 'p1', name: 'Abi' }, { id: 'p2', name: 'Sam' }], sets: [
+      { day: 'mon', pid: 'p1', slot: 'd', text: 'Pasta', before: 'Soup' }, { day: 'mon', pid: 'p2', slot: 'd', text: 'Pasta' }, { day: 'tue', pid: '', slot: 'note', text: 'Out late' }] }), m.env);
+    expect(r.ok).toBe(true);
+    expect(f.writes[0]).toEqual({ ws: '2026-12-14', exists: false, patch: {
+      days: { mon: { meals: { p1: { d: 'Pasta' }, p2: { d: 'Pasta' } } }, tue: { note: 'Out late' } }, people: [{ id: 'p1', name: 'Abi' }, { id: 'p2', name: 'Sam' }] } });
+    const k = await applyChange(ch(2, 'home_meal_cooks', { week: '2026-12-14', people: [{ id: 'x', name: 'X' }], sets: [{ day: 'mon', slot: 'd', cook: 'abi', before: 'shaun' }] }), m.env);
+    expect(f.writes[1]).toEqual({ ws: '2026-12-14', exists: true, patch: { days: { mon: { cooks: { d: 'abi' } } } } });   // its people only the first time
+    const p = await applyChange(ch(3, 'home_meal_people', { weeks: ['2026-12-14', '2026-12-21'], people: [{ id: 'p1', name: 'Abi' }], before: [{ id: 'p9', name: 'Old' }] as unknown as Change['before'] }), m.env);
+    expect(f.writes.slice(2).map((w) => w.ws)).toEqual(['2026-12-14']);   // a later week only once it has a record
+    await undoAll([r, k, p].map((x) => (x.ok ? x.undo : { kind: 'none' })), m.env);
+    expect(f.writes.slice(3).map((w) => w.patch)).toEqual([
+      { people: [{ id: 'p9', name: 'Old' }] },
+      { days: { mon: { cooks: { d: 'shaun' } } } },
+      { days: { mon: { meals: { p1: { d: 'Soup' }, p2: { d: '' } } }, tue: { note: '' } } },
+    ]);
+    m.env.home = homeFake({ admin: false }).home;
+    expect(await applyChange(ch(4, 'home_meals', { week: '2026-12-14', sets: [] }), m.env)).toEqual({ ok: false, why: 'only Shaun and Abi plan the meals' });
+  });
+  test('Home: daily tasks and repeats', async () => {
+    const m = mem(), f = homeFake({ find: () => null });
+    m.env.home = f.home;
+    const r = await applyChange(ch(1, 'daily_add', { uid: 'magda', date: today, tasks: ['Laundry', 'Hoover'] }), m.env);
+    expect(f.log[0]).toBe('daily Dmagda' + today.replace(/-/g, '') + ' new:daily Laundry@1,Hoover@2');
+    expect(await applyChange(ch(2, 'daily_add', { uid: 'abi', date: today, tasks: ['X'] }), m.env)).toEqual({ ok: false, why: 'their daily tasks are off' });
+    expect(await applyChange(ch(3, 'daily_add', { uid: 'magda', date: '2020-01-01', tasks: ['X'] }), m.env)).toEqual({ ok: false, why: 'that day has gone' });
+    await undoAll(r.ok ? [r.undo] : [], m.env);
+    expect(f.log[1]).toMatch(/^del Dmagda\d+ i0,i0$/);
+    const a = await applyChange(ch(4, 'daily_repeat_add', { uid: 'magda', text: 'Bins', schedule: { freq: 'weekly', days: [1] }, starred: true }), m.env);
+    expect(f.reps['magda/rp1']).toMatchObject({ text: 'Bins', starred: true, createdByUid: 'shaun' });
+    await undoAll(a.ok ? [a.undo] : [], m.env);
+    expect(f.reps['magda/rp1']).toBeUndefined();
+    const d = await applyChange(ch(5, 'daily_repeat_remove', { uid: 'magda', id: 'rq', before: { text: 'Iron', schedule: { freq: 'daily' } } }), m.env);
+    expect(f.log).toContain('repdel magda/rq');
+    await undoAll(d.ok ? [d.undo] : [], m.env);
+    expect(f.reps['magda/rq']).toMatchObject({ text: 'Iron', schedule: { freq: 'daily' }, starred: false });
+  });
+  test('Home: a list’s items ticked, renamed and removed, and Undo', async () => {
+    const m = mem(), f = homeFake();
+    m.env.home = f.home;
+    const r = await applyChange(ch(1, 'checklist_edit', { requestId: 'r1', edits: [
+      { itemId: 'a', action: 'tick', before: { text: 'Milk', done: false } }, { itemId: 'b', action: 'rename', text: 'Oat milk', before: { text: 'Milk', done: false } },
+      { itemId: 'c', action: 'remove', before: { text: 'Eggs', done: true } }] }), m.env);
+    expect(f.ops[0].rid).toBe('r1');
+    expect(f.ops[0].ops).toEqual([
+      { id: 'a', update: { updatedByUid: 'shaun', updatedAt: '2026-12-16T10:00:00.000Z', done: true, doneByUid: 'shaun', doneAt: '2026-12-16T10:00:00.000Z' } },
+      { id: 'b', update: { updatedByUid: 'shaun', updatedAt: '2026-12-16T10:00:00.000Z', text: 'Oat milk' } },
+      { id: 'c', del: true }]);
+    await undoAll(r.ok ? [r.undo] : [], m.env);
+    const back = f.ops[1].ops;
+    expect(back[0]).toEqual({ id: 'a', update: { text: 'Milk', done: false, doneByUid: null, doneAt: null, updatedByUid: 'shaun', updatedAt: '2026-12-16T10:00:00.000Z' } });
+    expect(back[2]).toMatchObject({ id: 'c', put: { text: 'Eggs', done: true, doneByUid: 'shaun' } });
+    expect(await applyChange(ch(2, 'checklist_edit', { requestId: 'gone', edits: [] }), m.env)).toEqual({ ok: false, why: 'it’s no longer there' });
+    m.env.home = homeFake({ isListEditor: () => false }).home;
+    expect(await applyChange(ch(3, 'checklist_edit', { requestId: 'r1', edits: [] }), m.env)).toEqual({ ok: false, why: 'you can’t change that list' });
+  });
+  test('Home: a repeating task paused, resumed by Undo, and ended for good', async () => {
+    const m = mem(), f = homeFake();
+    m.env.home = f.home;
+    const r = await applyChange(ch(1, 'recurring_status', { id: 't1', status: 'paused' }), m.env);
+    expect(f.tmpl.t1.status).toBe('paused');
+    await undoAll(r.ok ? [r.undo] : [], m.env);
+    expect(f.tmpl.t1.status).toBe('active');
+    const e = await applyChange(ch(2, 'recurring_end', { id: 't1', status: 'ended' }), m.env);
+    expect(f.tmpl.t1.status).toBe('ended');
+    expect(await undoAll(e.ok ? [e.undo] : [], m.env)).toBe(1);   // ending can't be undone
+    expect(await applyChange(ch(3, 'recurring_status', { id: 't1', status: 'active' }), m.env)).toEqual({ ok: false, why: 'it’s no longer running' });
+    m.env.home = homeFake({ admin: false }).home;
+    expect(await applyChange(ch(4, 'recurring_status', { id: 't1', status: 'paused' }), m.env)).toEqual({ ok: false, why: 'you can’t change that one' });
   });
   test('a read that fails holds the change back', async () => {
     const m = mem();
