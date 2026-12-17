@@ -51,6 +51,7 @@ Shaun wanted to see what Ledger feels like as a true native app.
 | **Shops on Home lists** (2026-12-16) | On a standing list, an item's edit has a Shop row (the list's shops, New shop…, Any shop); open items group under each shop, A–Z, with Any shop last and a + to add straight under a shop; the list remembers each item's shop (`ledger_home_requests/<rid>/shops/<key>`) and gives it back when the item is added again (`core/homeShops.ts`, `data/homeShops.ts`, mirroring the web's `shopKey` / `shopsOf` / `groupByShop`). |
 | **Let people know** (2026-12-16) | A quiet button at the foot of a standing list opens `/home-list-notify`: a toggle for each other person at Home who can see the list (the last pick remembered in prefs, `ledger_list_notify_pick`; the first time, everyone), the summary of what's left by shop, an optional note, Send. It writes one `list_notify` comment (`data/homeShops.ts` `notifyList`) and the server pushes to those ticked (`functions/push.js`). |
 | **The Lock Screen** (2026-12-14, §7) | The **Intention** widget (today's intention from Morning Prime) and the **focus as a Live Activity**: pinned with "On it for" counting up when there's no timer, or the time left when there is. |
+| **Home Screen widgets** (2026-12-17, §7) | **Today** (small, medium, large: the day's count and what's still to do, with Morning Prime while it isn't done), **Flow** (medium, large: the day in order with times, events and the now line) and **Focus** (small, medium: the focus with its timer). Circles on Today and Flow tick Actions and events off in the widget; Ledger Native saves them the next time it's open (`core/widgetModel.ts`, `widgets/home.ios.tsx`). |
 
 **Handed to Ledger** (through `https://ledger.sgj.luxe/?…`, which opens the Ledger app):
 
@@ -278,7 +279,7 @@ Most changes reach the phone without a new build, as aCcountable's do.
   personal access token, `ledger-github`), and `eas.json` has the app's Apple ID as
   `ascAppId`, so TestFlight builds started here submit themselves.
 
-## 7. The Lock Screen (2026-12-14)
+## 7. Widgets and the Lock Screen (2026-12-14; Home Screen 2026-12-17)
 
 Built with `expo-widgets` and Expo UI's SwiftUI components, as aCcountable's widget is
 (`app/src/widgets/lockscreen.ios.tsx`; `lockscreen.tsx` does nothing on the web and in tests).
@@ -295,10 +296,39 @@ Built with `expo-widgets` and Expo UI's SwiftUI components, as aCcountable's wid
   opened. Updating it with the app closed needs a push from the server to the Live
   Activity; that is not built.
 - **Signed out:** both are cleared.
+- **Home Screen widgets (2026-12-17):** in the same extension (`app/src/widgets/home.ios.tsx`;
+  `home.tsx` does nothing on the web and in tests). Add them: long-press the Home Screen → Edit →
+  Add Widget → Ledger Native → Today, Flow or Focus.
+  - **Today** (small, medium, large): the date, "N of M done" with a bar, Morning Prime while it
+    isn't done, and what's still to do in Flow order. Small is tap-only; medium shows about 3,
+    large about 8, then "+N more".
+  - **Flow** (medium, large): Actions, training and timed events (hidden ones left out, ticked
+    ones struck through) with their times, and a NOW line, starting just before now.
+  - **Focus** (small, medium): the focus with its time left counting down, or "On it for"
+    counting up; "No focus set" when there isn't one.
+  - Tapping a row opens it (an Action, the event, the training log, Morning Prime); anywhere else
+    opens Today (Flow's opens Today on the Flow, Focus's the focus).
+  - From midnight until the app writes the new day, Today and Flow say "Open Ledger Native for
+    today". Signed out, all three say "Open Ledger Native".
+- **Ticking in a widget:** the circle on an Action or event flips at once in the widget, but the
+  widget can't reach Ledger: Ledger Native saves the tick the next time it's opened or comes to
+  the front (or at once, if it's running), through Today's own paths (an Action as its circle
+  does, an event in `doneEvents`). Until then the Mac and the web don't see it. A tick from
+  before midnight still saves to that day. Training's circle opens its log in the app, as on
+  Today. A tick on Today doesn't show on the Flow widget (or the other way) until the app opens.
+  How: each timeline entry carries the whole day and differs only in its date; a circle's press
+  adds its key to `toggled` in the props. expo-widgets merges a press into the entry pressed
+  only, so `app/patches/expo-widgets+58.0.33.patch` (patch-package, run by `postinstall`)
+  carries it to the later entries too. `expo-widgets` is pinned to 58.0.33 to match the patch.
+- **Their data** is written whenever the day, the focus or the plan changes and when the app
+  comes to the front, and only when it changed (each write counts against the widgets' daily
+  budget). With the app closed they redraw on their own only at each thing's start and end and
+  at midnight.
 - **One build first:** the widget is an app extension with its own signing and an App Group
   (`group.luxe.sgj.ledger.native`). Both are created once by an interactive EAS build from
   the Mac (§5), answering yes to the new target's credentials. After that, updates work as
-  before.
+  before. The Home Screen widgets live in the same extension, so they need no new
+  credentials, only a new build (the push that adds them starts one for TestFlight by itself).
 
 ## 8. What next could look like
 

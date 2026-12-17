@@ -762,6 +762,14 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-17 — Ledger Native Home Screen widgets (Shaun).** Today (small/medium/large), Flow
+  (medium/large) and Focus (small/medium), in the existing widget extension. Shaun chose ticking in
+  the widget: a tick shows at once and is held in the widget's timeline until Ledger Native next
+  opens, which saves it through Today's own paths (Actions, `doneEvents`); the Mac and web see it only
+  then. Training's circle opens its log instead (the app's training tick records a session).
+  `expo-widgets` is pinned to 58.0.33 with a patch-package patch so a press holds across later
+  timeline entries. A tick on one widget shows on the other only after the app opens.
+
 - **2026-12-16 — Flow: tick off events; timed things move among untimed ones (Shaun).** A calendar
   event can be ticked done in Flow, on web and Ledger Native: per occurrence on the day's plan
   (`doneEvents`), Ledger only — never written to the calendar data or synced (onPlanForCalendar and
@@ -3596,6 +3604,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-17 — Ledger Native Home Screen widgets: Today, Flow, Focus with ticking (`app/src/widgets/home.ios.tsx`,
+  `core/widgetModel.ts`, `data/store.tsx`, `patches/`); docs/NATIVE_EXPO.md §7. Needs the TestFlight build.
 - 2026-12-16 — Flow: tick off calendar events and move timed things past untimed ones (web `index.html`,
   Ledger Native `core/doneEvents.ts`, `core/flowMove.ts`, `ui/Flow.tsx`, `app/event.tsx`).
 - (2026-12-16) — **Let people know on Home lists** (server 3337f3f; Ledger and Ledger Native button). Checks: Home push 67, web e2e 23/23 and shops 41/41, native jest 364. Needs Shaun's functions deploy before the button ships.

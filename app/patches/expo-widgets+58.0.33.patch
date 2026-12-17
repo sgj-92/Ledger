@@ -1,0 +1,18 @@
+diff --git a/node_modules/expo-widgets/ios/Widgets/AppIntent.swift b/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
+index 1730fff..f2ecbb4 100644
+--- a/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
++++ b/node_modules/expo-widgets/ios/Widgets/AppIntent.swift
+@@ -86,6 +86,13 @@ struct WidgetUserInteraction: AppIntent {
+         return .result()
+       }
+       newTimeline[entryIndex] = newEntry
++      // Ledger: the press holds for the entries after this one too, so a tick doesn't vanish
++      // when the timeline moves on (patches/expo-widgets+58.0.33.patch)
++      for index in newTimeline.indices where index > entryIndex {
++        if let laterProps = newTimeline[index]["props"] as? [String: Any] {
++          newTimeline[index]["props"] = laterProps.merging(newProps) { _, new in new }
++        }
++      }
+       WidgetsStorage.set(newTimeline, forKey: "__expo_widgets_\(source)_timeline")
+     }
+ 

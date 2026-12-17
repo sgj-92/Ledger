@@ -14,6 +14,10 @@ import { RoutineItem } from '../core/types';
 import * as fb from './firebase';
 import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
+import homeWidgets from '../widgets/home';
+import { EMPTY_DAY, EMPTY_FOCUS, type DayWidgetProps, type FocusWidgetProps } from '../widgets/types';
+import { buildDayWidget, dayEntryDates, focusEntryDates, primeLine, WidgetChange, widgetChanges, withChanges } from '../core/widgetModel';
+import { calDoneNext, calEventDone } from '../core/doneEvents';
 import { router } from 'expo-router';
 import { matterLogPatch } from '../core/comms';
 import { openByDate, markReplied, Plans, reconcileReplies, sweepCounts, sweepOf, sweepPatch, SweepItem, SweepRow } from '../core/sweep';
@@ -380,6 +384,83 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (focusIsAction(focus, c.id)) await writeFocusDoc(clearedFocusDoc(uid, dev.current, now()));
     say('Deleted · ' + c.title, () => { fb.restoreAction(c); });
   }, [uid, focus, writeFocusDoc, say]);
+
+  // ---- the Home Screen widgets (docs/NATIVE_EXPO.md §7): Today and Flow show the day, Focus the
+  // focus. A circle ticked on a widget is saved here, through the same paths as Today's, the
+  // next time the app is open (or at once, while it is): the widget can't reach Ledger itself.
+  const dayWidget = useMemo<DayWidgetProps | null>(() => {
+    if (gate === 'signedOut' || gate === 'notOwner') return EMPTY_DAY;
+    if (gate !== 'ready' || !loaded) return null;   // not yet known: leave what's there
+    const st = primeState(presets, { plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo') });
+    return buildDayWidget(actions, plan, events, today, primeLine(st));
+  }, [gate, loaded, actions, plan, events, today, presets, sessionTypes]);
+  const wid = useRef({ day: dayWidget, findAction, toggle });
+  wid.current = { day: dayWidget, findAction, toggle };
+  const widQueue = useRef<Promise<void>>(Promise.resolve());
+  const widLast = useRef('');
+  const widSaved = useRef<Record<string, number>>({});
+  const saveWidgetTicks = useCallback(async (): Promise<WidgetChange[]> => {
+    const changes = widgetChanges(await homeWidgets.readDay(), new Date());
+    let saved = 0;
+    for (const c of changes) {
+      // once each: a second read before the data catches up must not undo it
+      const k = c.k + (c.done ? ':done' : ':open');
+      if (Date.now() - (widSaved.current[k] || 0) < 60000) continue;
+      try {
+        if (c.kind === 'a') {
+          const a = wid.current.findAction(c.id);
+          if (!a || (a.status === 'completed') === c.done) continue;   // gone, or already so
+          widSaved.current[k] = Date.now();
+          await wid.current.toggle(a);
+        } else {
+          const p = live.current.plans[c.date] || null;
+          if (calEventDone({ id: c.id }, p) === c.done) continue;
+          widSaved.current[k] = Date.now();
+          await fb.setPlanFields(c.date, p, { doneEvents: calDoneNext(p, c.id, c.done) });
+        }
+        saved++;
+      } catch { /* left for the next time */ }
+    }
+    if (saved) setNotice({ text: saved === 1 ? 'Saved your tick from the widget' : 'Saved ' + saved + ' ticks from the widget', key: Date.now() });
+    return changes;
+  }, []);
+  // one at a time: read the widgets' ticks and save them, then write the day afresh
+  const syncDayWidgets = useCallback(() => {
+    widQueue.current = widQueue.current.then(async () => {
+      const day = wid.current.day;
+      if (!day) return;
+      let changes: WidgetChange[] = [];
+      if (day.date) { try { changes = await saveWidgetTicks(); } catch { changes = []; } }
+      const next = withChanges(day, changes);
+      const key = JSON.stringify(next);
+      if (key === widLast.current && !changes.length) return;   // each write counts against the widgets' budget
+      widLast.current = key;
+      homeWidgets.showDay(next, dayEntryDates(next, new Date()));
+    }).catch(() => {});
+  }, [saveWidgetTicks]);
+  useEffect(() => {
+    if (!dayWidget) return;
+    const t = setTimeout(syncDayWidgets, 700);
+    return () => clearTimeout(t);
+  }, [dayWidget, syncDayWidgets]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') syncDayWidgets(); });
+    const stop = homeWidgets.onPress(syncDayWidgets);
+    return () => { sub.remove(); stop(); };
+  }, [syncDayWidgets]);
+  const focusLast = useRef('');
+  useEffect(() => {
+    if (gate !== 'ready' && gate !== 'signedOut' && gate !== 'notOwner') return;
+    const f = gate === 'ready' ? focusActive(focus) : null;
+    const since = f ? Date.parse(String(f.setAt || '')) : NaN;
+    const ends = f && f.endsAt ? Date.parse(String(f.endsAt)) : NaN;
+    const p: FocusWidgetProps = gate !== 'ready' ? EMPTY_FOCUS
+      : { on: true, title: f ? String(f.title || 'Focus').slice(0, 120) : '', since: !f ? 0 : isNaN(since) ? Date.now() : since, endsAt: isNaN(ends) ? 0 : ends };
+    const key = JSON.stringify(p);
+    if (key === focusLast.current) return;
+    focusLast.current = key;
+    homeWidgets.showFocus(p, focusEntryDates(p, new Date()));
+  }, [gate, focus]);
 
   const value = useMemo<Store>(() => ({
     gate, user, today, actions, plan, presets, focus, sessionTypes, sessions, saveSession: fb.saveSession, savePlanField, events, backlog, unfinished, findAction, loaded, error,

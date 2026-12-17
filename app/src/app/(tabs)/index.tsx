@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useStore } from '../../data/store';
 import { SectionHead, Toast, ToastMsg } from '../../ui/parts';
@@ -41,6 +41,9 @@ export default function Today() {
   const { today, actions, plan, presets, focus, sessionTypes, events, backlog, loaded, error, toggle, notice, clearNotice } = store;
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const [mode, setMode] = useState<'overview' | 'flow'>('overview');
+  // the Flow widget opens Today on the Flow (ledgernative://?mode=flow)
+  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  useEffect(() => { if (modeParam === 'flow') setMode('flow'); }, [modeParam]);
   const now = useNow(1000);
   const minute = Math.floor(now / 60000);
   const sjRecs = useList<SJRecord>('ledger_sj');

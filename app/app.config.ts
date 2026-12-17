@@ -41,8 +41,8 @@ const config: ExpoConfig = {
       photosPermission: 'Ledger Native adds the photos you choose to your body photo and to Actions.',
       microphonePermission: false,
     }],
-    // the Lock Screen (docs/NATIVE_EXPO.md §7): a widget extension with the day's intention, and
-    // the focus as a Live Activity. The extension's signing and App Group are made once, by an
+    // the Lock Screen and the Home Screen (docs/NATIVE_EXPO.md §7): a widget extension with the
+    // day's intention, Today, Flow and Focus, and the focus as a Live Activity. The extension's signing and App Group are made once, by an
     // interactive EAS build from the Mac; after that GitHub's builds and updates carry on
     ['expo-widgets', {
       bundleIdentifier: 'luxe.sgj.ledger.native.widgets',
@@ -52,6 +52,22 @@ const config: ExpoConfig = {
         displayName: 'Intention',
         description: 'Today’s one-line intention, from Morning Prime.',
         ios: { supportedFamilies: ['accessoryRectangular', 'accessoryInline'], initialLayout: 'src/widgets/lockscreen.ios.tsx' },
+      }, {
+        // the Home Screen (docs/NATIVE_EXPO.md §7): the day as Today shows it, with circles to tick
+        name: 'LedgerToday',
+        displayName: 'Today',
+        description: 'How the day is going, and what’s still to do. Tick things off here.',
+        ios: { supportedFamilies: ['systemSmall', 'systemMedium', 'systemLarge'], initialLayout: 'src/widgets/home.ios.tsx' },
+      }, {
+        name: 'LedgerFlow',
+        displayName: 'Flow',
+        description: 'The day in order, with times and where now is. Tick things off here.',
+        ios: { supportedFamilies: ['systemMedium', 'systemLarge'], initialLayout: 'src/widgets/home.ios.tsx' },
+      }, {
+        name: 'LedgerFocus',
+        displayName: 'Focus',
+        description: 'Your focus now, with its timer.',
+        ios: { supportedFamilies: ['systemSmall', 'systemMedium'], initialLayout: 'src/widgets/home.ios.tsx' },
       }],
     }],
   ],
