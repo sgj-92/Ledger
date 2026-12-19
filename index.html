@@ -3204,7 +3204,7 @@
   .mp-mark.filled { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 
   .mp-body {
-    overflow: hidden; max-height: 1500px; opacity: 1;
+    overflow: hidden; max-height: 2600px; opacity: 1;
     transition: max-height 0.26s ease, opacity 0.2s ease;
   }
   .mp-body.collapsed { max-height: 0; opacity: 0; visibility: hidden; }
@@ -3307,6 +3307,48 @@
   .mp-save { margin-top: 14px; padding: 13px 14px; font-size: 14.5px; border-radius: var(--r-md); }
   .mp-save[disabled] { opacity: 0.4; pointer-events: none; }
   .mp-hint { font-size: 11.5px; color: var(--text-3); margin: 10px 0 0; text-align: center; }
+  .mp-hint[hidden] { display: none; }
+
+  /* Commit to today (2026-12-19): the pledge, the day, and a hand-drawn signature */
+  .mp-commit { padding-top: 4px; }
+  .mp-commit-head { cursor: default; }
+  .mp-pledge { margin: 6px 0 0; font-family: var(--serif); font-size: 17px; line-height: 1.35; color: var(--text); }
+  .mp-commit-day { margin: 6px 0 0; }
+  .mp-commit-int { margin: 0 0 6px; font-family: var(--serif); font-style: italic; font-size: 14.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+  .mp-commit-list { list-style: none; margin: 0; padding: 0; }
+  .mp-commit-list li { position: relative; padding: 2px 0 2px 14px; font-size: 13.5px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+  .mp-commit-list li::before { content: ''; position: absolute; left: 2px; top: 0.72em; width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); }
+  .mp-commit-list li.more { color: var(--text-3); }
+  .mp-commit-list li.more::before { display: none; }
+  .mp-commit-train { margin: 4px 0 0; font-size: 12.5px; color: var(--text-3); letter-spacing: 0.01em; }
+  .sig-pad {
+    position: relative; width: 100%; max-width: 440px; aspect-ratio: 8 / 3; margin-top: 12px;
+    background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-md);
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    cursor: crosshair; color: var(--text); overflow: hidden;
+  }
+  .sig-base { position: absolute; left: 7%; right: 7%; top: 72%; height: 1px; background: var(--line-2); pointer-events: none; }
+  .sig-hold {
+    position: absolute; left: 7%; top: 72%; transform: translateY(-120%); pointer-events: none;
+    font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--text-3);
+  }
+  .sig-hold[hidden] { display: none; }
+  .sig-ink { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .sig-pad .sig-clear { position: absolute; top: 4px; right: 6px; left: auto; min-height: 36px; padding: 0 8px; font-size: 12px; }
+  .sig-pad .sig-clear[hidden] { display: none; }
+  .sig-under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 2px; }
+  .sig-under .btn-link { min-height: 36px; padding: 0; font-size: 12px; color: var(--text-3); }
+  .sig-under .sig-keep { color: var(--gold); }
+  .sig-saved { width: 100%; max-width: 280px; aspect-ratio: 8 / 3; margin-top: 10px; color: var(--text); }
+  .sig-saved:empty { display: none; }
+  .sig-saved-ink { width: 100%; height: 100%; display: block; }
+  .sig-meta { display: flex; align-items: center; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .sig-meta .btn-link { min-height: 36px; padding: 0; font-size: 12px; }
+  /* on Today's folded row: a small signature and when, under the title and time */
+  .mp-card.done .mp-head.has-sig .mp-head-body { flex-wrap: wrap; row-gap: 2px; }
+  .mp-signed { display: flex; align-items: center; gap: 8px; flex-basis: 100%; min-width: 0; margin-top: 2px; }
+  .mp-signed-ink { height: 28px; width: auto; aspect-ratio: 8 / 3; display: block; color: var(--text); flex-shrink: 0; }
+  .mp-signed-t { font-size: 11.5px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* ---- key-task picker ----
      One height while it is open: the header and footer stay put and only the lists
@@ -24703,6 +24745,240 @@
     openCommitmentSheet(c);
   }
 
+  // ---- Morning Prime: signing for the day (2026-12-19) ----
+  // Shaun signs, by hand, that he commits to the day's plan: completing a Morning Prime that
+  // isn't complete yet needs it ("Finish the rest later" and skipping the day don't). Kept on
+  // the day's plan as primeSignature = { v: 1, w: 320, h: 120, strokes: [[x,y, x,y, …], …],
+  // signedAt }, points in that box whatever size the pad was, or strokes [] and typed: true
+  // when signed with a tap (a screen reader can't draw). One a day; signing again replaces it.
+  // The same rules as Ledger Native's core/signature.ts.
+  var SIG_W = 320, SIG_H = 120, SIG_MIN_GAP = 1.5, SIG_MAX_POINTS = 1500;
+  function sigRound(v, max){ v = Number(v); if (!isFinite(v)) v = 0; return Math.round(Math.max(0, Math.min(max, v)) * 10) / 10; }
+  function sigPointCount(strokes){
+    var n = 0; (strokes || []).forEach(function(s){ n += Math.floor(((s && s.length) || 0) / 2); }); return n;
+  }
+  // a point in the box (x 0..320, y 0..120) onto the last stroke, unless it's too close to the
+  // one before or the signature is full; true if it was kept
+  function sigAddPoint(strokes, x, y){
+    var s = strokes[strokes.length - 1];
+    if (!s || sigPointCount(strokes) >= SIG_MAX_POINTS) return false;
+    x = sigRound(x, SIG_W); y = sigRound(y, SIG_H);
+    if (s.length >= 2){
+      var dx = x - s[s.length - 2], dy = y - s[s.length - 1];
+      if (Math.sqrt(dx * dx + dy * dy) < SIG_MIN_GAP) return false;
+    }
+    s.push(x, y);
+    return true;
+  }
+  // enough to count as signed: a stroke of a few points
+  function sigHasInk(strokes){ return (strokes || []).some(function(s){ return !!s && s.length >= 6; }); }
+  function sigValid(sig){
+    return !!(sig && typeof sig === 'object' && sig.v === 1 && sig.signedAt && (sig.typed === true || sigHasInk(sig.strokes)));
+  }
+  function sigDraftSigned(d){ return !!(d && (d.typed || sigHasInk(d.strokes))); }
+  // completing Prime needs a signature: the day's, or one drawn now
+  function primeSignNeeded(completing, sig, draft){ return !!completing && !sigValid(sig) && !sigDraftSigned(draft); }
+  function sigRecord(draft, nowIso){
+    var rec = { v: 1, w: SIG_W, h: SIG_H, strokes: [], signedAt: nowIso };
+    if (draft.typed && !sigHasInk(draft.strokes)) rec.typed = true;
+    else rec.strokes = (draft.strokes || []).filter(function(s){ return s && s.length >= 2; }).map(function(s){ return s.slice(); });
+    return rec;
+  }
+  // smoothed strokes: a quadratic curve through the midpoints. Numbers only, so the path is safe
+  // to put in markup whatever the record holds.
+  function sigPathD(strokes){
+    var d = [];
+    (strokes || []).forEach(function(s){
+      if (!s || s.length < 2) return;
+      var p = [];
+      for (var i = 0; i + 1 < s.length; i += 2) p.push([sigRound(s[i], SIG_W), sigRound(s[i + 1], SIG_H)]);
+      if (p.length === 1){ d.push('M' + p[0][0] + ' ' + p[0][1] + 'l0.1 0'); return; }
+      d.push('M' + p[0][0] + ' ' + p[0][1]);
+      if (p.length === 2){ d.push('L' + p[1][0] + ' ' + p[1][1]); return; }
+      for (var k = 1; k < p.length - 1; k++){
+        var mx = Math.round((p[k][0] + p[k + 1][0]) * 5) / 10, my = Math.round((p[k][1] + p[k + 1][1]) * 5) / 10;
+        d.push('Q' + p[k][0] + ' ' + p[k][1] + ' ' + mx + ' ' + my);
+      }
+      var last = p[p.length - 1];
+      d.push('L' + last[0] + ' ' + last[1]);
+    });
+    return d.join('');
+  }
+  function sigSvg(sig, cls){
+    return '<svg class="' + cls + '" viewBox="0 0 ' + SIG_W + ' ' + SIG_H + '" aria-hidden="true" focusable="false">' +
+      '<path d="' + sigPathD(sig && sig.strokes) + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  function primeSignatureOf(dateStr){
+    var p = getPlanForDate(dateStr);
+    return p && sigValid(p.primeSignature) ? p.primeSignature : null;
+  }
+  var mpSigDraft = {};        // dateStr -> { strokes, typed }, drawn and not yet saved
+  var mpSigResign = {};       // dateStr -> bool, "Sign again" chosen
+  var mpSigDrawing = false, mpSigPendingRender = false;
+  function mpSigDraftFor(dateStr){ return mpSigDraft[dateStr] || (mpSigDraft[dateStr] = { strokes: [], typed: false }); }
+
+  // what's signed for: the pledge, then the day (on a minimum day, the minimum)
+  function mpCommitLines(dateStr){
+    var plan = getPlanForDate(dateStr);
+    if (minimumDayOn(plan)){
+      return { pledge: 'I commit to today’s minimum.', intention: '', items: minimumActionsFor(dateStr).map(function(c){ return c.title; }), training: '' };
+    }
+    var items = [];
+    dayFlowItems(dateStr).forEach(function(it){
+      if (it.kind === 'action' && it.c && it.c.status !== 'completed') items.push(it.c.title || 'Untitled');
+    });
+    var types = plannedTrainingTypes(plan).filter(function(t){
+      return !((plan && plan.trainingDetails && plan.trainingDetails[t]) || {}).completed;
+    });
+    return {
+      pledge: 'I commit to today’s plan.',
+      intention: (mpIntentionValue(dateStr) || '').trim(),
+      items: items,
+      training: types.map(function(t){ return SHORT_TYPE_LABEL[t] || TYPE_LABEL[t] || t; }).join(' \u00b7 ')
+    };
+  }
+  // the section at the foot of Prime: shown while it's to be completed today, and wherever a
+  // signature is kept (a Prime completed before this, unsigned, isn't asked again)
+  function mpCommitShown(dateStr, st){
+    if (st.skippedDay) return false;
+    if (primeSignatureOf(dateStr)) return true;
+    return dateStr === todayStr() && !st.completedAt;
+  }
+  function mpCommitHtml(dateStr, st){
+    if (!mpCommitShown(dateStr, st)) return '';
+    var sig = primeSignatureOf(dateStr), isToday = dateStr === todayStr();
+    var padOn = isToday && (!sig || mpSigResign[dateStr]);
+    var html = '<div class="mp-commit" id="mpCommit">' +
+      '<div class="mp-sec mp-commit-head"><span class="mp-sec-label">Commit to today</span><span class="mp-sec-rule"></span></div>' +
+      '<p class="mp-pledge" id="mpPledge"></p>' +
+      '<div class="mp-commit-day" id="mpCommitDay"></div>';
+    if (padOn){
+      html += '<div class="sig-pad" id="sigPad" role="img" aria-label="Signature pad. Draw your signature.">' +
+          '<span class="sig-base" aria-hidden="true"></span>' +
+          '<span class="sig-hold" id="sigHold" aria-hidden="true">Sign here</span>' +
+          '<svg class="sig-ink" id="sigInk" viewBox="0 0 ' + SIG_W + ' ' + SIG_H + '" aria-hidden="true" focusable="false">' +
+            '<path d="" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '<button type="button" class="btn-link sig-clear" id="sigClear">Clear</button>' +
+        '</div>' +
+        '<div class="sig-under">' +
+          (sig ? '<button type="button" class="btn-link sig-keep" id="sigKeep">Keep the signature from ' + mpTimeLabel(sig.signedAt) + '</button>' : '') +
+          '<button type="button" class="btn-link sig-tap" id="sigTap">Sign with a tap</button>' +
+        '</div>';
+    } else if (sig){
+      html += '<div class="sig-saved">' + (sig.typed ? '' : sigSvg(sig, 'sig-saved-ink')) + '</div>' +
+        '<div class="sig-meta"><span>Signed ' + mpTimeLabel(sig.signedAt) + '</span>' +
+          (isToday ? '<button type="button" class="btn-link sig-again" id="sigAgain">Sign again</button>' : '') + '</div>';
+    }
+    return html + '</div>';
+  }
+  // the day's lines as text, never as markup
+  function mpFillCommit(root, dateStr){
+    var pledge = root.querySelector('#mpPledge'), box = root.querySelector('#mpCommitDay');
+    if (!pledge || !box) return;
+    var L = mpCommitLines(dateStr);
+    pledge.textContent = L.pledge;
+    box.textContent = '';
+    if (L.intention){
+      var q = document.createElement('p'); q.className = 'mp-commit-int'; q.id = 'mpCommitInt';
+      q.textContent = '“' + L.intention + '”'; box.appendChild(q);
+    }
+    if (L.items.length){
+      var ul = document.createElement('ul'); ul.className = 'mp-commit-list';
+      L.items.slice(0, 6).forEach(function(t){ var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      if (L.items.length > 6){ var more = document.createElement('li'); more.className = 'more'; more.textContent = '+' + (L.items.length - 6) + ' more'; ul.appendChild(more); }
+      box.appendChild(ul);
+    }
+    if (L.training){
+      var tr = document.createElement('p'); tr.className = 'mp-commit-train'; tr.textContent = L.training; box.appendChild(tr);
+    }
+  }
+
+  // the plan fields to write with a save: a signature drawn now, if there is one (then the draft
+  // is done with)
+  function mpTakeSignature(dateStr){
+    var d = mpSigDraft[dateStr];
+    if (!sigDraftSigned(d)) return null;
+    delete mpSigDraft[dateStr]; delete mpSigResign[dateStr];
+    return { primeSignature: sigRecord(d, new Date().toISOString()) };
+  }
+  // Save Morning Prime and its hint follow the pad, without a repaint
+  function mpSyncSignNeeded(dateStr){
+    var btn = document.getElementById('mpSaveBtn'), hint = document.getElementById('mpSignHint');
+    if (!btn || !hint) return;
+    var st = mpState(dateStr);
+    var need = dateStr === todayStr() && primeSignNeeded(st.complete && !st.completedAt, primeSignatureOf(dateStr), mpSigDraft[dateStr]);
+    btn.disabled = need;
+    if (need) btn.setAttribute('aria-describedby', 'mpSignHint'); else btn.removeAttribute('aria-describedby');
+    hint.hidden = !need;
+  }
+  // drawing on the pad: pointer events, the page held still (touch-action: none in the CSS)
+  function wireSignature(root, dateStr){
+    var again = root.querySelector('#sigAgain');
+    if (again) again.addEventListener('click', function(){
+      mpSigResign[dateStr] = true; mpSigDraft[dateStr] = { strokes: [], typed: false };
+      renderMorningPrime();
+      var p = document.getElementById('sigPad'); if (p && p.scrollIntoView) p.scrollIntoView({ block: 'nearest' });
+    });
+    var pad = root.querySelector('#sigPad');
+    if (!pad) return;
+    var draft = mpSigDraftFor(dateStr);
+    var path = pad.querySelector('#sigInk path'), hold = pad.querySelector('#sigHold');
+    var clear = pad.querySelector('#sigClear'), tap = root.querySelector('#sigTap'), keep = root.querySelector('#sigKeep');
+    function paint(){
+      path.setAttribute('d', sigPathD(draft.strokes));
+      var any = sigPointCount(draft.strokes) > 0;
+      hold.hidden = any || draft.typed;
+      if (draft.typed && !any){ hold.hidden = false; hold.textContent = 'Signed with a tap'; } else hold.textContent = 'Sign here';
+      clear.hidden = !any && !draft.typed;
+    }
+    function at(e){
+      var r = pad.getBoundingClientRect();
+      return [(e.clientX - r.left) / (r.width || 1) * SIG_W, (e.clientY - r.top) / (r.height || 1) * SIG_H];
+    }
+    var active = null;
+    pad.addEventListener('pointerdown', function(e){
+      if (e.button > 0 || active !== null || (e.target.closest && e.target.closest('.sig-clear'))) return;   // Clear is a button, not ink
+      e.preventDefault();
+      active = e.pointerId; mpSigDrawing = true;
+      try { pad.setPointerCapture(e.pointerId); } catch(err){}
+      draft.typed = false;
+      draft.strokes.push([]);
+      var p = at(e); sigAddPoint(draft.strokes, p[0], p[1]);
+      paint();
+    });
+    pad.addEventListener('pointermove', function(e){
+      if (e.pointerId !== active) return;
+      e.preventDefault();
+      var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+      (evs && evs.length ? evs : [e]).forEach(function(ev){ var p = at(ev); sigAddPoint(draft.strokes, p[0], p[1]); });
+      paint();
+    });
+    function end(e){
+      if (e.pointerId !== active) return;
+      active = null; mpSigDrawing = false;
+      draft.strokes = draft.strokes.filter(function(s){ return s.length >= 2; });
+      paint(); mpSyncSignNeeded(dateStr);
+      if (mpSigPendingRender) renderMorningPrime();
+    }
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+    clear.addEventListener('click', function(e){
+      e.stopPropagation();
+      draft.strokes = []; draft.typed = false;
+      paint(); mpSyncSignNeeded(dateStr);
+    });
+    if (tap) tap.addEventListener('click', function(){
+      draft.strokes = []; draft.typed = true;
+      paint(); mpSyncSignNeeded(dateStr);
+      showPinToast('Signed · save to commit to the day', false, CHECK_SVG);
+    });
+    if (keep) keep.addEventListener('click', function(){
+      delete mpSigResign[dateStr]; delete mpSigDraft[dateStr];
+      renderMorningPrime();
+    });
+    paint();
+  }
+
   var mpExpanded = {};        // dateStr -> bool, session-only disclosure state
   var mpSkipMode = {};        // dateStr -> bool, showing Skip on the steps still open
   var mpIntentionDraft = {};  // dateStr -> string, uncommitted edit
@@ -24767,9 +25043,10 @@
     if (dateStr !== todayStr()) return false;
     return !mpState(dateStr).completedAt;
   }
-  async function patchMorningPrime(dateStr, patch){
+  // extra: fields beside morningPrime on the plan, in the same write (the day's signature)
+  async function patchMorningPrime(dateStr, patch, extra){
     var plan = getPlanForDate(dateStr) || { restDay: false, trainingTypes: [], meals: [] };
-    var next = Object.assign({}, plan);
+    var next = Object.assign({}, plan, extra || {});
     next.morningPrime = Object.assign({}, plan.morningPrime || {}, patch, { updatedAt: new Date().toISOString() });
     await savePlanForDate(dateStr, next);
   }
@@ -24819,6 +25096,10 @@
   function renderMorningPrime(){
     var wrap = document.getElementById('morningPrime');
     if (!wrap) return;
+    // a stroke in progress on the signature pad isn't cut off by a repaint: it waits
+    if (mpSigDrawing && document.getElementById('sigPad')){ mpSigPendingRender = true; return; }
+    mpSigDrawing = false;
+    mpSigPendingRender = false;
     var dateStr = viewedDate;
     var isToday = dateStr === todayStr();
     var st = mpState(dateStr);
@@ -24834,6 +25115,10 @@
       ? 'Completed ' + mpTimeLabel(st.completedAt) + (st.laterCount ? ' \u00b7 ' + st.laterCount + ' later' : '')
       : (expanded ? 'Set yourself up for a focused day.' : mpProgressLabel(st));
 
+    // signed and folded away: the signature shows on the row, as the time does
+    var sigNow = primeSignatureOf(dateStr);
+    var headSig = st.completedAt && !st.skippedDay && !expanded ? sigNow : null;
+    var signNeeded = dateStr === todayStr() && primeSignNeeded(st.complete && !st.completedAt, sigNow, mpSigDraft[dateStr]);
     // the intention's field sits right under its own step, wherever that is in Plan
     var intentionHtml = st.intentionEnabled
       ? '<div class="mp-intention-wrap">' +
@@ -24842,11 +25127,13 @@
         '</div>'
       : '';
     var html = '<div class="mp-card' + (st.completedAt ? ' done' : '') + (st.skippedDay ? ' skipped-day' : '') + '">' +
-      '<button type="button" class="mp-head" id="mpHead" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-controls="mpBody">' +
+      '<button type="button" class="mp-head' + (headSig ? ' has-sig' : '') + '" id="mpHead" aria-expanded=""' + (expanded ? 'true' : 'false') + '" aria-controls="mpBody">' +
         '<span class="mp-mark' + (st.completedAt && !st.skippedDay ? ' filled' : '') + '">' + (st.skippedDay ? RT_SKIP_SVG : st.completedAt ? CHECK_SVG : UI_ICON.sun) + '</span>' +
         '<span class="mp-head-body">' +
           '<span class="mp-title">Morning Prime</span>' +
           '<span class="mp-sub">' + sub + '</span>' +
+          (headSig ? '<span class="mp-signed">' + (headSig.typed ? '' : sigSvg(headSig, 'mp-signed-ink')) +
+            '<span class="mp-signed-t">Signed ' + mpTimeLabel(headSig.signedAt) + '</span></span>' : '') +
         '</span>' +
         (st.completedAt && !expanded ? '<span class="mp-reopen">' + (st.skippedDay ? 'Undo' : 'Reopen') + '</span>' : '') +
         '<span class="mp-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>' +
@@ -24877,7 +25164,9 @@
             '<span class="mp-backlog-text">' + backlogCount + ' unfinished item' + (backlogCount === 1 ? '' : 's') + ' from earlier days</span>' +
             '<span class="mp-backlog-link">Review backlog</span>' +
           '</button>' : '') +
-        '<button type="button" class="btn-primary mp-save" id="mpSaveBtn">' + (st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime') + '</button>' +
+        mpCommitHtml(dateStr, st) +
+        '<button type="button" class="btn-primary mp-save" id="mpSaveBtn"' + (signNeeded ? ' disabled aria-describedby="mpSignHint"' : '') + '>' + (st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime') + '</button>' +
+        '<p class="mp-hint" id="mpSignHint"' + (signNeeded ? '' : ' hidden') + '>Sign to commit to the day</p>' +
         // part now, the rest later: what's left becomes today's Actions, and Prime closes
         (isToday && !st.complete ? '<button type="button" class="btn-quiet mp-later-all" id="mpLaterAll">' + UI_ICON.clock + '<span>Finish the rest later</span></button>' : '') +
         // not today at all (2026-11-15): every step left skipped, and Prime closed
@@ -24906,6 +25195,8 @@
 
     var allStates = st.planSec.items.concat(st.moveSec.items, st.planSec.folded, st.moveSec.folded);
     fillRoutineLabels(wrap, allStates);
+    mpFillCommit(wrap, dateStr);
+    wireSignature(wrap, dateStr);
     wireRoutineRows(wrap, 'plan', dateStr, st.planSec.items, renderMorningPrime);
     wireRoutineRows(wrap, 'move', dateStr, st.moveSec.items, renderMorningPrime);
     wireMinimumAsk(wrap, dateStr, 'prime');
@@ -24926,6 +25217,7 @@
       ta.addEventListener('input', function(){
         mpIntentionDraft[dateStr] = ta.value;
         count.textContent = ta.value.length + '/' + MP_INTENTION_MAX;
+        mpFillCommit(wrap, dateStr);
       });
       // leaving the field (the keyboard's Done, on the iPhone) keeps the intention; Morning
       // Prime itself is still completed with its own button. A beat later, so a tap on that
@@ -24989,7 +25281,7 @@
       patch.completedAt = now.completedAt || new Date().toISOString();
       delete mpIntentionDraft[dateStr];
       mpExpanded[dateStr] = false; mpSkipMode[dateStr] = false;
-      await patchMorningPrime(dateStr, patch);
+      await patchMorningPrime(dateStr, patch, mpTakeSignature(dateStr));
       renderMorningPrime(); renderNowCue(); scheduleFocusReconcile();
       showPinToast('Morning Prime closed \u00b7 ' + plural(steps.length, 'step') + ' added to today', false, CHECK_SVG);
     });
@@ -25025,6 +25317,8 @@
       var text = el ? (el.value || '').trim() : mpIntentionValue(dateStr);
       mpIntentionDraft[dateStr] = text;
       var after = mpState(dateStr);
+      // completing it is signing for the day (the button is off until then; this is the backstop)
+      if (primeSignNeeded(after.complete && !after.completedAt, primeSignatureOf(dateStr), mpSigDraft[dateStr])) return;
       var patch = { intention: text, mealsAcknowledged: true };
       // completion is earned, not asserted by tapping save — and both halves count
       if (after.complete){
@@ -25033,7 +25327,7 @@
         mpSkipMode[dateStr] = false;
       }
       delete mpIntentionDraft[dateStr];
-      await patchMorningPrime(dateStr, patch);
+      await patchMorningPrime(dateStr, patch, mpTakeSignature(dateStr));
       renderMorningPrime();
       if (patch.completedAt){ renderNowCue(); scheduleFocusReconcile(); }   // a Morning Prime focus is done with it
     });

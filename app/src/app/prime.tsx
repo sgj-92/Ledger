@@ -3,9 +3,9 @@
 // A step can wait for later (it becomes one of today's Actions), be skipped, or the whole of
 // Prime skipped for the day. Plan and Move each fold once they're resolved, and open with a tap.
 // Completion is earned when both halves are resolved — never asserted by tapping.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 
 import { useStore } from '../data/store';
 import { Button, Chip, SectionHead, SheetHead, Tick } from '../ui/parts';
@@ -16,6 +16,10 @@ import { focusForPrime } from '../core/focus';
 import { useMinimumDay } from '../data/minimum';
 import { MinimumStep } from '../ui/MinimumStep';
 import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
+import { commitLines, primeNeedsSignature, primeSignatureOf, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
+import { plannedTrainingTypes, TYPE_LABEL } from '../core/flow';
+import { sortByOrderHint } from '../core/actions';
+import { SignatureMark, SignaturePad } from '../ui/Signature';
 
 export default function Prime() {
   const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say, toggle } = useStore();
@@ -27,6 +31,12 @@ export default function Prime() {
   // each half folds itself once every step in it is resolved; a tap on its header opens or folds it
   const [fold, setFold] = useState<{ plan?: boolean; move?: boolean }>({});
   const [busy, setBusy] = useState(false);
+  // the signature (core/signature.ts): what's drawn now, "Sign with a tap", a finger on the pad
+  const [ink, setInk] = useState<number[][]>([]);
+  const [tapSigned, setTapSigned] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [resign, setResign] = useState(false);
+  const navigation = useNavigation();
   const rec = (plan && plan.morningPrime) || {};
   const st = useMemo(() => primeState(presets, {
     plan, actions, dateStr: today, intentionDraft: draft,
@@ -37,6 +47,19 @@ export default function Prime() {
   const mp = primeMinimumProgress(st.plan.items, st.intention);
   const view = md.on ? { ...st, complete: mp.complete, resolved: mp.resolved, total: mp.total } : st;
   const minActs = actions.filter((c) => c.date === today && isMinimumAction(c));
+  const storedSig = primeSignatureOf(plan);
+  const pendingSig = sigHasInk(ink) || tapSigned;
+  const needsSig = primeNeedsSignature({ storedCompletedAt: st.completedAt, completes: view.complete, stored: storedSig, pending: pendingSig });
+  const commit = commitLines({
+    intention: st.intention,
+    open: md.on ? minActs.map((c) => c.title)
+      : sortByOrderHint(actions.filter((c) => c.date === today && c.status !== 'completed' && c.category !== 'roadblock'), plan ? plan.actionOrder : undefined).map((c) => c.title),
+    training: md.on ? [] : plannedTrainingTypes(plan).map((t) => TYPE_LABEL[t] || t),
+  });
+  // while drawing, or with ink not yet saved, a swipe mustn't dismiss the sheet
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !(drawing || ink.length > 0) });
+  }, [navigation, drawing, ink.length]);
   const primeFocused = !!(focus && focus.status === 'active' && focus.type === 'prime' && focus.sourceId === today);
 
   function open(x: ItemState) {
@@ -55,8 +78,10 @@ export default function Prime() {
   async function save() {
     setBusy(true);
     try {
-      await patchPrime(savePatch(view, st.intention, now()));
+      const sig = pendingSig ? sigRecord(ink, now(), !sigHasInk(ink)) : null;
+      await patchPrime(savePatch(view, st.intention, now()), sig ? { primeSignature: sig } : undefined);
       setDraft(null);
+      if (sig) { setInk([]); setTapSigned(false); setResign(false); }
       if (view.complete) router.back();
     } finally { setBusy(false); }
   }
@@ -97,7 +122,7 @@ export default function Prime() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" scrollEnabled={!drawing}>
         <SheetHead
           title="Morning Prime"
           sub={st.skippedDay ? 'Skipped today' : st.completedAt ? 'Complete' : remaining ? remaining + ' still to go' : 'Every step resolved — save to complete'}
@@ -161,7 +186,41 @@ export default function Prime() {
           );
         })}
 
-        <Button title={st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime'} onPress={save} disabled={busy} style={{ marginTop: S[7] }} />
+        {!st.skippedDay ? (
+          <View style={{ marginTop: S[7] }}>
+            <Text style={T.h2} accessibilityRole="header">Commit to today</Text>
+            {storedSig && !resign ? (
+              <View style={s.signed}>
+                <SignatureMark sig={storedSig} height={60} />
+                <Text style={[T.meta, { marginTop: S[1] }]}>{sigSignedLabel(storedSig)}</Text>
+                <Pressable accessibilityRole="button" onPress={() => { setResign(true); setInk([]); setTapSigned(false); }} hitSlop={8} style={{ marginTop: S[2] }}>
+                  <Text style={{ color: C.gold, fontWeight: '600' }}>Sign again</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Text style={[T.body, { marginTop: S[2] }]}>{md.on ? 'I commit to today’s minimum.' : 'I commit to today’s plan.'}</Text>
+                <View style={s.commit}>
+                  {commit.intention ? <Text style={[T.why, { fontSize: 15 }]}>{'“' + commit.intention + '”'}</Text> : null}
+                  {commit.items.map((t, i) => <Text key={i} style={T.sub} numberOfLines={1}>{'· ' + t}</Text>)}
+                  {commit.more ? <Text style={T.meta}>{'+' + commit.more + ' more'}</Text> : null}
+                  {commit.training ? <Text style={T.sub}>{commit.training}</Text> : null}
+                </View>
+                {tapSigned && !sigHasInk(ink) ? (
+                  <View style={s.tapped}>
+                    <Text style={T.body}>Signed with a tap</Text>
+                    <Pressable accessibilityRole="button" onPress={() => setTapSigned(false)} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600' }}>Undo</Text></Pressable>
+                  </View>
+                ) : (
+                  <SignaturePad strokes={ink} onChange={setInk} onDrawing={setDrawing} onTapSign={() => { setInk([]); setTapSigned(true); }} />
+                )}
+              </>
+            )}
+          </View>
+        ) : null}
+
+        <Button title={st.completedAt ? 'Update Morning Prime' : 'Save Morning Prime'} onPress={save} disabled={busy || needsSig} style={{ marginTop: S[6] }} />
+        {needsSig ? <Text style={[T.meta, { textAlign: 'center', marginTop: S[2] }]}>Sign to commit to the day</Text> : null}
         {!view.complete && !md.on ? (
           <Button title="Finish the rest later" kind="quiet" onPress={finishLater} disabled={busy} style={{ marginTop: S[3] }} />
         ) : null}
@@ -236,6 +295,11 @@ function StepRow({ x, skipMode, onTick, onOpen, onSkip, onLater, onUnlater, toda
 
 const s = StyleSheet.create({
   wrap: { padding: S[5], paddingBottom: S[8] },
+  commit: { marginTop: S[2], marginBottom: S[3], gap: 2 },
+  signed: { marginTop: S[3], alignItems: 'flex-start' },
+  tapped: {
+    height: 120, borderRadius: R.md, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', gap: S[2],
+  },
   intention: {
     minHeight: 52, backgroundColor: C.surface2, borderRadius: R.md, color: C.text, fontSize: 17, fontStyle: 'italic',
     paddingHorizontal: S[4], borderWidth: StyleSheet.hairlineWidth, borderColor: C.line2,

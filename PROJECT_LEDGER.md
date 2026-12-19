@@ -762,6 +762,13 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-19 — Morning Prime is signed (Shaun).** A required hand-drawn signature under "Commit to
+  today" (pledge, intention, open Actions, training; the minimum on a Minimum day) before Morning
+  Prime completes, on web and Ledger Native. Stored as `ledger_plans/<date>.primeSignature`
+  (`{v:1,w:320,h:120,strokes,signedAt}`, `typed: true` for the screen-reader "Sign with a tap"), shown
+  small on that day's Today. Not required for Finish later or skip; not asked again on update or for
+  earlier Primes. Not in any partner projection; the calendar and aCcountable triggers ignore it.
+
 - **2026-12-17 — Ledger Native Home Screen widgets (Shaun).** Today (small/medium/large), Flow
   (medium/large) and Focus (small/medium), in the existing widget extension. Shaun chose ticking in
   the widget: a tick shows at once and is held in the widget's timeline until Ledger Native next
@@ -3604,6 +3611,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-19 — Sign Morning Prime: "Commit to today" with a signature pad (web `index.html`; Ledger Native
+  `core/signature.ts`, `ui/Signature.tsx`, `app/prime.tsx`, Today's Prime card).
 - 2026-12-17 — Ledger Native Home Screen widgets: Today, Flow, Focus with ticking (`app/src/widgets/home.ios.tsx`,
   `core/widgetModel.ts`, `data/store.tsx`, `patches/`); docs/NATIVE_EXPO.md §7. Needs the TestFlight build.
 - 2026-12-16 — Flow: tick off calendar events and move timed things past untimed ones (web `index.html`,

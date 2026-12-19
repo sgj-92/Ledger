@@ -28,6 +28,8 @@ import { DayUtils, ShareFoot } from '../../ui/DayUtils';
 import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
 import { EverythingElse, MinimumBar } from '../../ui/Minimum';
 import { isMinimumAction, minimumDayOn } from '../../core/minimum';
+import { primeSignatureOf, sigSignedLabel } from '../../core/signature';
+import { SignatureMark } from '../../ui/Signature';
 
 function useNow(ms: number): number {
   const [now, setNow] = useState(Date.now());
@@ -62,6 +64,7 @@ export default function Today() {
     : list;
   // the day's other Actions, any state (as index.html counts them)
   const restCount = rest.open.length + rest.done.length + rest.roadblocks.length;
+  const primeSig = primeSignatureOf(plan);
   const prime = useMemo(() => primeState(presets, {
     plan, actions, dateStr: today, weighedIn: sessionTypes.includes('weight'), bodyPhoto: sessionTypes.includes('photo'),
   }), [presets, plan, actions, today, sessionTypes]);
@@ -164,7 +167,7 @@ export default function Today() {
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={'Morning Prime, ' + (prime.completedAt ? 'complete' : progressLabel(prime))}
+          accessibilityLabel={'Morning Prime, ' + (prime.completedAt ? 'complete' : progressLabel(prime)) + (primeSig ? ', ' + sigSignedLabel(primeSig).toLowerCase() : '')}
           onPress={() => router.push('/prime')}
           style={({ pressed }) => [s.card, s.primeCard, pressed && s.pressed]}
         >
@@ -174,6 +177,12 @@ export default function Today() {
           <View style={{ flex: 1 }}>
             <Text style={[T.body, { fontWeight: '600' }]}>Morning Prime</Text>
             <Text style={T.meta}>{prime.skippedDay ? 'Skipped today' : prime.completedAt ? 'Complete' : minDay ? 'Minimum day · just the intention' : progressLabel(prime)}</Text>
+            {primeSig ? (
+              <View style={s.sigRow}>
+                <SignatureMark sig={primeSig} height={28} />
+                <Text style={T.meta}>{sigSignedLabel(primeSig)}</Text>
+              </View>
+            ) : null}
           </View>
           <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
         </Pressable>
@@ -319,6 +328,7 @@ const s = StyleSheet.create({
   nowCard: { backgroundColor: C.surface3, borderColor: C.gold2 },
   pressed: { opacity: 0.8 },
   primeCard: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
+  sigRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginTop: 4 },
   primeMark: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.4, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   addBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   empty: { backgroundColor: C.surface, borderRadius: R.md, padding: S[5], alignItems: 'center' },

@@ -197,6 +197,12 @@ Today is the centre of the product. Everything else supports it.
 - **Moving a timed thing** (2026-12-16). A timed Action or training that isn't done can be dragged,
   or moved with Move up / Move down, past the untimed things around it. It keeps its time and
   never passes another timed thing, so it never moves after an event.
+- **Sign Morning Prime** (2026-12-19). Morning Prime ends with "Commit to today": "I commit to
+  today's plan." (or "today's minimum"), the intention, the Actions still to do and the training,
+  and a hand-drawn signature. Completing Prime needs it ("Finish the rest later" and skipping
+  don't), and "Sign with a tap" is there for screen readers. It's kept on the day's plan
+  (`primeSignature`: strokes in a 320×120 box and the time) and shown small on that day's Today with
+  "Signed 07:42". Updating a signed Prime keeps it; Primes from before aren't asked again.
 - **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
   today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
   one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'

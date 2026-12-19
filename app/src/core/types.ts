@@ -68,6 +68,7 @@ export interface Plan {
   planReviewedAt?: string | null;
   focusBlock?: Partial<FocusBlock> | null;
   morningPrime?: MorningPrimeRecord;
+  primeSignature?: unknown;         // Morning Prime's signature (core/signature.ts)
   [key: string]: unknown;
 }
 

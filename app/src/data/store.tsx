@@ -56,7 +56,8 @@ interface Store {
   setTimer: (min: number | null) => Promise<void>;
   extend: (min: number) => Promise<void>;
   writeFocusDoc: (d: FocusDoc) => Promise<void>;
-  patchPrime: (patch: Partial<MorningPrimeRecord>) => Promise<void>;
+  /** extra: other fields of today's plan written in the same write (the signature, core/signature.ts) */
+  patchPrime: (patch: Partial<MorningPrimeRecord>, extra?: Record<string, unknown>) => Promise<void>;
   // Morning Prime steps for later: each becomes a Prime Action today; extra goes in the same patch
   sendLater: (steps: { section: Section; item: RoutineItem }[], extra?: Partial<MorningPrimeRecord>) => Promise<void>;
   undoLater: (itemId: string) => Promise<void>;
@@ -322,8 +323,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (cur) await writeFocusDoc(extendTimer(cur, min, dev.current, Date.now()));
   }, [focus, writeFocusDoc]);
 
-  const patchPrime = useCallback(async (patch: Partial<MorningPrimeRecord>) => {
-    await fb.savePrime(today, plan, mergedPrime(plan, patch, now()));
+  const patchPrime = useCallback(async (patch: Partial<MorningPrimeRecord>, extra?: Record<string, unknown>) => {
+    if (extra) await fb.setPlanFields(today, plan, { ...extra, morningPrime: mergedPrime(plan, patch, now()) });
+    else await fb.savePrime(today, plan, mergedPrime(plan, patch, now()));
   }, [today, plan]);
 
   // one field of today's plan, replaced whole (meals, training details), the rest kept
