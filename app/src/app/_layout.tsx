@@ -63,6 +63,7 @@ export default function Layout() {
             <Stack.Screen name="focus-area" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="target-weight" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.5, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="stat-detail" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
+            <Stack.Screen name="word-kept" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="training-target" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="life-context" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="steps" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.92], contentStyle: { backgroundColor: C.surface } }} />

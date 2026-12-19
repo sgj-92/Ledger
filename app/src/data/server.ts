@@ -8,7 +8,7 @@ import { getAuth } from '@react-native-firebase/auth';
 const REGION = 'us-central1';
 const PROJECT = 'ledger-6aec3';
 
-export type ServerFn = 'assistant' | 'connections';
+export type ServerFn = 'assistant' | 'connections' | 'wordKept';
 export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
 
 // ok false with status 0: there was no answer at all (offline, or the call failed)

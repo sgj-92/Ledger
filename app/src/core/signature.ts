@@ -21,7 +21,24 @@ export interface PrimeSignature {
   strokes: number[][];
   signedAt: string;
   typed?: boolean;
+  /** what was signed for (core/wordKept.ts): Actions as 'a:<id>', training as 't:<type>' */
+  commits?: SigCommit[];
 }
+export interface SigCommit { k: string; t: string }
+export const SIG_MAX_COMMITS = 60;
+export const SIG_COMMIT_TITLE = 120;
+
+// the list signed for, as kept on the record: the whole list shown (not just the first 6), capped
+export function sigCommitList(o: { actions: { id: string; title?: string }[]; training: { type: string; label: string }[] }): SigCommit[] {
+  const out: SigCommit[] = [];
+  o.actions.forEach((a) => { if (a && a.id) out.push({ k: 'a:' + a.id, t: String(a.title || '').trim().slice(0, SIG_COMMIT_TITLE) }); });
+  o.training.forEach((x) => { if (x && x.type) out.push({ k: 't:' + x.type, t: String(x.label || x.type).slice(0, SIG_COMMIT_TITLE) }); });
+  return out.slice(0, SIG_MAX_COMMITS);
+}
+const cleanCommits = (l: unknown): SigCommit[] => (Array.isArray(l) ? l : [])
+  .filter((c): c is SigCommit => !!c && typeof c === 'object' && typeof (c as SigCommit).k === 'string' && !!(c as SigCommit).k)
+  .slice(0, SIG_MAX_COMMITS)
+  .map((c) => ({ k: c.k, t: String(c.t == null ? '' : c.t).slice(0, SIG_COMMIT_TITLE) }));
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -73,8 +90,9 @@ export function sigPath(stroke: number[]): string {
 }
 
 // the record to save
-export function sigRecord(strokes: number[][], nowIso: string, typed = false): PrimeSignature {
-  if (typed) return { v: 1, w: SIG_W, h: SIG_H, strokes: [], signedAt: nowIso, typed: true };
+export function sigRecord(strokes: number[][], nowIso: string, typed = false, commits?: SigCommit[]): PrimeSignature {
+  const list = commits ? { commits: cleanCommits(commits) } : {};
+  if (typed) return { v: 1, w: SIG_W, h: SIG_H, strokes: [], signedAt: nowIso, typed: true, ...list };
   let left = SIG_MAX_POINTS;
   const keep: number[][] = [];
   for (const st of strokes) {
@@ -82,7 +100,7 @@ export function sigRecord(strokes: number[][], nowIso: string, typed = false): P
     const pts = st.slice(0, Math.min(st.length - (st.length % 2), left * 2)).map(r1);
     if (pts.length) { keep.push(pts); left -= pts.length / 2; }
   }
-  return { v: 1, w: SIG_W, h: SIG_H, strokes: keep, signedAt: nowIso };
+  return { v: 1, w: SIG_W, h: SIG_H, strokes: keep, signedAt: nowIso, ...list };
 }
 
 // the day's signature, if it's a real one
@@ -93,7 +111,7 @@ export function primeSignatureOf(plan: { primeSignature?: unknown } | null | und
     ? g.strokes.filter((st): st is number[] => Array.isArray(st) && st.every((n) => typeof n === 'number' && isFinite(n)))
     : [];
   if (!strokes.length && !g.typed) return null;
-  return { v: 1, w: SIG_W, h: SIG_H, strokes, signedAt: g.signedAt, ...(g.typed ? { typed: true } : {}) };
+  return { v: 1, w: SIG_W, h: SIG_H, strokes, signedAt: g.signedAt, ...(g.typed ? { typed: true } : {}), ...(Array.isArray(g.commits) ? { commits: cleanCommits(g.commits) } : {}) };
 }
 
 // does this save need a signature first? Only one that completes a Prime not yet complete, with

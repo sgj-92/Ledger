@@ -16,7 +16,7 @@ import { focusForPrime } from '../core/focus';
 import { useMinimumDay } from '../data/minimum';
 import { MinimumStep } from '../ui/MinimumStep';
 import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
-import { commitLines, primeNeedsSignature, primeSignatureOf, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
+import { commitLines, primeNeedsSignature, primeSignatureOf, sigCommitList, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
 import { plannedTrainingTypes, TYPE_LABEL } from '../core/flow';
 import { sortByOrderHint } from '../core/actions';
 import { SignatureMark, SignaturePad } from '../ui/Signature';
@@ -50,11 +50,15 @@ export default function Prime() {
   const storedSig = primeSignatureOf(plan);
   const pendingSig = sigHasInk(ink) || tapSigned;
   const needsSig = primeNeedsSignature({ storedCompletedAt: st.completedAt, completes: view.complete, stored: storedSig, pending: pendingSig });
+  // what's signed for: not Morning Prime's own steps sent to later (sourceType 'prime')
+  const notPrime = (c: { sourceType?: unknown }) => c.sourceType !== 'prime';
+  const commitActs = md.on ? minActs.filter(notPrime)
+    : sortByOrderHint(actions.filter((c) => c.date === today && c.status !== 'completed' && c.category !== 'roadblock' && notPrime(c)), plan ? plan.actionOrder : undefined);
+  const commitTraining = md.on ? [] : plannedTrainingTypes(plan).map((t) => ({ type: t, label: TYPE_LABEL[t] || t }));
   const commit = commitLines({
     intention: st.intention,
-    open: md.on ? minActs.map((c) => c.title)
-      : sortByOrderHint(actions.filter((c) => c.date === today && c.status !== 'completed' && c.category !== 'roadblock'), plan ? plan.actionOrder : undefined).map((c) => c.title),
-    training: md.on ? [] : plannedTrainingTypes(plan).map((t) => TYPE_LABEL[t] || t),
+    open: commitActs.map((c) => c.title),
+    training: commitTraining.map((x) => x.label),
   });
   // while drawing, or with ink not yet saved, a swipe mustn't dismiss the sheet
   useEffect(() => {
@@ -78,7 +82,7 @@ export default function Prime() {
   async function save() {
     setBusy(true);
     try {
-      const sig = pendingSig ? sigRecord(ink, now(), !sigHasInk(ink)) : null;
+      const sig = pendingSig ? sigRecord(ink, now(), !sigHasInk(ink), sigCommitList({ actions: commitActs, training: commitTraining })) : null;
       await patchPrime(savePatch(view, st.intention, now()), sig ? { primeSignature: sig } : undefined);
       setDraft(null);
       if (sig) { setInk([]); setTapSigned(false); setResign(false); }

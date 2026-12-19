@@ -3,8 +3,9 @@
 // answers, so the sheet can be looked at in a browser. ?acerror shows the busy error.
 import { addDays, todayStr } from '../core/dates';
 import { mealsDayOf, mealsMonday } from '../core/home';
+import { setWordKeptPreview } from './firebase.web';
 
-export type ServerFn = 'assistant' | 'connections';
+export type ServerFn = 'assistant' | 'connections' | 'wordKept';
 export interface ServerReply<T> { ok: boolean; status: number; body: T | null }
 
 let turn = 0;
@@ -14,6 +15,14 @@ export async function callServer<T = Record<string, unknown>>(name: ServerFn, bo
   await wait(600);
   // Outlook & Teams has its own stand-in (commsMs.web.ts); nothing calls this for it
   if (name === 'connections') return { ok: false, status: 400, body: { error: 'Unknown action' } as unknown as T };
+  // Word kept: a made-up take, written as the server would (?wkerror: not deployed)
+  if (name === 'wordKept') {
+    if (typeof window !== 'undefined' && /wkerror/.test(window.location.search)) return { ok: false, status: 404, body: null };
+    const at = new Date().toISOString();
+    const text = 'You signed for it and then moved it. That is the pattern: the hard Actions slide to tomorrow, and tomorrow slides again. Mondays you keep your word; by Thursday you are signing for things you have already decided not to do. Stop signing for the deck until it is the first thing you do.';
+    setWordKeptPreview({ text, basis: String(body.basis || ''), at, model: 'preview' });
+    return { ok: true, status: 200, body: { text, at } as unknown as T };
+  }
   if (typeof window !== 'undefined' && /acerror/.test(window.location.search)) {
     return { ok: false, status: 502, body: { error: 'Claude is busy. Try again in a minute.' } as unknown as T };
   }

@@ -20,6 +20,7 @@ import { SHOWED_UP_LOOKBACK, SHOWED_UP_NOTE } from '../../core/minimum';
 import { C, S, T } from '../theme';
 import type { MeGo } from './nav';
 import { Card, Dot, MeHeader, Segments, ms } from './parts';
+import { WordKeptCard } from './WordKept';
 import { Bars, Legend, Mini, Pt } from './charts';
 import { relativeDayLabel } from '../../core/dates';
 import type { Action } from '../../core/types';
@@ -76,6 +77,9 @@ export function MeProgress({ switcher, jump, onGo }: { switcher: React.ReactNode
   return (
     <ScrollView contentContainerStyle={ms.scroll}>
       <MeHeader kicker="Progress" title="Over time" switcher={switcher} />
+
+      {/* the honest one first: what was signed for at Morning Prime, and what happened */}
+      <WordKeptCard />
 
       <SectionHead label="Your goals" />
       <YourGoals ctx={me.ctx} />

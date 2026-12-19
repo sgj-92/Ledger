@@ -203,6 +203,12 @@ Today is the centre of the product. Everything else supports it.
   don't), and "Sign with a tap" is there for screen readers. It's kept on the day's plan
   (`primeSignature`: strokes in a 320×120 box and the time) and shown small on that day's Today with
   "Signed 07:42". Updating a signed Prime keeps it; Primes from before aren't asked again.
+- **Word kept** (2026-12-19). Me → Progress's first card: over 30 days, what Shaun signed for in
+  Morning Prime (the list is saved with the signature) against what he did. Done on the day is
+  kept; done the next day is kept late; still open, moved later or deleted is broken. It shows the
+  rate, the counts, a streak of days with nothing broken, and a full history with repeat
+  offenders and weekdays. Claude writes a deliberately blunt paragraph (`wordKept` endpoint,
+  `docs/COACH.md` §5); without it, the numbers stand alone.
 - **Minimum day** (2026-12-16). For days Shaun feels rough: Morning Prime asks "How's
   today?" (Normal / Minimum), or Today's switch. Minimum asks "What will you commit to today?" —
   one line per area (Training, Food, Comms, Work, Home & family), prefilled from Settings'

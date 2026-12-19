@@ -246,6 +246,44 @@
   .ft-onDay .ft-n { color: var(--gold); }
   .ft-l { font-size: 11px; line-height: 1.25; color: var(--text-3); }
   .ft-note { margin: var(--sp-2) 0 0; font-size: 12px; color: var(--text-3); }
+  /* Word kept (2026-12-19): signed for vs done */
+  .wk-card { display: block; width: 100%; text-align: left; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; margin-bottom: var(--sp-3); }
+  .wk-card:active { transform: scale(0.99); }
+  .wk-card.wk-empty { cursor: default; }
+  .wk-empty-t { margin: 0; font-size: 14px; color: var(--text-2); }
+  .wk-top { display: flex; align-items: center; gap: 14px; }
+  .wk-rate { font-family: var(--serif); font-size: 40px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; flex: none; }
+  .wk-lines { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .wk-line { font-size: 14px; font-weight: 600; color: var(--text); }
+  .wk-sub { display: block; font-size: 12px; color: var(--text-3); }
+  .wk-top .chev { color: var(--text-3); flex: none; display: inline-flex; }
+  .wk-top .chev svg { width: 16px; height: 16px; }
+  .wk-streak { display: block; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+  .wk-pending { margin-top: 2px; }
+  .wk-claude { margin-bottom: var(--sp-5); }
+  .wk-take { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
+  .wk-meta { display: flex; align-items: center; gap: 12px; margin-top: 6px; font-size: 12px; color: var(--text-3); }
+  .wk-quiet { margin: 0; font-size: 13px; color: var(--text-3); }
+  .wk-again { font-size: 12px; min-height: 32px; }
+  .wk-stats { margin-top: var(--sp-2); }
+  .wk-h { margin: var(--sp-5) 0 var(--sp-2); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+  .wk-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .wk-row:last-child { border-bottom: none; }
+  .wk-row-t { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+  .wk-row-m { flex: none; font-size: 12px; color: var(--text-3); }
+  .wk-badge { flex: none; font-size: 12px; color: var(--text-3); }
+  .wk-kept .wk-badge { color: var(--gold); font-weight: 600; }
+  .wk-broken .wk-badge, .wk-moved .wk-badge, .wk-deleted .wk-badge { color: var(--danger, #c0533e); }
+  .wk-broken .wk-row-t, .wk-moved .wk-row-t, .wk-deleted .wk-row-t { color: var(--text-2); }
+  .wk-day { margin-bottom: var(--sp-3); }
+  .wk-day-h { margin: 0 0 2px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+  .wk-wd { display: flex; flex-direction: column; gap: 6px; }
+  .wk-wd-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+  .wk-wd-d { width: 32px; color: var(--text-2); }
+  .wk-wd-bar { flex: 1; height: 8px; }
+  .wk-wd-all { display: block; height: 100%; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 2px; }
+  .wk-wd-kept { display: block; height: 100%; background: var(--gold); }
+  .wk-wd-n { width: 40px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
   .ft-chart { display: flex; align-items: flex-end; gap: 6px; height: 112px; margin-top: var(--sp-4); }
   .ft-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: none; background: none; cursor: pointer; }
   .ft-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 4px; overflow: hidden; background: rgba(var(--gold-rgb),0.04); }
@@ -6712,6 +6750,12 @@
       <div id="focusEvidence"></div>
     </div>
 
+    <!-- Word kept (2026-12-19): what he signed for in Morning Prime, against what he did -->
+    <div class="pg-block" id="pgWord" hidden>
+      <h2 class="section-title">Word kept <span class="section-title-aside">last 30 days</span></h2>
+      <div id="wordKeptCard"></div>
+    </div>
+
     <!-- follow-through (2026-11-25): what he said he'd do, week by week — counts, never a score -->
     <div class="pg-block" id="pgFollow">
       <h2 class="section-title">Following through <span class="section-title-aside" id="ftRange"></span></h2>
@@ -8531,6 +8575,11 @@
         calPrefs = doc.exists ? (doc.data() || {}) : {};
       }, function(err){ console.error('calendar prefs snapshot error', err); });
       calListen();
+      // Word kept (2026-12-19): Claude's honest read, written by the server
+      dbRef.collection('ledger_meta').doc('wordKept').onSnapshot(function(doc){
+        wordKeptDoc = doc.exists ? (doc.data() || null) : null;
+        if (currentView === 'stats') renderWordKept();
+      }, function(err){ console.error('word kept snapshot error', err); });
       // reminders (2026-11-11): the daily ones and the timezone they're meant in
       dbRef.collection('ledger_meta').doc('reminders').onSnapshot(function(doc){
         remindCfg = doc.exists ? (doc.data() || {}) : { tz: null, items: [] };
@@ -24778,10 +24827,23 @@
   function sigDraftSigned(d){ return !!(d && (d.typed || sigHasInk(d.strokes))); }
   // completing Prime needs a signature: the day's, or one drawn now
   function primeSignNeeded(completing, sig, draft){ return !!completing && !sigValid(sig) && !sigDraftSigned(draft); }
-  function sigRecord(draft, nowIso){
+  // commits: what was listed under "Commit to today" when he signed (Word kept, 2026-12-19):
+  // [{ k: 'a:<id>' | 't:<type>', t: title }], at most 60, titles at most 120 characters
+  var SIG_MAX_COMMITS = 60, SIG_MAX_TITLE = 120;
+  function sigCommits(list){
+    var seen = {}, out = [];
+    (list || []).forEach(function(c){
+      if (!c || typeof c.k !== 'string' || !c.k || seen[c.k] || out.length >= SIG_MAX_COMMITS) return;
+      seen[c.k] = true;
+      out.push({ k: c.k.slice(0, 200), t: String(c.t || 'Untitled').slice(0, SIG_MAX_TITLE) });
+    });
+    return out;
+  }
+  function sigRecord(draft, nowIso, typed, commits){
     var rec = { v: 1, w: SIG_W, h: SIG_H, strokes: [], signedAt: nowIso };
-    if (draft.typed && !sigHasInk(draft.strokes)) rec.typed = true;
+    if ((typed || draft.typed) && !sigHasInk(draft.strokes)) rec.typed = true;
     else rec.strokes = (draft.strokes || []).filter(function(s){ return s && s.length >= 2; }).map(function(s){ return s.slice(); });
+    if (commits) rec.commits = sigCommits(commits);
     return rec;
   }
   // smoothed strokes: a quadratic curve through the midpoints. Numbers only, so the path is safe
@@ -24817,6 +24879,11 @@
   var mpSigDrawing = false, mpSigPendingRender = false;
   function mpSigDraftFor(dateStr){ return mpSigDraft[dateStr] || (mpSigDraft[dateStr] = { strokes: [], typed: false }); }
 
+  // an open Action on the day's Flow that is signed for: not Morning Prime's own steps, which
+  // are what is being finished
+  function mpCommitAction(it){
+    return it.kind === 'action' && !!it.c && it.c.status !== 'completed' && it.c.sourceType !== 'prime';
+  }
   // what's signed for: the pledge, then the day (on a minimum day, the minimum)
   function mpCommitLines(dateStr){
     var plan = getPlanForDate(dateStr);
@@ -24825,7 +24892,7 @@
     }
     var items = [];
     dayFlowItems(dateStr).forEach(function(it){
-      if (it.kind === 'action' && it.c && it.c.status !== 'completed') items.push(it.c.title || 'Untitled');
+      if (mpCommitAction(it)) items.push(it.c.title || 'Untitled');
     });
     var types = plannedTrainingTypes(plan).filter(function(t){
       return !((plan && plan.trainingDetails && plan.trainingDetails[t]) || {}).completed;
@@ -24836,6 +24903,22 @@
       items: items,
       training: types.map(function(t){ return SHORT_TYPE_LABEL[t] || TYPE_LABEL[t] || t; }).join(' \u00b7 ')
     };
+  }
+  // the same list as keys, for the record: every open Action shown (not just the first 6) and the
+  // training still to do; on a minimum day, the minimum Actions
+  function mpCommitKeys(dateStr){
+    var plan = getPlanForDate(dateStr), out = [];
+    if (minimumDayOn(plan)){
+      minimumActionsFor(dateStr).forEach(function(c){ out.push({ k: 'a:' + c.id, t: c.title || 'Untitled' }); });
+      return sigCommits(out);
+    }
+    dayFlowItems(dateStr).forEach(function(it){
+      if (mpCommitAction(it)) out.push({ k: 'a:' + it.c.id, t: it.c.title || 'Untitled' });
+    });
+    plannedTrainingTypes(plan).forEach(function(t){
+      if (!((plan && plan.trainingDetails && plan.trainingDetails[t]) || {}).completed) out.push({ k: 't:' + t, t: TYPE_LABEL[t] || t });
+    });
+    return sigCommits(out);
   }
   // the section at the foot of Prime: shown while it's to be completed today, and wherever a
   // signature is kept (a Prime completed before this, unsigned, isn't asked again)
@@ -24899,7 +24982,7 @@
     var d = mpSigDraft[dateStr];
     if (!sigDraftSigned(d)) return null;
     delete mpSigDraft[dateStr]; delete mpSigResign[dateStr];
-    return { primeSignature: sigRecord(d, new Date().toISOString()) };
+    return { primeSignature: sigRecord(d, new Date().toISOString(), !!d.typed, mpCommitKeys(dateStr)) };
   }
   // Save Morning Prime and its hint follow the pad, without a repaint
   function mpSyncSignNeeded(dateStr){
@@ -31464,8 +31547,258 @@
       '<p class="ft-note">' + showedUpLine(st) + '. Counted from what you logged and ticked.</p>' +
     '</div>';
   }
+  // ---- Word kept (2026-12-19): what he signed for in Morning Prime against what he did ----
+  // Rolling 30 days of signed days with a list (primeSignature.commits). An item is kept when
+  // done on the day signed, kept late when done the day after (a day's grace), and otherwise
+  // broken: moved past its grace, deleted, let go or still open once the grace is over. Today's
+  // items, and yesterday's still open, are pending. Ledger keeps no completion time on an
+  // Action, so (as Following through does) an Action done while still on the day it was signed
+  // for is on time, and done after moving to the next day is late; a completedAt, when an Action
+  // has one, is used instead. The same rules as Ledger Native's core/wordKept.ts.
+  var WK_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function wkIsoDate(iso){
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : fmtDate(d);
+  }
+  function wkNextDay(dateStr){ return fmtDate(addDays(dateStr, 1)); }
+  // one item's outcome, signed on dateStr, with plans keyed by date and actions by id
+  function wkOutcome(item, dateStr, planBy, actBy, today){
+    var grace = wkNextDay(dateStr), inGrace = today <= grace;
+    var k = String(item.k || '');
+    if (k.indexOf('t:') === 0){
+      var type = k.slice(2);
+      var done = function(d){ var p = planBy[d]; return !!(p && p.trainingDetails && p.trainingDetails[type] && p.trainingDetails[type].completed); };
+      if (done(dateStr)) return 'kept';
+      if (done(grace)) return 'late';
+      return inGrace ? 'pending' : 'broken';
+    }
+    if (k.indexOf('a:') !== 0) return inGrace ? 'pending' : 'broken';
+    var c = actBy[k.slice(2)];
+    if (!c || c.deletedAt || c.status === 'deleted') return 'deleted';
+    var on = c.date || dateStr;
+    if (c.status === 'completed'){
+      var at = wkIsoDate(c.completedAt);
+      var when = at || (on < dateStr ? dateStr : on);
+      if (when <= dateStr) return 'kept';
+      if (when === grace) return 'late';
+      return 'moved';
+    }
+    if (c.status === 'disrupted' || c.status === 'not_done') return 'broken';
+    if (on > grace) return 'moved';
+    return inGrace ? 'pending' : (on > dateStr ? 'moved' : 'broken');
+  }
+  function wordKeptSummary(planList, actions, today, days){
+    days = days || 30;
+    var from = fmtDate(addDays(today, -(days - 1)));
+    var planBy = {}, actBy = {};
+    // plans as Ledger holds them (a list) or keyed by date, as Ledger Native's are
+    var pl = Array.isArray(planList) ? planList : Object.keys(planList || {}).map(function(k){ var p = planList[k]; return p && !p.date ? Object.assign({ date: k }, p) : p; });
+    pl.forEach(function(p){ if (p && p.date) planBy[p.date] = p; });
+    (actions || []).forEach(function(c){ if (c && c.id) actBy[c.id] = c; });
+    var out = { v: 1, from: from, to: today, signedDays: 0, noList: 0, items: 0, kept: 0, late: 0, broken: 0,
+      moved: 0, deleted: 0, pending: 0, rate: null, onTimeRate: null, streak: 0, bestStreak: 0,
+      repeat: [], byWeekday: WK_WEEKDAYS.map(function(d){ return { d: d, items: 0, kept: 0 }; }), days: [] };
+    var dates = Object.keys(planBy).filter(function(d){ return d >= from && d <= today; }).sort().reverse();
+    var byTitle = {};
+    dates.forEach(function(d){
+      var sig = planBy[d].primeSignature;
+      if (!sigValid(sig)) return;
+      var list = Array.isArray(sig.commits) ? sig.commits : null;
+      if (!list || !list.length){ out.noList++; return; }
+      out.signedDays++;
+      var wd = (toLocalDate(d).getDay() + 6) % 7, seenT = {};
+      var day = { date: d, items: list.map(function(it){
+        var o = wkOutcome(it, d, planBy, actBy, today);
+        out.items++;
+        if (o === 'pending') out.pending++;
+        else {
+          out.byWeekday[wd].items++;
+          if (o === 'kept' || o === 'late') out.byWeekday[wd].kept++;
+          if (o === 'kept') out.kept++;
+          else if (o === 'late') out.late++;
+          else { out.broken++; if (o === 'moved') out.moved++; if (o === 'deleted') out.deleted++; }
+        }
+        var t = String(it.t || 'Untitled'), tk = t.trim().toLowerCase();
+        if (!seenT[tk]){
+          seenT[tk] = true;
+          var r = byTitle[tk] || (byTitle[tk] = { t: t, signed: 0, broken: 0 });
+          r.signed++;
+          if (o === 'broken' || o === 'moved' || o === 'deleted') r.broken++;
+        }
+        return { k: it.k, t: t, outcome: o };
+      }) };
+      out.days.push(day);
+    });
+    var done = out.items - out.pending;
+    if (done > 0){ out.rate = Math.round(100 * (out.kept + out.late) / done); out.onTimeRate = Math.round(100 * out.kept / done); }
+    // streaks over signed days (newest first): a day with anything broken ends one; a day
+    // with only pending (and kept) items neither ends nor adds to it
+    var run = 0, best = 0, current = null;
+    out.days.slice().reverse().forEach(function(day){
+      var broken = day.items.some(function(i){ return i.outcome === 'broken' || i.outcome === 'moved' || i.outcome === 'deleted'; });
+      var settled = day.items.some(function(i){ return i.outcome === 'kept' || i.outcome === 'late'; }) || broken;
+      if (broken) run = 0;
+      else if (settled) run++;
+      if (run > best) best = run;
+    });
+    out.bestStreak = best;
+    for (var i = 0; i < out.days.length; i++){
+      var dd = out.days[i];
+      if (dd.items.some(function(x){ return x.outcome === 'broken' || x.outcome === 'moved' || x.outcome === 'deleted'; })) break;
+      if (dd.items.some(function(x){ return x.outcome === 'kept' || x.outcome === 'late'; })) out.streak++;
+    }
+    out.repeat = Object.keys(byTitle).map(function(k){ return byTitle[k]; })
+      .filter(function(r){ return r.signed >= 2 && r.broken >= 2; })
+      .sort(function(a, b){ return (b.broken - a.broken) || (b.signed - a.signed) || (a.t < b.t ? -1 : 1); })
+      .slice(0, 5);
+    return out;
+  }
+  // a short stable string for caching Claude's take: the counts and the dates
+  function wordKeptBasis(s){
+    return [s.from, s.to, s.days.length ? s.days[0].date : '-', s.signedDays, s.items, s.kept, s.late, s.broken, s.moved, s.deleted, s.pending].join('|');
+  }
+
+  var wordKeptDoc = null;          // ledger_meta/wordKept: Claude's take, written by the server
+  var wkAsked = {};                // basis -> true: asked this session
+  var wkBusy = false, wkFailed = false;
+  function wordKeptUrl(){ return assistantUrl().replace(/\/assistant$/, '/wordKept'); }
+  function wkAsk(summary, force){
+    if (wkBusy || !askClaudeAvailable()) return;
+    var basis = wordKeptBasis(summary);
+    if (!force && wkAsked[basis]) return;
+    wkAsked[basis] = true; wkBusy = true; wkFailed = false;
+    renderWordKept();
+    authUser.getIdToken().then(function(token){
+      return fetch(wordKeptUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ summary: summary, basis: basis })
+      });
+    }).then(function(r){
+      return r.json().then(function(b){ return { ok: r.ok, status: r.status, body: b || {} }; }, function(){ return { ok: false, status: r.status, body: {} }; });
+    }).then(function(res){
+      wkBusy = false;
+      if (res.ok && res.body.text){
+        // the listener brings the stored copy too; show this one at once
+        wordKeptDoc = Object.assign({}, wordKeptDoc || {}, { text: String(res.body.text), basis: basis, at: res.body.at || new Date().toISOString() });
+      } else if (res.status !== 429 || !(wordKeptDoc && wordKeptDoc.text)) wkFailed = true;
+      renderWordKept();
+    }, function(){ wkBusy = false; wkFailed = true; renderWordKept(); });
+  }
+  function wkAtLabel(at){
+    var d = at && typeof at.toDate === 'function' ? at.toDate() : (at && at.seconds ? new Date(at.seconds * 1000) : new Date(at));
+    if (!d || isNaN(d.getTime())) return '';
+    var t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return fmtDate(d) === todayStr() ? t : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + t;
+  }
+  function wkCountsLine(s){
+    var line = s.kept + ' on the day \u00b7 ' + s.late + ' late \u00b7 ' + s.broken + ' broken';
+    var extra = [];
+    if (s.moved) extra.push(s.moved + ' moved');
+    if (s.deleted) extra.push(s.deleted + ' deleted');
+    return line + (extra.length ? ' (' + extra.join(', ') + ')' : '');
+  }
+  function renderWordKept(){
+    var blk = document.getElementById('pgWord'), el = document.getElementById('wordKeptCard');
+    if (!blk || !el) return;
+    var s = wordKeptSummary(plans, commitments, todayStr(), 30);
+    blk.hidden = false;
+    if (!s.signedDays){
+      el.innerHTML = '<div class="ft-card wk-card wk-empty"><p class="wk-empty-t">Sign Morning Prime and this starts counting.</p>' +
+        (s.noList ? '<p class="ft-note">' + s.noList + (s.noList === 1 ? ' signed day' : ' signed days') + ' from before the list was kept.</p>' : '') + '</div>';
+      return;
+    }
+    var settled = s.items - s.pending;
+    var html = '<button type="button" class="ft-card wk-card" id="wkOpen" aria-label="Word kept: open the history">' +
+      '<span class="wk-top"><span class="wk-rate">' + (s.rate == null ? '\u2014' : s.rate + '%') + '</span>' +
+        '<span class="wk-lines"><span class="wk-line">Kept ' + (s.kept + s.late) + ' of ' + settled + ' you signed for \u00b7 30 days</span>' +
+        '<span class="wk-sub">' + wkCountsLine(s) + '</span></span>' +
+        '<span class="chev">' + UI_ICON.chevronRight + '</span></span>' +
+      '<span class="wk-streak">' + s.streak + (s.streak === 1 ? ' day' : ' days') + ' in a row kept \u00b7 best ' + s.bestStreak + '</span>' +
+      (s.pending ? '<span class="wk-sub wk-pending">' + s.pending + ' still in grace</span>' : '') +
+      (s.noList ? '<span class="wk-sub">' + s.noList + (s.noList === 1 ? ' signed day' : ' signed days') + ' from before the list was kept, left out</span>' : '') +
+    '</button>';
+    var doc = wordKeptDoc, basis = wordKeptBasis(s);
+    html += '<div class="wk-claude" aria-live="polite">';
+    if (doc && doc.text){
+      html += '<p class="wk-take" id="wkTake"></p>' +
+        '<div class="wk-meta"><span>Claude' + (wkAtLabel(doc.at) ? ' \u00b7 ' + wkAtLabel(doc.at) : '') + '</span>' +
+        (askClaudeAvailable() ? '<button type="button" class="btn-link wk-again" id="wkAgain"' + (wkBusy ? ' disabled' : '') + '>' + (wkBusy ? 'Asking\u2026' : 'Ask again') + '</button>' : '') + '</div>';
+    } else if (wkBusy){
+      html += '<p class="wk-quiet">Asking Claude for an honest read\u2026</p>';
+    } else if (wkFailed || !askClaudeAvailable()){
+      html += '<p class="wk-quiet">Claude\u2019s take isn\u2019t available yet.</p>' +
+        (askClaudeAvailable() ? '<button type="button" class="btn-link wk-again" id="wkAgain">Ask again</button>' : '');
+    } else if (settled < 3){
+      html += '<p class="wk-quiet">Claude weighs in once 3 things you signed for have played out.</p>';
+    }
+    html += '</div>';
+    el.innerHTML = html;
+    var take = el.querySelector('#wkTake');
+    if (take) take.textContent = doc.text;      // the server's text, never markup
+    el.querySelector('#wkOpen').addEventListener('click', function(){ openWordKeptSheet(); });
+    var again = el.querySelector('#wkAgain');
+    if (again) again.addEventListener('click', function(){ wkAsk(wordKeptSummary(plans, commitments, todayStr(), 30), true); });
+    // a fresh read when what it was written from has changed, once a session per basis
+    if (settled >= 3 && (!doc || doc.basis !== basis) && !wkBusy && !wkAsked[basis] && askClaudeAvailable() && currentView === 'stats') wkAsk(s, false);
+  }
+  var WK_OUTCOME = { kept: ['\u2713', 'Kept'], late: ['late', 'Kept late'], broken: ['\u2715', 'Broken'],
+    moved: ['moved', 'Moved, not done'], deleted: ['deleted', 'Deleted'], pending: ['in grace', 'In grace'] };
+  function openWordKeptSheet(){
+    editingId = null;
+    var s = wordKeptSummary(plans, commitments, todayStr(), 30);
+    var settled = s.items - s.pending;
+    var maxWd = Math.max.apply(null, s.byWeekday.map(function(w){ return w.items; }).concat([1]));
+    var html = '<div class="sheet-handle"></div>' +
+      sheetHead(UI_ICON.target, 'Word kept', 'What you signed for in Morning Prime, against what you did. Last 30 days.', '') +
+      '<div class="ft-stats wk-stats">' +
+        '<div class="ft-stat ft-onDay"><span class="ft-n">' + (s.rate == null ? '\u2014' : s.rate + '%') + '</span><span class="ft-l">Kept</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + s.kept + '</span><span class="ft-l">On the day</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + s.late + '</span><span class="ft-l">Late</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + s.broken + '</span><span class="ft-l">Broken</span></div>' +
+        '<div class="ft-stat"><span class="ft-n">' + s.signedDays + '</span><span class="ft-l">Days signed</span></div>' +
+      '</div>' +
+      '<p class="ft-note">Kept ' + (s.kept + s.late) + ' of ' + settled + '. ' + wkCountsLine(s) + '. ' +
+        s.streak + (s.streak === 1 ? ' day' : ' days') + ' in a row kept, best ' + s.bestStreak + '.' +
+        (s.pending ? ' ' + s.pending + ' still in grace.' : '') + '</p>';
+    if (s.repeat.length){
+      html += '<h3 class="wk-h">Repeat offenders</h3><div class="wk-list" id="wkRepeat">' +
+        s.repeat.map(function(r, i){ return '<div class="wk-row" data-wk-rep="' + i + '"><span class="wk-row-t"></span><span class="wk-row-m">signed ' + r.signed + ', broken ' + r.broken + '</span></div>'; }).join('') + '</div>';
+    }
+    html += '<h3 class="wk-h">By weekday</h3><div class="wk-wd" role="list">' + s.byWeekday.map(function(w){
+      var pct = w.items ? Math.round(100 * w.kept / w.items) : null;
+      return '<div class="wk-wd-row" role="listitem" aria-label="' + w.d + ': ' + (w.items ? w.kept + ' of ' + w.items + ' kept' : 'nothing signed') + '">' +
+        '<span class="wk-wd-d">' + w.d + '</span>' +
+        '<span class="wk-wd-bar"><span class="wk-wd-all" style="width:' + Math.round(100 * w.items / maxWd) + '%"><span class="wk-wd-kept" style="width:' + (w.items ? Math.round(100 * w.kept / w.items) : 0) + '%"></span></span></span>' +
+        '<span class="wk-wd-n">' + (pct == null ? '\u2014' : w.kept + '/' + w.items) + '</span></div>';
+    }).join('') + '</div>';
+    html += '<h3 class="wk-h">Day by day</h3>';
+    if (!s.days.length) html += '<p class="ft-note">Nothing signed with a list yet.</p>';
+    s.days.forEach(function(day, di){
+      html += '<div class="wk-day"><p class="wk-day-h">' + new Date(day.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + '</p>' +
+        day.items.map(function(it, ii){
+          var o = WK_OUTCOME[it.outcome] || WK_OUTCOME.broken;
+          return '<div class="wk-row wk-' + it.outcome + '" data-wk-item="' + di + '-' + ii + '"><span class="wk-row-t"></span>' +
+            '<span class="wk-badge" aria-label="' + o[1] + '">' + o[0] + '</span></div>';
+        }).join('') + '</div>';
+    });
+    if (s.noList) html += '<p class="ft-note">' + s.noList + (s.noList === 1 ? ' signed day' : ' signed days') + ' from before the list was kept, left out.</p>';
+    html += '<button type="button" class="btn-quiet" id="wkCloseBtn">Close</button>';
+    sheetEl.innerHTML = html;
+    s.repeat.forEach(function(r, i){ sheetEl.querySelector('[data-wk-rep="' + i + '"] .wk-row-t').textContent = r.t; });
+    s.days.forEach(function(day, di){
+      day.items.forEach(function(it, ii){ sheetEl.querySelector('[data-wk-item="' + di + '-' + ii + '"] .wk-row-t').textContent = it.t; });
+    });
+    backdrop.classList.add('open');
+    activeSheetRefresh = null;
+    document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
+    document.getElementById('wkCloseBtn').addEventListener('click', closeSheet);
+  }
+
   function renderStats(){
     renderFocusEvidence();
+    renderWordKept();
     renderFollowThrough();
     renderShowedUp();
     renderWeekBar();

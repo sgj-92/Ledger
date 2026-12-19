@@ -21,6 +21,8 @@
 // One HTTPS endpoint: `assistant` (assistant.js), Ask Claude. The owner's Ledger posts a
 // request with his Firebase ID token; Claude answers with a proposal that Ledger itself
 // applies once he approves it. It never writes Ledger data.
+// And `wordKept` (wordkept.js): Me → Progress's "Word kept" card posts its 30-day tally of
+// what he signed for in Morning Prime vs what he did, and Claude writes a blunt paragraph.
 //
 // Recipients come from those trusted records, checked again here (the Admin SDK is not
 // subject to the security rules). Push is best effort: Firestore is already the truth.
@@ -61,6 +63,7 @@ const { createCalendar } = require('./calendar');
 const { createAssistant, ALLOWED_ORIGINS } = require('./assistant');
 const { createAccountable, diaryAdditions } = require('./accountable');
 const { createCoach } = require('./coach');
+const { createWordKept } = require('./wordkept');
 const { createMealsCook } = require('./meals');
 
 admin.initializeApp();
@@ -273,6 +276,31 @@ exports.assistant = onRequest(
       res.status(out.status).json(out.body);
     } catch (e) {
       logger.error('assistant failed', e && e.message);
+      const busy = e && (e.status === 429 || e.status === 529);
+      res.status(502).json({ error: busy ? 'Claude is busy. Try again in a minute.' : 'Claude could not be reached. Try again.' });
+    }
+  }
+);
+
+// ---- Word kept (wordkept.js, 2026-12-19) ----
+// Me → Progress's "Word kept" card posts its 30-day tally of what Shaun signed for in Morning
+// Prime vs what he did; Claude writes a blunt paragraph, kept in ledger_meta/wordKept. The same
+// door as Ask Claude: Ledger's own pages, the owner's ID token, the owner role.
+exports.wordKept = onRequest(
+  { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, memory: '256MiB', maxInstances: 2, cors: ALLOWED_ORIGINS },
+  async (req, res) => {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+    const m = /^Bearer (.+)$/.exec(req.get('Authorization') || '');
+    let uid = null;
+    try { uid = m ? (await admin.auth().verifyIdToken(m[1])).uid : null; } catch (e) { uid = null; }
+    if (!uid) { res.status(401).json({ error: 'Sign in to Ledger first.' }); return; }
+    const body = req.body || {};
+    try {
+      const out = await createWordKept({ db, client: claudeClient(), log: (...a) => logger.warn(...a) })
+        .handle({ uid, summary: body.summary, basis: body.basis });
+      res.status(out.status).json(out.body);
+    } catch (e) {
+      logger.error('wordKept failed', e && e.message);
       const busy = e && (e.status === 429 || e.status === 529);
       res.status(502).json({ error: busy ? 'Claude is busy. Try again in a minute.' : 'Claude could not be reached. Try again.' });
     }

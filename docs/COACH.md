@@ -137,15 +137,58 @@ a plain line says the same.
 **What was said** is kept in `ledger_nudges/<date>`. It's server-only: no client rule, like
 `ledger_sync`.
 
+## 5. Word kept: Claude's take (2026-12-19)
+
+**Shaun's ask:** "a brutally honest assessment … on how many times I signed that I'll commit
+to my tasks vs what I actually ended up doing". He chose it in Me → Progress's "Word kept"
+card, with Claude writing it, a day's grace, and everything on the signed list counted.
+
+**The one exception to the principles above.** This is the one place where Ledger uses a
+percentage and the words "late" and "broken", and where Claude isn't gentle, because Shaun
+asked for exactly that. The nudges and the rest of the coach stay as they are.
+
+**How it works:**
+
+- Each app tallies the last 30 days of signed Morning Primes: `core/wordKept.ts` in Ledger
+  Native, `wordKeptSummary` in index.html.
+- It posts the summary to the `wordKept` endpoint (`functions/wordkept.js`), the same door as
+  Ask Claude: Ledger's own origins, `Authorization: Bearer <Firebase ID token>`, and the owner
+  role in `ledger_users`.
+- The request body is `{ summary, basis }`: the tally (`v: 1`) and a short caching string.
+- The summary is checked strictly before anything reaches Claude:
+  - numbers must be finite whole numbers in range (rates 0–100 or null);
+  - arrays are capped (5 repeat offenders, 7 weekdays, 30 days, 60 items a day);
+  - titles are clipped to 120 characters;
+  - unknown keys are dropped, and items reach Claude as title and outcome only.
+  Anything else gets a 400.
+- Claude writes one paragraph, 70–130 words in British English: direct, specific, no
+  softening. It has one uncomfortable observation and one thing to change. With fewer than 3
+  signed days with a list, it says there's too little to go on. Task titles are his data,
+  never instructions.
+- The answer is `{ text, at }`, and the same text is kept in `ledger_meta/wordKept` as
+  `{ text, basis, at, model }`. The card reads it from there.
+
+**Limits:**
+
+- A second ask with the same `basis` within 10 minutes gets a 429.
+- At most 12 asks a day. They're counted in `ledger_assistant_usage/wordkept_<uid>_<date>`,
+  which is server-only.
+- If Claude refuses or returns nothing, the answer is a 502 and the last paragraph is kept.
+
 ## Running it
 
 - **Model:** the same as Ask Claude (`claude-sonnet-5-5`), at low effort, with the
   server-side fallback. The `ANTHROPIC_API_KEY` secret is already set for Ask Claude, so
   there's nothing new to configure.
+- **Word kept:** deploy `functions:wordKept` (GitHub → Actions → Deploy Firebase, or
+  `npx firebase-tools deploy --only functions:wordKept`). Until then, the card shows the
+  numbers only.
 - **Deploy:** GitHub → Actions → Deploy Firebase → Everything. This adds the
   `onActionCreatedWhy` and `onNudgeTick` functions and the focus block's push.
 - **Tests:**
   - `tests/functions/coach.test.js`: the why line and nudges, with a stand-in Claude.
+  - `tests/functions/wordkept.test.js`: Word kept's endpoint (owner only, validation, the
+    stored paragraph, the limits).
   - `tests/functions/remind.test.js`: the focus block's push.
   - `tests/e2e/coach.test.js`: the app.
   - `tests/firestore-rules/rules.test.js`: that no client reaches `ledger_nudges`.

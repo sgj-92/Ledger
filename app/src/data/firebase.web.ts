@@ -108,10 +108,15 @@ export function watchPlan(d: string, cb: (p: Plan | null) => void): () => void {
 }
 let reminders: Record<string, unknown> | null = /remind/.test(q) ? { tz: 'Europe/London', items: [{ id: 'prime', kind: 'prime', time: '00:01', days: [], on: true }] } : null;
 const remSubs = new Set<(v: unknown) => void>();
+// Word kept's stored take from Claude (ledger_meta/wordKept); server.web.ts writes it
+let wordKeptDoc: Record<string, unknown> | null = null;
+const wkSubs = new Set<(v: unknown) => void>();
+export function setWordKeptPreview(d: Record<string, unknown>): void { wordKeptDoc = d; wkSubs.forEach((f) => f(d)); }
 export async function saveReminders(cfg: Record<string, unknown>): Promise<void> { reminders = cfg; remSubs.forEach((f) => f(cfg)); }
-export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders', cb: (v: T | null) => void): () => void {
+export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders' | 'wordKept', cb: (v: T | null) => void): () => void {
   if (id === 'presets') { const f = cb as (v: unknown) => void; preSubs.add(f); setTimeout(() => f(presets), 0); return () => preSubs.delete(f); }
   if (id === 'reminders') { const f = cb as (v: unknown) => void; remSubs.add(f); setTimeout(() => f(reminders), 0); return () => remSubs.delete(f); }
+  if (id === 'wordKept') { const f = cb as (v: unknown) => void; wkSubs.add(f); setTimeout(() => f(wordKeptDoc), 0); return () => wkSubs.delete(f); }
   const f = cb as unknown as L<FocusDoc | null>;
   subs.focus.add(f); setTimeout(() => f(focus), 0); return () => subs.focus.delete(f);
 }
@@ -351,6 +356,30 @@ let pastPlans: Record<string, Plan> = /empty/.test(q) ? {} : {
   [D(-1)]: { date: D(-1), trainingTypes: ['resistance'], trainingDetails: { resistance: { activityTime: '07:00', durationMin: 60 } }, planReviewedAt: iso, roadblocks: 'Client day in town' },
   [D(2)]: { date: D(2), sweep: { items: [{ id: 'w0', name: 'Dan (padel)', channel: 'Text', done: false, doneAt: null, at: iso }] } },
 };
+// ?wordkept: eight signed mornings, for Me → Progress's Word kept card
+if (/wordkept/.test(q)) {
+  const at = (n: number, h = 17) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const sig = (n: number, commits: { k: string; t: string }[]) => ({ v: 1, w: 320, h: 120, strokes: [[20, 80, 60, 40, 100, 90, 140, 50]], signedAt: at(n, 7), commits });
+  older = older.concat([
+    { id: 'wk1', title: 'Henderson pitch deck', date: D(-1), status: 'planned', category: 'work', createdAt: '7' },
+    { id: 'wk2', title: 'Payroll export', date: D(6), status: 'planned', category: 'work', createdAt: '8' },
+    { id: 'wk3', title: 'Call Mum', date: D(6), status: 'completed', completedAt: at(6), category: 'family', createdAt: '9' },
+    { id: 'wk4', title: 'Inbox to zero', date: D(5), status: 'completed', completedAt: at(4), category: 'work', createdAt: '10' },
+    { id: 'wk5', title: 'Payroll export', date: D(4), status: 'planned', category: 'work', createdAt: '11' },
+    { id: 'wk6', title: 'Book the dentist', date: D(3), status: 'completed', completedAt: at(3), category: 'personal', createdAt: '12' },
+    { id: 'wk7', title: 'Payroll export', date: D(2), status: 'planned', category: 'work', createdAt: '13' },
+  ] as Action[]);
+  pastPlans = {
+    ...pastPlans,
+    [D(8)]: { date: D(8), primeSignature: { v: 1, w: 320, h: 120, strokes: [[10, 10, 50, 50]], signedAt: at(8, 7) } },
+    [D(6)]: { date: D(6), trainingDetails: { cardio: { completed: true } }, primeSignature: sig(6, [{ k: 'a:wk1', t: 'Henderson pitch deck' }, { k: 'a:wk2', t: 'Payroll export' }, { k: 'a:wk3', t: 'Call Mum' }, { k: 't:cardio', t: 'Cardio' }]) },
+    [D(5)]: { date: D(5), primeSignature: sig(5, [{ k: 'a:wk1', t: 'Henderson pitch deck' }, { k: 'a:wk4', t: 'Inbox to zero' }, { k: 't:resistance', t: 'Strength' }]) },
+    [D(4)]: { date: D(4), trainingDetails: { resistance: { completed: true } }, primeSignature: sig(4, [{ k: 'a:wk5', t: 'Payroll export' }, { k: 'a:gone', t: 'Sort the garage' }]) },
+    [D(3)]: { date: D(3), primeSignature: sig(3, [{ k: 'a:wk6', t: 'Book the dentist' }]) },
+    [D(2)]: { date: D(2), primeSignature: sig(2, [{ k: 'a:wk7', t: 'Payroll export' }, { k: 'a:wk1', t: 'Henderson pitch deck' }]) },
+    [D(1)]: { ...(pastPlans[D(1)] || { date: D(1) }), primeSignature: sig(1, [{ k: 'a:b2', t: 'Reply to Priya about the Lisbon offsite' }]) },
+  } as Record<string, Plan>;
+}
 const planSubs = new Set<() => void>();
 export function watchPlans(_from: string, _to: string, cb: (plans: Record<string, Plan>) => void): () => void {
   const f = () => cb({ ...pastPlans, ...(plan ? { [T0]: plan } : {}) });

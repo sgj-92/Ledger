@@ -113,7 +113,7 @@ export function watchCalendarDays(from: string, to: string, cb: (days: Record<st
   }, onErr);
 }
 
-export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders', cb: (v: T | null) => void, onErr: OnErr): Stop {
+export function watchMeta<T>(id: 'presets' | 'currentFocus' | 'reminders' | 'wordKept', cb: (v: T | null) => void, onErr: OnErr): Stop {
   return onSnapshot(doc(db(), 'ledger_meta', id), (snap) => cb((snap.data() as T) || null), onErr);
 }
 

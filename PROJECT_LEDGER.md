@@ -762,6 +762,15 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-19 — Word kept (Shaun).** "A brutally honest assessment" of signed commitments vs what was
+  done: a Me → Progress card on web and Ledger Native, rolling 30 days, opening a full history.
+  Signing now saves `primeSignature.commits` (everything listed, Prime's own steps excluded). Kept =
+  done on the day; late = done the next day; else broken (moved and deleted named). No completion
+  time is stored, so an Action's current date decides, as Following through does. Claude writes a
+  blunt paragraph through a new owner-only endpoint `wordKept` (stored in `ledger_meta/wordKept`;
+  10-minute and 12-a-day limits). This deliberately departs from the coach's no-percentages tone,
+  at Shaun's request.
+
 - **2026-12-19 — Morning Prime is signed (Shaun).** A required hand-drawn signature under "Commit to
   today" (pledge, intention, open Actions, training; the minimum on a Minimum day) before Morning
   Prime completes, on web and Ledger Native. Stored as `ledger_plans/<date>.primeSignature`
@@ -3611,6 +3620,9 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-19 — Word kept: signed-for vs done, Me → Progress card and history (web `index.html`; Ledger Native
+  `core/wordKept.ts`, `data/wordKept.ts`, `ui/me/WordKept.tsx`, `/word-kept`); server `functions/wordkept.js`,
+  awaiting Shaun's deploy (`functions:wordKept`).
 - 2026-12-19 — Sign Morning Prime: "Commit to today" with a signature pad (web `index.html`; Ledger Native
   `core/signature.ts`, `ui/Signature.tsx`, `app/prime.tsx`, Today's Prime card).
 - 2026-12-17 — Ledger Native Home Screen widgets: Today, Flow, Focus with ticking (`app/src/widgets/home.ios.tsx`,
