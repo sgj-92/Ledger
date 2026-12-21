@@ -11,7 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const fnDir = path.join(__dirname, '../../functions');
 const admin = require(path.join(fnDir, 'node_modules/firebase-admin'));
-const { createAccountable, sign, mealId, diaryAdditions } = require(path.join(fnDir, 'accountable.js'));
+const { createAccountable, sign, mealId, diaryAdditions, foodPlanOf } = require(path.join(fnDir, 'accountable.js'));
 
 admin.initializeApp({ projectId: 'demo-ledger' });
 const db = admin.firestore();
@@ -81,9 +81,10 @@ const day = (over) => Object.assign({
     'two cardio sessions stay two: the run leads, the walk is kept with its ref', cardio);
   check(plan.trainingDetails.yoga.notes === 'mine' && plan.morningPrime && plan.morningPrime.completedAt, 'nothing else on the day is touched (yoga\'s notes, Morning Prime)');
   const lunch = plan.meals.find((m) => m.ref === 'acc:meal:2026-11-24:lunch');
-  check(plan.meals[0].ref === 'acc:meal:2026-11-24:breakfast' && lunch && lunch.time === '13:00' && lunch.kcal === 620 && lunch.source === 'accountable' && lunch.id === mealId(lunch.ref)
+  check(plan.meals.filter((m) => m.source === 'accountable')[0].ref === 'acc:meal:2026-11-24:breakfast' && lunch && lunch.time === '13:00' && lunch.kcal === 620 && lunch.source === 'accountable' && lunch.id === mealId(lunch.ref)
     && /Chicken breast 180 g/.test(lunch.text) && lunch.foods.length === 2 && !('planned' in lunch), 'meals: aCcountable\'s, in time order, with time, kcal and foods (not its bookkeeping)', plan.meals);
-  check(plan.meals.some((m) => m.text === 'Porridge' && m.completed) && !plan.meals.some((m) => m.text === 'Something'), 'Ledger\'s ticked meal stays; its unticked one gives way');
+  check(plan.meals[0].text === 'Porridge' && plan.meals[0].completed && plan.meals[1].text === 'Something' && plan.meals[1].id === 'm2',
+    'Ledger\'s own Food Plan lines all stay, ticked or not, first and in their order (2026-12-21)', plan.meals.map((m) => m.text));
   check(plan.meals.find((m) => m.ref === 'acc:meal:2026-11-24:breakfast').completed === true && !lunch.completed, 'done comes across: breakfast done, lunch not');
   check(!!plan.syncedFromAccountableAt, 'the plan is marked as from aCcountable');
   const nut = await get('ledger_sessions/n1');
@@ -239,6 +240,84 @@ const day = (over) => Object.assign({
     'the retry sends it once aCcountable takes it, and stops', rp);
   sent.length = 0;
   check((await acc().retryPending()).tried === 0 && !sent.length, 'nothing waiting: nothing sent');
+
+  // ---- the Food Plan (2026-12-21): Ledger's own lines out, aCcountable's meals merged onto them ----
+  const DF = '2026-12-21';
+  const fpPlan = { date: DF, restDay: false, trainingTypes: [], meals: [
+    { id: 'l1', text: '08:00 Breakfast: 3 eggs, 2 slices sourdough, coffee', completed: false },
+    'Lunch: chicken wrap',
+    { id: 'l3', text: '19:00 Dinner: salmon, rice', completed: true, completedAt: '2026-12-21T19:30:00Z', nutritionEntryId: 'nF' },
+    { id: 'acc_x', ref: 'acc:meal:old', source: 'accountable', text: 'Meal 9', time: '21:00', completed: false },
+    { id: 'l5', text: '', completed: false }
+  ] };
+  const fp = foodPlanOf(fpPlan, DF);
+  check(JSON.stringify(fp) === JSON.stringify([
+    { id: 'l1', text: '08:00 Breakfast: 3 eggs, 2 slices sourdough, coffee', time: '08:00', done: false },
+    { id: DF + '_m1', text: 'Lunch: chicken wrap', time: null, done: false },
+    { id: 'l3', text: '19:00 Dinner: salmon, rice', time: '19:00', done: true }
+  ]), 'foodPlan: Ledger\'s own lines in plan order, a plain line with the apps\' id, time from the text; aCcountable\'s meals and empty lines left out', fp);
+  check(JSON.stringify(createAccountable({ db: null }).outboundOf(DF, { date: DF, meals: [] }, []).foodPlan) === '[]', 'an empty Food Plan still goes, as []');
+  check(foodPlanOf({ meals: Array.from({ length: 30 }, (_, i) => 'Meal ' + i) }, DF).length === 20, 'at most 20 lines');
+  await db.doc('ledger_plans/' + DF).set(fpPlan);
+  await db.doc('ledger_sync/accountable-' + DF).set({ outHash: 'x' });
+  NOW = new Date('2026-12-21T09:00:00Z');
+  const fpDay = (meals) => ({ v: 1, origin: 'accountable', date: DF, training: [], meals });
+  const egg = { ref: 'acc:meal:2026-12-21:l1', planLineId: 'l1', name: 'Breakfast', time: '08:00', tag: null, kcal: 520, done: false,
+    foods: [{ name: 'Eggs', amount: '3', kcal: 216 }, { name: 'Sourdough', amount: '2 slices', kcal: 260 }, { name: 'Coffee', amount: null, kcal: 5 }] };
+  const din = { ref: 'acc:meal:2026-12-21:l3', planLineId: 'l3', name: 'Dinner', time: '19:00', tag: null, kcal: 700, done: false, foods: [{ name: 'Salmon', amount: '150 g', kcal: 300 }] };
+  const gone = { ref: 'acc:meal:2026-12-21:deleted', planLineId: 'l-deleted', name: 'Snack', time: '16:00', kcal: 150, done: false, foods: [] };
+  const fr = await acc().applyDay(fpDay([egg, din, gone]));
+  let pf = await get('ledger_plans/' + DF);
+  const l1 = pf.meals.find((m) => m.id === 'l1');
+  check(fr.status === 200 && l1 && l1.text === '08:00 Breakfast: 3 eggs, 2 slices sourdough, coffee' && l1.ref === egg.ref && l1.kcal === 520 && l1.foods.length === 3
+    && l1.accLinked === true && !l1.source && l1.completed === false, 'a meal made from a line is merged onto it: its id and words stay, ref, kcal and foods are added', l1);
+  check(pf.meals.filter((m) => m.ref === egg.ref).length === 1, 'merged, not added beside it');
+  check(pf.meals.some((m) => m.id === DF + '_m1' && m.text === 'Lunch: chicken wrap') && pf.meals.some((m) => m.id === 'l5'),
+    'own lines aCcountable sent nothing for are kept, unticked included', pf.meals.map((m) => m.id));
+  check(!pf.meals.some((m) => m.ref === 'acc:meal:old'), 'an aCcountable meal it no longer sends goes');
+  check(!pf.meals.some((m) => m.ref === gone.ref), 'a meal from a line since deleted isn\'t added');
+  check(JSON.stringify(pf.meals.map((m) => m.id)) === JSON.stringify(['l1', DF + '_m1', 'l3', 'l5']), 'own lines keep their order', pf.meals.map((m) => m.id));
+  const l3 = pf.meals.find((m) => m.id === 'l3');
+  check(l3.ref === din.ref && l3.completed === true && l3.loggedInLedger === true && l3.nutritionEntryId === 'nF',
+    'a line ticked before it was merged is marked as logged in Ledger (its food is in the diary already)', l3);
+  const outF = createAccountable({ db: null }).outboundOf(DF, pf, []);
+  check(outF.foodPlan.length === 4 - 1 && outF.foodPlan.some((x) => x.id === 'l1' && x.text === l1.text), 'merged lines stay in foodPlan', outF.foodPlan);
+  check(outF.mealsDone.indexOf(din.ref) === -1, 'mealsDone leaves out a merged line Ledger logged itself: no double log', outF.mealsDone);
+  sent.length = 0;
+  check((await acc().pushDay(DF)).skipped === 'unchanged' && !sent.length, 'merging sends nothing back');
+  // ticking the merged line in Ledger: its ref goes in mealsDone (the app writes no diary for it)
+  pf.meals = pf.meals.map((m) => (m.id === 'l1' ? Object.assign({}, m, { completed: true, completedAt: '2026-12-21T08:20:00Z' }) : m));
+  await db.doc('ledger_plans/' + DF).set(pf);
+  const tk = await acc().pushDay(DF);
+  const tkBody = sent.length ? JSON.parse(sent[0].body) : {};
+  check(tk.sent === true && JSON.stringify(tkBody.mealsDone) === JSON.stringify([egg.ref]) && tkBody.foodPlan.find((x) => x.id === 'l1').done === true,
+    'ticking a merged line sends its ref in mealsDone', tkBody);
+  // the same meals again: nothing changes
+  NOW = new Date('2026-12-21T09:05:00Z');
+  const fr2 = await acc().applyDay(fpDay([Object.assign({}, egg, { done: true }), din]));
+  check(!fr2.body.changed.meals, 'the same merged meals again change nothing', fr2.body);
+  // editing a line's words: the trigger's view changes, and it goes
+  const view = (p) => { const o = createAccountable({ db: null }).outboundOf(DF, p, []); return JSON.stringify([o.training, o.mealsDone, o.foodPlan]); };
+  pf = await get('ledger_plans/' + DF);
+  const edited = Object.assign({}, pf, { meals: pf.meals.map((m) => (m.id === DF + '_m1' ? Object.assign({}, m, { text: 'Lunch: chicken wrap, apple' }) : m)) });
+  check(view(pf) !== view(edited), 'editing the Food Plan changes what the plan trigger watches, so the day goes');
+  const added = Object.assign({}, pf, { meals: pf.meals.concat([{ id: 'l9', text: 'Snack: yoghurt' }]) });
+  check(view(pf) !== view(added), 'adding a line does too');
+  // a day with only a Food Plan goes; an empty one Ledger never spoke about doesn't
+  sent.length = 0;
+  const DO = '2026-12-22';
+  await db.doc('ledger_plans/' + DO).set({ date: DO, restDay: false, trainingTypes: [], meals: [{ id: 'q1', text: '08:00 Oats' }] });
+  const only = await acc().pushDay(DO);
+  check(only.sent === true && JSON.parse(sent[0].body).foodPlan[0].text === '08:00 Oats', 'a day with only a Food Plan is sent', only);
+  sent.length = 0;
+  await db.doc('ledger_plans/2026-12-23').set({ date: '2026-12-23', restDay: false, trainingTypes: [], meals: [] });
+  check((await acc().pushDay('2026-12-23')).skipped === 'empty' && !sent.length, 'an empty day still isn\'t');
+  // without planLineId (an older aCcountable), meals come in beside the lines, as before
+  const DP = '2026-12-24';
+  await db.doc('ledger_plans/' + DP).set({ date: DP, restDay: false, trainingTypes: [], meals: [{ id: 'z1', text: 'Mine', completed: false }] });
+  await acc().applyDay({ v: 1, origin: 'accountable', date: DP, training: [], meals: [{ ref: 'acc:meal:z', name: 'Meal 1', time: '08:00', kcal: 300, foods: [] }] });
+  const pp = await get('ledger_plans/' + DP);
+  check(pp.meals.length === 2 && pp.meals[0].id === 'z1' && pp.meals[1].source === 'accountable', 'without planLineId: aCcountable\'s meal beside Ledger\'s line, which stays', pp.meals);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

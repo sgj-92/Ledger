@@ -8801,7 +8801,12 @@
   }
   // a meal from aCcountable (2026-11-23): its time, what it is, its kcal
   function isAccMeal(m){ return !!(m && m.source === 'accountable' && m.ref); }
+  // one of Ledger's own Food Plan lines that aCcountable has made into a meal (2026-12-21,
+  // functions/accountable.js): his words stay, with its ref, kcal and foods; ticking it asks
+  // aCcountable to log those foods, so Ledger writes nothing into its own diary for it
+  function isLinkedMeal(m){ return !!(m && !isAccMeal(m) && m.ref); }
   function planMealLabel(m){
+    if (isLinkedMeal(m)) return (m.text || '') + (m.kcal != null ? ' \u00b7 ' + Math.round(m.kcal) + ' kcal' : '');
     if (!isAccMeal(m)) return m.text || '';
     return (m.time ? m.time + ' \u00b7 ' : '') + (m.text || '') + (m.kcal != null ? ' \u00b7 ' + Math.round(m.kcal) + ' kcal' : '');
   }
@@ -8831,7 +8836,9 @@
     if (idx === -1) return;
     var meal = meals[idx];
 
-    if (isAccMeal(meal)){
+    // a linked line ticked before it was linked went into the diary (loggedInLedger): unticking
+    // it takes it out of the diary, below, as for any of Ledger's own meals
+    if (isAccMeal(meal) || (isLinkedMeal(meal) && !(meal.completed && meal.loggedInLedger))){
       // aCcountable logs its foods when it hears (functions/accountable.js); the day's food
       // comes back from it, so Ledger writes nothing into its own diary
       meal.completed = !meal.completed;
@@ -8891,6 +8898,7 @@
       meal.completed = false;
       meal.completedAt = null;
       meal.nutritionEntryId = null;
+      delete meal.loggedInLedger;
     }
 
     var newPlan = Object.assign({}, plan);
@@ -33969,19 +33977,22 @@
     editingId = null;
 
     var inDiary = !!meal.nutritionEntryId;
-    // a meal from aCcountable is aCcountable's: shown, ticked here, changed there
-    var acc = isAccMeal(meal);
+    // a meal from aCcountable is aCcountable's: shown, ticked here, changed there. A Food Plan
+    // line aCcountable has made into a meal stays his to change, and shows its foods
+    var acc = isAccMeal(meal), linked = isLinkedMeal(meal);
     sheetEl.innerHTML =
       '<div class="sheet-handle"></div>' +
       sheetHead(UI_ICON.cutlery, acc ? 'Meal' : 'Planned meal', meal.completed ? 'Eaten' : 'Not eaten yet', '') +
       (acc
         ? '<div class="field"><div class="field-label-row"><label>Meal</label><span class="acc-from">from aCcountable</span></div>' +
             '<p class="acc-meal-head" id="accMealHead"></p><ul class="acc-diary" id="accMealFoods"></ul></div>'
-        : '<div class="field"><label for="f_plannedMeal">Meal</label><textarea id="f_plannedMeal" rows="2"></textarea></div>') +
+        : '<div class="field"><label for="f_plannedMeal">Meal</label><textarea id="f_plannedMeal" rows="2"></textarea></div>' +
+          (linked ? '<div class="field"><div class="field-label-row"><label>Foods</label><span class="acc-from">from aCcountable</span></div>' +
+            '<p class="acc-meal-head" id="accMealHead"></p><ul class="acc-diary" id="accMealFoods"></ul></div>' : '')) +
       '<div class="meal-status-row">' +
         '<span class="meal-status-ic">' + (meal.completed ? CHECK_SVG : UI_ICON.leaf) + '</span>' +
         '<span class="meal-status-text">' +
-          (acc
+          (acc || (linked && !meal.loggedInLedger)
             ? (meal.completed ? 'Eaten — logged in aCcountable' : 'Ticking it logs these foods in aCcountable')
             : meal.completed
             ? (inDiary ? 'Added to today\'s Nutrition diary' : 'Marked as eaten')
@@ -33992,12 +34003,13 @@
       (acc ? '' : '<button type="button" class="btn-quiet" id="mealSaveBtn">Save changes</button>' +
         '<button type="button" class="delete-btn" id="mealDeleteBtn">Delete meal</button>') +
       (inDiary ? '<p class="set-note pm-del-note">It stays in your food diary.</p>' : '');
-    if (acc){
+    if (acc || linked){
       // its name, time and foods are text from aCcountable, written as text
       document.getElementById('accMealHead').textContent = [meal.time, meal.name || meal.text, meal.kcal != null ? Math.round(meal.kcal) + ' kcal' : '', meal.tag === 'pre' ? 'before training' : meal.tag === 'post' ? 'after training' : ''].filter(Boolean).join(' \u00b7 ');
       var fl = document.getElementById('accMealFoods');
       (meal.foods || []).forEach(function(f){ var li = document.createElement('li'); li.textContent = f.name + (f.amount ? ' \u00b7 ' + f.amount : '') + (f.kcal != null ? ' \u00b7 ' + Math.round(f.kcal) + ' kcal' : ''); fl.appendChild(li); });
-    } else document.getElementById('f_plannedMeal').value = meal.text;     // user text, never markup
+    }
+    if (!acc) document.getElementById('f_plannedMeal').value = meal.text;     // user text, never markup
     backdrop.classList.add('open');
 
     document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);

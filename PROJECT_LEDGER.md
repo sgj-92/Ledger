@@ -762,6 +762,14 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-21 — The Food Plan syncs to aCcountable (Shaun, with the aCcountable session).** Ledger sends
+  `foodPlan` (its own Food Plan lines, matched ones included, `[]` when none); aCcountable parses each line
+  into a meal and returns it with `planLineId`, which Ledger merges onto that line (own text and id kept;
+  ref, kcal, foods added; `accLinked`). Ticking a matched line sends its ref in mealsDone only, with no
+  diary write; a line ticked before it was matched is `loggedInLedger` and kept out of mealsDone. Own
+  lines never give way to aCcountable's day-type meals. The editor stays one line per meal (Shaun).
+  aCcountable sets the day type from Ledger's training.
+
 - **2026-12-21 — Morning Prime asks "Ready?"; the sweep ticks only on purpose (Shaun).** Ledger Native's local
   Prime notification asks "Ready to start your Morning Prime?" with "Yes, start · N min" (sets Morning Prime
   as the Current Focus with that timer, so the Live Activity, widget and Mac follow; default 20, Settings →
@@ -3628,6 +3636,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Food Plan ↔ aCcountable: `foodPlan` out, `planLineId` merge in (`functions/accountable.js`, web, Ledger
+  Native `core/meals.ts`); awaiting Shaun's deploy (`functions:accountableSync,functions:onPlanForAccountable`).
 - 2026-12-21 — Prime "Ready?" notification with Yes / Not yet… (`core/primeAsk.ts`, `data/notify.ts`, `/prime-later`,
   Settings' Prime timer); Comms sweep ticks only with "Done with <channel>" (web and native).
 - 2026-12-19 — Word kept: signed-for vs done, Me → Progress card and history (web `index.html`; Ledger Native

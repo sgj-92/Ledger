@@ -8,8 +8,9 @@
 //     nutrition and weight records, only where something differs, and marked as from
 //     aCcountable.
 //   Ledger → aCcountable  (the triggers in index.js): when the day's plan changes
-//     (training, a meal ticked) or a weigh-in is logged, the whole day's training, the
-//     aCcountable meals ticked done and the weight are POSTed to its ledger-sync function.
+//     (training, a meal ticked, the Food Plan edited) or a weigh-in is logged, the whole day's
+//     training, the meals ticked done, the Food Plan and the weight are POSTed to its
+//     ledger-sync function.
 //
 // Both ways are signed: HMAC-SHA256 of "<timestamp>.<raw body>" with one shared secret
 // (ACCOUNTABLE_SYNC_SECRET here, LEDGER_SYNC_SECRET there), within five minutes.
@@ -26,6 +27,13 @@
 // Ledger doesn't also write it into its own diary. And (later that day) aCcountable's
 // carbLevel (fasting, low, normal or high) sets the day's Nutrition Plan on a day marked
 // "TBD by aCcountable" or left unset; a level Shaun chose in Ledger stands.
+//
+// The Food Plan (2026-12-21, Shaun: "so its easy to go from Plan to logging"): Ledger's own
+// meal lines go out as foodPlan, one line per meal ("08:00 Breakfast: 3 eggs, toast"), and
+// aCcountable turns each into a meal with its foods. A meal that comes back with planLineId is
+// merged onto that line (its id and Shaun's words stay; ref, kcal and foods are added), so
+// ticking it asks aCcountable to log exactly those foods. Ledger's plan wins: its own lines are
+// always kept, and aCcountable sends no day-type meals on a day that has them.
 
 const crypto = require('crypto');
 
@@ -48,6 +56,21 @@ const hash = (v) => crypto.createHash('sha256').update(stable(v)).digest('hex');
 const same = (a, b) => stable(a) === stable(b);
 // a meal's id in Ledger, from its ref: the same meal is always the same row
 const mealId = (ref) => 'acc_' + crypto.createHash('sha1').update(String(ref)).digest('hex').slice(0, 16);
+// the day's meals as the apps read them: a plain line gets the id they give it (index.html
+// normalizePlanMeal: '<date>_m<index>'), so a merge finds it
+function mealsOf(plan, date) {
+  return ((plan && plan.meals) || []).map((m, i) => {
+    if (typeof m === 'string') return { id: date + '_m' + i, text: m, completed: false };
+    return m && typeof m === 'object' ? Object.assign({}, m, { id: m.id || (date + '_m' + i) }) : null;
+  }).filter(Boolean);
+}
+const isAccMeal = (m) => !!(m && m.source === 'accountable' && m.ref);
+// Ledger's own Food Plan lines, merged ones included (a line that dropped out once merged would
+// read to aCcountable as deleted)
+function foodPlanOf(plan, date) {
+  return mealsOf(plan, date).filter((m) => !isAccMeal(m) && str(m.text, 300)).slice(0, 20)
+    .map((m) => ({ id: str(m.id, 60), text: str(m.text, 300), time: hhmm(m.text) || hhmm(m.time), done: !!m.completed }));
+}
 
 function sign(secret, ts, raw) {
   return 'sha256=' + crypto.createHmac('sha256', secret).update(String(ts) + '.' + raw).digest('hex');
@@ -98,9 +121,10 @@ function createAccountable(deps) {
         ss.slice(1).forEach((s) => training.push({ ref: s.ref, type: t, startTime: hhmm(s.startTime), durationMin: num(s.durationMin) }));
       });
     }
-    const mealsDone = (p.meals || []).filter((m) => m && typeof m === 'object' && m.ref && m.completed).map((m) => m.ref).sort();
+    // a merged line ticked before it had a ref was logged by Ledger already (loggedInLedger)
+    const mealsDone = (p.meals || []).filter((m) => m && typeof m === 'object' && m.ref && m.completed && !m.loggedInLedger).map((m) => m.ref).sort();
     const w = latestWeight(weights || []);
-    return { v: 1, origin: 'ledger', date, training, mealsDone, weightKg: w ? num(w.weightKg) : null };
+    return { v: 1, origin: 'ledger', date, training, mealsDone, weightKg: w ? num(w.weightKg) : null, foodPlan: foodPlanOf(p, date) };
   }
 
   // ---- aCcountable → Ledger ----
@@ -111,7 +135,7 @@ function createAccountable(deps) {
       .map((t) => ({ ref: str(t.ref, 120), type: t.type, title: str(t.title, 80) || null, startTime: hhmm(t.startTime), durationMin: num(t.durationMin) }));
     const meals = (Array.isArray(payload.meals) ? payload.meals : []).slice(0, 20).filter((m) => m && m.ref).map((m) => ({
       ref: str(m.ref, 120), name: str(m.name, 80) || 'Meal', time: hhmm(m.time), tag: m.tag === 'pre' || m.tag === 'post' ? m.tag : null,
-      kcal: num(m.kcal), done: !!m.done,
+      kcal: num(m.kcal), done: !!m.done, planLineId: str(m.planLineId, 60) || null,
       foods: (Array.isArray(m.foods) ? m.foods : []).slice(0, 40).map((f) => ({ name: str(f && f.name, 80), amount: str(f && f.amount, 40) || null, kcal: num(f && f.kcal), done: !!(f && f.done) })).filter((f) => f.name)
     }));
     const n = payload.nutrition && typeof payload.nutrition === 'object' ? payload.nutrition : null;
@@ -177,13 +201,39 @@ function createAccountable(deps) {
       }
     }
 
-    // meals: on a day aCcountable plans, its meals are the day's meals. Ledger's own meals
-    // that were ticked (they're in its diary) stay; the rest give way.
+    // meals: aCcountable's meals lead, but Ledger's own Food Plan lines are always kept. A meal
+    // made from one of them (planLineId, or a ref the line already carries) is merged onto it:
+    // the line keeps its id, Shaun's words and its tick, and gains ref, kcal and foods. The rest
+    // are aCcountable's meals, as before; one it no longer sends goes.
     if (d.meals.length) {
-      const old = (base.meals || []).map((m) => (typeof m === 'string' ? { text: m } : m));
+      const old = mealsOf(base, d.date);
+      const own = old.filter((m) => !isAccMeal(m));
       const byRef = {};
-      old.forEach((m) => { if (m.ref) byRef[m.ref] = m; });
-      const acc = d.meals.map((m) => {
+      old.forEach((m) => { if (isAccMeal(m)) byRef[m.ref] = m; });
+      const onto = {};
+      const accOnly = [];
+      d.meals.forEach((m) => {
+        const line = own.find((o) => (m.planLineId && o.id === m.planLineId) || (o.ref && o.ref === m.ref));
+        if (line && !onto[line.id]) onto[line.id] = m;
+        // made from a line Shaun has since deleted: gone with it, unless food was logged from it
+        else if (!line && m.planLineId && !m.done) return;
+        else accOnly.push(m);
+      });
+      const mine = own.map((o) => {
+        const m = onto[o.id];
+        if (!m) return o;
+        const done = !!o.completed || m.done;
+        // ticked in Ledger before it had a ref: its food is in Ledger's diary already
+        const logged = !!o.loggedInLedger || (!!o.completed && !o.ref);
+        const out = Object.assign({}, o, {
+          ref: m.ref, accLinked: true, name: m.name, time: m.time, tag: m.tag, kcal: m.kcal, foods: m.foods,
+          completed: done, completedAt: done ? (o.completedAt || now) : null
+        });
+        if (logged) out.loggedInLedger = true;
+        delete out.source;
+        return out;
+      });
+      const acc = accOnly.map((m) => {
         const was = byRef[m.ref] || {};
         const done = m.done || !!was.completed;
         return Object.assign({}, was, {
@@ -192,8 +242,7 @@ function createAccountable(deps) {
           completed: done, completedAt: done ? (was.completedAt || now) : null, nutritionEntryId: null
         });
       }).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
-      const mine = old.filter((m) => !m.ref && m.completed && m.text);
-      const meals = acc.concat(mine);
+      const meals = mine.concat(acc);
       if (!same(meals, old)) { next.meals = meals; changed.meals = true; }
     }
 
@@ -276,7 +325,7 @@ function createAccountable(deps) {
       if (x && x.ref && x.text && !added.some((y) => y.ref === x.ref)) added.push({ ref: x.ref, text: x.text });
     });
     if (!added.length && prev && prev.outHash === h) return { skipped: 'unchanged' };
-    if (!added.length && !prev && !out.training.length && !out.mealsDone.length && out.weightKg == null) return { skipped: 'empty' };
+    if (!added.length && !prev && !out.training.length && !out.mealsDone.length && out.weightKg == null && !out.foodPlan.length) return { skipped: 'empty' };
     if (added.length) out.diaryAdded = added.slice(0, 40);
     const raw = JSON.stringify(out);
     const ts = String(clock().getTime());
@@ -339,4 +388,4 @@ function diaryAdditions(before, after) {
 }
 function pick(o, keys) { const r = {}; keys.forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
-module.exports = { createAccountable, sign, hash, mealId, diaryAdditions };
+module.exports = { createAccountable, sign, hash, mealId, diaryAdditions, foodPlanOf };

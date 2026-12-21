@@ -1,9 +1,18 @@
 // The day's Food Plan (index.html openPlanMealsSheet, togglePlannedMeal): plan.meals, and a
 // meal ticked as eaten written into that day's food diary (the nutrition session), so the
-// plan becomes the record without typing it twice. A meal from aCcountable logs itself there.
+// plan becomes the record without typing it twice. A meal from aCcountable logs itself there,
+// and so does one of his own lines once aCcountable has made it into a meal (2026-12-21,
+// functions/accountable.js: it carries a ref, and its kcal and foods).
 import { lines } from './sweep';
 
-export interface Meal { id: string; text: string; completed: boolean; completedAt: string | null; nutritionEntryId: string | null; source?: string; ref?: string; time?: string; kcal?: number | null; [k: string]: unknown }
+export interface MealFood { name: string; amount?: string | null; kcal?: number | null }
+export interface Meal {
+  id: string; text: string; completed: boolean; completedAt: string | null; nutritionEntryId: string | null;
+  source?: string; ref?: string; time?: string; kcal?: number | null; foods?: MealFood[];
+  /** one of his lines ticked (into the diary) before aCcountable linked it: logged already */
+  loggedInLedger?: boolean;
+  [k: string]: unknown;
+}
 export interface Nutrition { id?: string; type: 'nutrition'; date: string; foodDiary?: string; planMealLines?: { mealId: string; text: string }[]; createdAt?: string; [k: string]: unknown }
 
 export function normalizeMeal(m: unknown, idx: number, dateStr: string): Meal {
@@ -15,9 +24,19 @@ export function planMeals(plan: { meals?: unknown[]; date?: string } | null, dat
   return plan && Array.isArray(plan.meals) ? plan.meals.map((m, i) => normalizeMeal(m, i, dateStr)) : [];
 }
 export const isAccMeal = (m: Meal) => !!(m && m.source === 'accountable' && m.ref);
+// one of his own Food Plan lines that aCcountable has made into a meal: his words, its foods
+// (index.html isLinkedMeal)
+export const isLinkedMeal = (m: Meal) => !!(m && !isAccMeal(m) && m.ref);
 export function mealLabel(m: Meal): string {
+  if (isLinkedMeal(m)) return (m.text || '') + (m.kcal != null ? ' · ' + Math.round(Number(m.kcal)) + ' kcal' : '');
   if (!isAccMeal(m)) return m.text || '';
   return (m.time ? m.time + ' · ' : '') + (m.text || '') + (m.kcal != null ? ' · ' + Math.round(Number(m.kcal)) + ' kcal' : '');
+}
+// the foods aCcountable worked out, as one quiet line ('Eggs 3 · Sourdough 2 slices')
+export function mealFoods(m: Meal): string {
+  if (!isAccMeal(m) && !isLinkedMeal(m)) return '';
+  return (Array.isArray(m.foods) ? m.foods : []).filter((f) => f && f.name)
+    .map((f) => String(f.name) + (f.amount ? ' ' + String(f.amount) : '')).join(' · ');
 }
 export function mealsSub(meals: Meal[]): string {
   const eaten = meals.filter((m) => m.completed).length;
@@ -39,7 +58,9 @@ export function toggleMeal(meals: Meal[], id: string, nutrition: Nutrition | nul
   const next = meals.map((m) => ({ ...m }));
   const meal = next.find((m) => m.id === id);
   if (!meal) return { meals, nutrition: null };
-  if (isAccMeal(meal)) {
+  // aCcountable logs it when it hears; a linked line ticked before it was linked went into the
+  // diary, so unticking that one takes it out, below
+  if (isAccMeal(meal) || (isLinkedMeal(meal) && !(meal.completed && meal.loggedInLedger))) {
     meal.completed = !meal.completed; meal.completedAt = meal.completed ? nowIso : null;
     return { meals: next, nutrition: null };
   }
@@ -73,5 +94,6 @@ export function toggleMeal(meals: Meal[], id: string, nutrition: Nutrition | nul
     }
   }
   meal.completed = false; meal.completedAt = null; meal.nutritionEntryId = null;
+  delete meal.loggedInLedger;
   return { meals: next, nutrition: out };
 }

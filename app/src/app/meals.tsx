@@ -10,7 +10,7 @@ import { useDayPlan, useDaySessions } from '../data/day';
 import { useStore } from '../data/store';
 import { Button, SheetHead, Tick } from '../ui/parts';
 import { C, R, S, T } from '../ui/theme';
-import { addMeals, editMeal, isAccMeal, Meal, mealLabel, mealsSub, Nutrition, planMeals, toggleMeal } from '../core/meals';
+import { addMeals, editMeal, isAccMeal, Meal, mealFoods, mealLabel, mealsSub, Nutrition, planMeals, toggleMeal } from '../core/meals';
 import { lines } from '../core/sweep';
 
 export default function Meals() {
@@ -65,6 +65,7 @@ export default function Meals() {
                     onPress={() => { setEditing(m.id); setEditText(m.text); }} accessibilityRole="button" accessibilityHint="Change or remove it"
                   >
                     <Text style={[T.body, m.completed && { color: C.text3, textDecorationLine: 'line-through' }]}>{mealLabel(m)}</Text>
+                    {mealFoods(m) ? <Text style={[T.meta, { marginTop: 2 }]} numberOfLines={2}>{mealFoods(m)}</Text> : null}
                   </Pressable>
                 )}
               </View>

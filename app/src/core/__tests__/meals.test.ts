@@ -1,4 +1,4 @@
-import { addMeals, editMeal, mealLabel, mealsSub, planMeals, toggleMeal } from '../meals';
+import { addMeals, editMeal, isLinkedMeal, mealFoods, mealLabel, mealsSub, planMeals, toggleMeal } from '../meals';
 import { laterPatch, primeLaterAction, primeLaterActionId, unskipDayPatch, undoLaterPatch } from '../prime';
 
 const D = '2026-12-14', NOW = '2026-12-14T08:00:00.000Z';
@@ -26,6 +26,42 @@ describe('the Food Plan', () => {
     const t2 = toggleMeal(t1.meals, 'a', existing, D, NOW);
     expect(t2.meals[0]).toMatchObject({ completed: false, nutritionEntryId: null });
     expect(t2.nutrition).toEqual({ ...existing, foodDiary: 'Coffee', planMealLines: [] });
+  });
+});
+
+describe('a Food Plan line aCcountable has made into a meal (2026-12-21)', () => {
+  const linked = { id: 'l1', text: '08:00 Breakfast: 3 eggs, toast', ref: 'acc:meal:l1', accLinked: true, kcal: 519.6,
+    foods: [{ name: 'Eggs', amount: '3', kcal: 216 }, { name: 'Toast', amount: null, kcal: 260 }] };
+  test('it shows his words, the kcal and its foods', () => {
+    const m = planMeals({ meals: [linked, { id: 'l2', text: 'Lunch' }] }, D);
+    expect(isLinkedMeal(m[0])).toBe(true);
+    expect(isLinkedMeal(m[1])).toBe(false);
+    expect(mealLabel(m[0])).toBe('08:00 Breakfast: 3 eggs, toast · 520 kcal');
+    expect(mealFoods(m[0])).toBe('Eggs 3 · Toast');
+    expect(mealFoods(m[1])).toBe('');
+  });
+  test('ticking it writes no diary (aCcountable logs it); unticking undoes only the tick', () => {
+    const meals = planMeals({ meals: [linked] }, D);
+    const t1 = toggleMeal(meals, 'l1', null, D, NOW, () => 'n1');
+    expect(t1.nutrition).toBeNull();
+    expect(t1.meals[0]).toMatchObject({ completed: true, completedAt: NOW, ref: 'acc:meal:l1', nutritionEntryId: null });
+    expect(t1.meals[0].foods).toHaveLength(2);
+    const t2 = toggleMeal(t1.meals, 'l1', null, D, NOW);
+    expect(t2.nutrition).toBeNull();
+    expect(t2.meals[0].completed).toBe(false);
+  });
+  test('one logged into the diary before it was linked comes out of the diary when unticked', () => {
+    const meals = planMeals({ meals: [{ ...linked, completed: true, nutritionEntryId: 'n1', loggedInLedger: true }] }, D);
+    const nut = { id: 'n1', type: 'nutrition' as const, date: D, foodDiary: 'Coffee\n08:00 Breakfast: 3 eggs, toast', planMealLines: [{ mealId: 'l1', text: '08:00 Breakfast: 3 eggs, toast' }] };
+    const t = toggleMeal(meals, 'l1', nut, D, NOW);
+    expect(t.nutrition).toEqual({ ...nut, foodDiary: 'Coffee', planMealLines: [] });
+    expect(t.meals[0].completed).toBe(false);
+    expect('loggedInLedger' in t.meals[0]).toBe(false);
+    expect(t.meals[0].ref).toBe('acc:meal:l1');
+  });
+  test('editing keeps its id and ref, so aCcountable reads it again', () => {
+    const m = editMeal(planMeals({ meals: [linked] }, D), 'l1', '08:00 Breakfast: 3 eggs, toast, coffee');
+    expect(m[0]).toMatchObject({ id: 'l1', ref: 'acc:meal:l1', text: '08:00 Breakfast: 3 eggs, toast, coffee' });
   });
 });
 

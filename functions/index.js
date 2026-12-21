@@ -434,7 +434,7 @@ exports.onAccountableRetryTick = onSchedule({ schedule: 'every 30 minutes', time
   if (out.tried) logger.info('accountable retry', out);
 });
 // only what aCcountable hears about: a plan write that changes none of it costs nothing
-const accountableView = (date, p) => { const o = createAccountable({ db: null }).outboundOf(date, p, []); return JSON.stringify([o.training, o.mealsDone]); };
+const accountableView = (date, p) => { const o = createAccountable({ db: null }).outboundOf(date, p, []); return JSON.stringify([o.training, o.mealsDone, o.foodPlan]); };
 async function accountablePush(dates) {
   const a = accountable();
   for (const d of dates) {

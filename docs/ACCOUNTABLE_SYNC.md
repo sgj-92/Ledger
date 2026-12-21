@@ -33,7 +33,8 @@ aCcountable's `docs/ledger-sync.md` is the contract. This page covers Ledger's h
   - A diary typed in Ledger before the first sync is kept in `foodDiaryLedger`.
 - **aCcountable's meals lead.** On a day aCcountable plans, its meals are the day's
   meals, in time order.
-  - Ledger's own meals that were already ticked stay; the rest give way.
+  - Ledger's own meals that were already ticked stay; the rest give way. *(Superseded
+    2026-12-21: Ledger's own Food Plan lines are always kept. See "The Food Plan" below.)*
   - Ticking an aCcountable meal sends it to aCcountable. Ledger doesn't also write it
     into its own diary, so nothing is counted twice.
   - The meal opens read-only, with its foods.
@@ -76,6 +77,45 @@ Food Shaun adds in Ledger goes to aCcountable as an entry.
     straight back with the food in its diary, which clears "sending".
   - This is an addition to the contract, still `v: 1`.
 
+### The Food Plan (Shaun, 2026-12-21)
+
+Shaun: "so its easy to go from Plan to logging." He plans meals in Ledger's Food Plan, one line
+per meal as before ("08:00 Breakfast: 3 eggs, 2 slices sourdough, coffee"). aCcountable turns
+each line into a meal with its foods. **Ledger's plan wins** over aCcountable's day-type meals;
+the day type still sets the calorie target. aCcountable sets the day type from the training
+Ledger already sends, unless he picked one himself that day.
+
+- **Out: `foodPlan`**, always sent, `[]` included (`[]` means no Ledger food plan that day; a
+  missing field means an older Ledger):
+  `"foodPlan": [{ "id": "l1", "text": "08:00 Breakfast: 3 eggs, …", "time": "08:00", "done": false }]`
+  - Ledger's own lines only: not `source: 'accountable'`, with text. Lines already merged (below)
+    are included, so a merge never reads as a deletion.
+  - In plan order, at most 20. Text is at most 300 characters.
+  - A plain string line has the apps' id, `<date>_m<index>`.
+  - `time` is a leading `HH:MM` in the text, else the line's own `time`.
+  - Editing, adding or removing a line changes the trigger's view, so the day goes.
+  - A day with only a Food Plan is sent. An empty day Ledger never spoke about still isn't.
+- **In: `planLineId`.** A meal aCcountable made from a line carries the line's id. Ledger merges it
+  **onto that line**:
+  - the line's id, its words and its tick stay;
+  - `ref`, `kcal`, `foods`, `name`, `time` and `tag` are added, with `accLinked: true`;
+  - a later meal with the same ref finds the line by its ref too.
+  - A meal whose `planLineId` matches no line (the line was deleted) is dropped, unless food
+    was logged from it.
+  - Meals without `planLineId` come in as aCcountable's meals, as before.
+  - Order: his lines in their order, then aCcountable's meals by time.
+- **Ticking a merged line** (it has a `ref`, and isn't `source: 'accountable'`) only sets
+  `completed`. Its ref goes in `mealsDone`, and aCcountable logs exactly those planned foods.
+  Ledger writes nothing into its own diary for it (`isLinkedMeal` on web, `core/meals.ts` in
+  Ledger Native).
+- **Already logged:** a line ticked in Ledger before it was merged is in Ledger's diary already
+  (through `planMealLines`). The merge marks it `loggedInLedger: true`, and it stays out of
+  `mealsDone`, so it isn't logged twice. Unticking it takes it out of the diary and clears the mark.
+- Merged lines show his words with "· 520 kcal", and the foods as a quiet line (Ledger Native) or
+  in the meal's sheet (web), where his words stay editable. Editing keeps the id and ref, so
+  aCcountable reads the line again.
+- An addition to the contract, still `v: 1`; aCcountable's side is in its `docs/ledger-sync.md`.
+
 ## How it works
 
 - **In:** `accountableSync` (HTTPS POST) checks the signature (below) over the raw body.
@@ -87,7 +127,8 @@ Food Shaun adds in Ledger goes to aCcountable as an entry.
 - **Out:** `onPlanForAccountable` (on `ledger_plans/<date>`) and `onWeightForAccountable`
   (on weight sessions) send Ledger's day.
   - The day contains every planned session with its ref (`acc:session:…`, or
-    `ledger:<date>:<type>` for Ledger's own), `mealsDone`, and the day's latest weigh-in.
+    `ledger:<date>:<type>` for Ledger's own), `mealsDone`, `foodPlan` and the day's latest
+    weigh-in.
   - A plan write that changes none of that sends nothing.
 - **No echo:** `ledger_sync/accountable-<date>` holds a hash of the last day said.
   - After an inbound day, the day it implies is hashed in the same batch, so the triggers
