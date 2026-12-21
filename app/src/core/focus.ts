@@ -9,7 +9,7 @@ import { clipText, hhmm, timeToMin } from './dates';
 export const FOCUS_TIMER_CHOICES = [10, 15, 25, 30, 45, 60, 90];
 export const FOCUS_BLOCK_LENGTHS = [30, 45, 60, 90, 120];
 
-export interface FocusTarget { type: 'action' | 'prime'; sourceId: string; childId?: string | null; title: string }
+export interface FocusTarget { type: 'action' | 'prime' | 'training' | 'sprint_item'; sourceId: string; childId?: string | null; title: string }
 
 export function focusForAction(c: Action): FocusTarget {
   return { type: 'action', sourceId: c.id, childId: null, title: c.title };

@@ -3636,6 +3636,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Ledger Native: a planned training session can be set as the current focus, with a timer (Live Activity).
 - 2026-12-21 — Signing fixes: Ledger Native signs on a full-screen page (the sheet moved under the pen), and strokes are
   stored as strings on both apps (nested arrays crashed the save).
 - 2026-12-21 — Food Plan ↔ aCcountable: `foodPlan` out, `planLineId` merge in (`functions/accountable.js`, web, Ledger

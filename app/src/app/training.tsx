@@ -12,7 +12,11 @@ import { useDayPlan, useDaySessions } from '../data/day';
 import { Button, Chip, SheetHead } from '../ui/parts';
 import { TimePicker } from '../ui/Pickers';
 import { C, R, S, T } from '../ui/theme';
-import { TYPE_LABEL } from '../core/flow';
+import { TRAINING_TYPES, TYPE_LABEL } from '../core/flow';
+import { focusActive, FOCUS_TIMER_CHOICES } from '../core/focus';
+import { focusForTraining } from '../core/focusTimer';
+import { fmtDuration } from '../core/dates';
+import { askNotifyPermission } from '../data/notify';
 import {
   completedDetails, DEFAULT_CARDIO_TYPES, DEFAULT_EXERCISES, DISTANCE_UNITS, DURATION_HINT, fieldsOf, formOf, newExercises,
   PADEL_TYPES, plannedPatch, removedPatch, TrainingForm,
@@ -23,7 +27,7 @@ const nowHm = () => { const d = new Date(); return ('0' + d.getHours()).slice(-2
 
 export default function Training() {
   const p = useLocalSearchParams<{ type: string; date?: string; mode?: string; id?: string }>();
-  const { today, presets, say } = useStore();
+  const { today, presets, say, focus, setFocus } = useStore();
   const type = String(p.type || 'padel');
   const date = String(p.date || today);
   const { plan, have } = useDayPlan(date);
@@ -56,6 +60,19 @@ export default function Training() {
   const label = TYPE_LABEL[type] || 'Training';
   const sub = planning ? 'Planning' : done || session ? 'Recorded' : entry.inProgress ? 'In progress' : planned ? 'From plan' : undefined;
   const canLog = date <= today;
+  // today's planned session can be the current focus, so it shows in the Live Activity and the
+  // Focus widget (as index.html's trainFocusBtn; here with a timer, as an Action's sheet has)
+  const canFocus = !planning && !session && !done && planned && date === today && TRAINING_TYPES.includes(type);
+  const curFocus = focusActive(focus);
+  const focused = !!curFocus && curFocus.type === 'training' && curFocus.sourceId === type && !curFocus.childId;
+  async function focusOn(min: number | null) {
+    if (min) askNotifyPermission();
+    try {
+      await setFocus(focusForTraining(type, null), min);
+      router.back();
+      router.push('/focus');
+    } catch { say('Couldn’t set the focus. Try again.'); }
+  }
 
   function fields() {
     const out = fieldsOf(type, newCardio != null && newCardio.trim() ? { ...form, cardioType: newCardio.trim() } : form, knownEx.map((e) => e.name));
@@ -277,6 +294,24 @@ export default function Training() {
           <>
             <Button title={session ? 'Save' : 'Log activity'} onPress={() => log(false)} disabled={!canLog} style={{ marginTop: S[7] }} />
             {!done && !session && planned ? <Button title={canLog ? 'Save and finish later' : 'Save to plan'} kind="quiet" onPress={canLog ? later : savePlan} style={{ marginTop: S[3] }} /> : null}
+            {canFocus ? (
+              focused ? (
+                <Button title="Current focus ✓ · Clear" kind="link" onPress={() => { setFocus(null).catch(() => say('Couldn’t clear the focus. Try again.')); }} style={{ marginTop: S[4] }} />
+              ) : (
+                <View style={s.focusBox}>
+                  <Text style={[T.body, { marginBottom: S[3] }]}>Set as current focus</Text>
+                  <View style={s.focusChips}>
+                    <Chip title="No timer" on={false} onPress={() => focusOn(null)} />
+                    {(() => {
+                      const planMin = Number(form.durationMin) || 0;
+                      const list = FOCUS_TIMER_CHOICES.slice(0, 6);
+                      const mins = planMin > 0 && planMin <= 240 && !list.includes(planMin) ? [planMin, ...list.slice(0, 5)] : list;
+                      return mins.map((m) => <Chip key={m} title={fmtDuration(m)} on={false} onPress={() => focusOn(m)} />);
+                    })()}
+                  </View>
+                </View>
+              )
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -286,6 +321,8 @@ export default function Training() {
 
 const s = StyleSheet.create({
   wrap: { padding: S[5], paddingBottom: S[8] },
+  focusBox: { marginTop: S[6] },
+  focusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: S[2] },
   label: { ...T.label, marginTop: S[6], marginBottom: S[2] } as object,
   input: {
     backgroundColor: C.surface2, borderRadius: R.md, color: C.text, fontSize: 16, paddingHorizontal: S[4], paddingVertical: 12,
