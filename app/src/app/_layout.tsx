@@ -90,6 +90,8 @@ export default function Layout() {
             <Stack.Screen name="appearance" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="settings" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.92], contentStyle: { backgroundColor: C.surface } }} />
             <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', contentStyle: { backgroundColor: C.bg } }} />
+            {/* signing Morning Prime: full screen and not swipeable, so a stroke is never taken by a sheet */}
+            <Stack.Screen name="sign" options={{ presentation: 'fullScreenModal', gestureEnabled: false, contentStyle: { backgroundColor: C.bg } }} />
           </Stack>
         </MeProvider>
         </HomeProvider>

@@ -19,7 +19,7 @@ import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
 import { commitLines, primeNeedsSignature, primeSignatureOf, sigCommitList, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
 import { plannedTrainingTypes, TYPE_LABEL } from '../core/flow';
 import { sortByOrderHint } from '../core/actions';
-import { SignatureMark, SignaturePad } from '../ui/Signature';
+import { openSignPage, SignatureMark, SignaturePreview } from '../ui/Signature';
 
 export default function Prime() {
   const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say, toggle } = useStore();
@@ -34,7 +34,6 @@ export default function Prime() {
   // the signature (core/signature.ts): what's drawn now, "Sign with a tap", a finger on the pad
   const [ink, setInk] = useState<number[][]>([]);
   const [tapSigned, setTapSigned] = useState(false);
-  const [drawing, setDrawing] = useState(false);
   const [resign, setResign] = useState(false);
   const navigation = useNavigation();
   const rec = (plan && plan.morningPrime) || {};
@@ -60,10 +59,10 @@ export default function Prime() {
     open: commitActs.map((c) => c.title),
     training: commitTraining.map((x) => x.label),
   });
-  // while drawing, or with ink not yet saved, a swipe mustn't dismiss the sheet
+  // with ink not yet saved, a swipe mustn't dismiss the sheet (signing itself is on app/sign.tsx)
   useEffect(() => {
-    navigation.setOptions({ gestureEnabled: !(drawing || ink.length > 0) });
-  }, [navigation, drawing, ink.length]);
+    navigation.setOptions({ gestureEnabled: ink.length === 0 });
+  }, [navigation, ink.length]);
   const primeFocused = !!(focus && focus.status === 'active' && focus.type === 'prime' && focus.sourceId === today);
 
   function open(x: ItemState) {
@@ -126,7 +125,7 @@ export default function Prime() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled" scrollEnabled={!drawing}>
+      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title="Morning Prime"
           sub={st.skippedDay ? 'Skipped today' : st.completedAt ? 'Complete' : remaining ? remaining + ' still to go' : 'Every step resolved — save to complete'}
@@ -216,7 +215,12 @@ export default function Prime() {
                     <Pressable accessibilityRole="button" onPress={() => setTapSigned(false)} hitSlop={8}><Text style={{ color: C.gold, fontWeight: '600' }}>Undo</Text></Pressable>
                   </View>
                 ) : (
-                  <SignaturePad strokes={ink} onChange={setInk} onDrawing={setDrawing} onTapSign={() => { setInk([]); setTapSigned(true); }} />
+                  <SignaturePreview
+                    strokes={ink}
+                    onOpen={() => openSignPage(md.on ? 'I commit to today’s minimum.' : 'I commit to today’s plan.', (strokes) => { setInk(strokes); setTapSigned(false); })}
+                    onClear={() => setInk([])}
+                    onTapSign={() => { setInk([]); setTapSigned(true); }}
+                  />
                 )}
               </>
             )}
