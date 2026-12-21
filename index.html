@@ -5158,6 +5158,10 @@
   .sw-chan-ok svg { width: 100%; height: 100%; }
   .sw-hint { margin: 0 0 6px; font-size: 12.5px; color: var(--text-3); }
   .sw-add { margin: 0 0 var(--sp-4); }
+  .sw-chan-done:empty { display: none; }
+  .sw-chan-done { display: flex; align-items: center; gap: var(--sp-3); margin: calc(-1 * var(--sp-2)) 0 var(--sp-4); min-height: 44px; }
+  .sw-chan-done-btn { margin: 0; }
+  .sw-chan-done-t { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 14px; }
   .sw-sheet-list { margin-bottom: var(--sp-4); }
   /* Comms: Replies at the top, a card of its own above the conversations */
   .swc { margin: 0 0 var(--sp-3); padding: 2px 13px 6px; border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--surface); }
@@ -14425,6 +14429,7 @@
       '<p class="sw-hint" id="swHint"></p>' +
       '<div class="hl-add sw-add"><textarea id="swText" rows="1" maxlength="4000" enterkeyhint="next" aria-label="Who needs a reply"></textarea>' +
         '<button type="button" class="rq-send" id="swAddBtn" disabled>Add</button></div>' +
+      '<div class="sw-chan-done" id="swChanDone"></div>' +
       '<div class="sw-list sw-sheet-list" id="swList"></div>' +
       '<button type="button" class="btn-primary" id="swDone">Done sweeping</button>' +
       '<button type="button" class="btn-quiet" id="swEdit">Edit channels</button>';
@@ -14449,14 +14454,34 @@
         b.querySelector('.sw-chan-t').textContent = ch;
         if (per[ch]){ var n = document.createElement('span'); n.className = 'sw-chan-n'; n.textContent = String(per[ch]); b.appendChild(n); }
         b.addEventListener('click', function(){
-          // choosing a channel means you're going through it: it counts as checked
+          // choosing a channel only selects it (Shaun, 2026-12-21: a tap by accident ticked it);
+          // "Done with <channel>" below is the one thing that ticks it
           st.channel = st.channel === ch ? null : ch;
-          if (st.channel && !done) sweepChannelChecked(dateStr, ch, true);
           paint(); ta.focus();
         });
         chansEl.appendChild(b);
       });
       hint.textContent = st.channel ? 'Writing for ' + st.channel + ' \u2014 a name, then return' : 'Choose a channel, then write the names \u2014 or \u201cName \u2014 channel\u201d';
+      // the selected channel's tick: only this button ticks it, and it toggles
+      var chDone = document.getElementById('swChanDone');
+      chDone.innerHTML = '';
+      if (st.channel){
+        var isDone = checked.indexOf(st.channel) > -1, selCh = st.channel;
+        if (isDone){
+          var lab = document.createElement('span'); lab.className = 'sw-chan-done-t';
+          lab.innerHTML = '<span class="sw-chan-ok" aria-hidden="true">' + CHECK_SVG + '</span><span></span>';
+          lab.lastChild.textContent = 'Done with ' + selCh;
+          var undo = document.createElement('button'); undo.type = 'button'; undo.className = 'btn-link sw-chan-undo';
+          undo.textContent = 'Undo'; undo.setAttribute('aria-label', 'Undo done with ' + selCh);
+          undo.addEventListener('click', function(){ sweepChannelChecked(dateStr, selCh, false); });
+          chDone.appendChild(lab); chDone.appendChild(undo);
+        } else {
+          var db = document.createElement('button'); db.type = 'button'; db.className = 'dpa-add-btn quiet sw-chan-done-btn';
+          db.textContent = 'Done with ' + selCh;
+          db.addEventListener('click', function(){ sweepChannelChecked(dateStr, selCh, true); });
+          chDone.appendChild(db);
+        }
+      }
       ta.placeholder = st.channel ? 'Name' : 'James \u2014 Email';
       sweepListInto(listEl, dateStr, '');
       if (c.list.length){
@@ -28814,7 +28839,9 @@
       document.getElementById('rmBack').addEventListener('click', function(){ if (back) openSettingsSheet(); else closeSheet(); });
       document.getElementById('rmSave').addEventListener('click', async function(){
         var keep = items.filter(function(x){ return x.kind !== 'custom' || (x.text || '').trim(); }).map(function(x){
-          var o = { id: x.id, kind: x.kind, time: hhmm(x.time) || '09:00', days: x.days || [], on: x.on !== false };
+          // built on the stored item: a field this editor doesn't show (Ledger Native's Prime
+          // timer, timerMin) is kept
+          var o = Object.assign({}, x, { id: x.id, kind: x.kind, time: hhmm(x.time) || '09:00', days: x.days || [], on: x.on !== false });
           if (x.kind === 'custom') o.text = String(x.text).trim().slice(0, 120);
           return o;
         });

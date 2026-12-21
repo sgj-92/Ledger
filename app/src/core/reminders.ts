@@ -65,7 +65,8 @@ export const newCustomId = (rand: () => number = Math.random): string => 'c' + D
 // stored, with the device's timezone (saveRemindCfg)
 export function savedCfg(cfg: RemindersCfg | null, items: Reminder[], nudges: boolean, tz: string, nowIso: string): RemindersCfg {
   const keep = items.filter((x) => x.kind !== 'custom' || String(x.text || '').trim()).map((x) => {
-    const o: Reminder = { id: x.id, kind: x.kind, time: hhmm(x.time) || '09:00', days: x.days || [], on: x.on !== false };
+    // built on the item: a field this editor doesn't show (the Prime timer, timerMin) is kept
+    const o: Reminder = { ...x, id: x.id, kind: x.kind, time: hhmm(x.time) || '09:00', days: x.days || [], on: x.on !== false };
     if (x.kind === 'custom') o.text = String(x.text).trim().slice(0, 120);
     return o;
   });

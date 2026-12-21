@@ -1,6 +1,6 @@
 // The Comms sweep (index.html openSweepSheet): go through each channel and note who needs a
-// reply. Choosing a channel counts it as gone through; return adds the name and stays on the
-// channel; "Done sweeping" is Morning Prime's evidence. His channels are his own list. With
+// reply. Choosing a channel only selects it; "Done with <channel>" is the one thing that ticks it
+// (Shaun, 2026-12-21: a tap by accident ticked it); return adds the name and stays on the channel; "Done sweeping" is Morning Prime's evidence. His channels are his own list. With
 // Microsoft 365 connected, "Check Outlook & Teams" adds who's waiting there (names only).
 import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -40,8 +40,6 @@ export default function Sweep() {
   function pick(ch: string) {
     const next = channel === ch ? null : ch;
     setChannel(next);
-    // choosing a channel means you're going through it: it counts as checked
-    if (next && !checked.includes(ch)) sweepEdit(today, checkChannel(ch, true));
     input.current?.focus();
   }
   function done() {
@@ -102,6 +100,23 @@ export default function Sweep() {
           </Pressable>
         </View>
 
+        {channel ? (
+          checked.includes(channel) ? (
+            <View style={s.doneRow}>
+              <Check size={13} color={C.gold} />
+              <Text style={[T.body, { color: C.text2, flex: 1 }]}>{'Done with ' + channel}</Text>
+              <Pressable
+                onPress={() => { sweepEdit(today, checkChannel(channel, false)); }} hitSlop={10}
+                accessibilityRole="button" accessibilityLabel={'Undo done with ' + channel}
+              >
+                <Text style={{ color: C.gold, fontWeight: '600', fontSize: 15 }}>Undo</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Button title={'Done with ' + channel} kind="quiet" onPress={() => { sweepEdit(today, checkChannel(channel, true)); }} style={{ marginTop: S[3] }} />
+          )
+        ) : null}
+
         {c.list.length ? (
           <View style={s.secHead}>
             <Text style={T.h2}>To reply</Text>
@@ -133,5 +148,6 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', marginTop: S[3], backgroundColor: C.surface2, borderRadius: R.md,
     borderWidth: StyleSheet.hairlineWidth, borderColor: C.line2, paddingHorizontal: S[4],
   },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 44, marginTop: S[3] },
   secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: S[6] },
 });

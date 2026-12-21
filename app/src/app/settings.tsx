@@ -19,6 +19,7 @@ import { askNotifyPermission } from '../data/notify';
 import { Button, Check, Chip, SectionHead, SheetHead } from '../ui/parts';
 import { TimePicker } from '../ui/Pickers';
 import { daysLabel, PrimeReminder, primeReminderOf, WEEK_DAYS, withPrimeReminder } from '../core/primeReminder';
+import { PRIME_TIMER_CHOICES, primeTimerOf, withPrimeTimer } from '../core/primeAsk';
 import { PALETTES } from '../core/appearance';
 import { editableRoutine } from '../core/primeRoutine';
 import { remindSummary } from '../core/reminders';
@@ -339,6 +340,18 @@ function PrimeReminderSettings() {
           </View>
         </>
       ) : null}
+      <View style={[s.row, { marginTop: S[3] }]}>
+        <Text style={[T.body, { flex: 1 }]}>Prime timer</Text>
+        <Text style={s.val}>{primeTimerOf(cfg) + ' min'}</Text>
+      </View>
+      <View style={[s.days, { paddingHorizontal: S[4] }]} accessibilityRole="radiogroup" accessibilityLabel="Prime timer">
+        {PRIME_TIMER_CHOICES.map((m) => (
+          <Chip key={m} title={m + ' min'} on={primeTimerOf(cfg) === m} onPress={() => { if (loaded) fb.saveReminders(withPrimeTimer(cfg, m, tz, new Date().toISOString())); }} />
+        ))}
+      </View>
+      <Text style={[T.meta, { marginTop: S[3] }]}>
+        The notification asks “Ready to start your Morning Prime?”. Yes starts Prime as your focus with this timer, on the Lock Screen; Not yet asks when you can do it.
+      </Text>
       <Text style={[T.meta, { marginTop: S[3] }]}>
         A notification at this time, and Prime opens by itself when you open the app after it, until it’s done. It’s the same reminder as in Ledger’s Settings › Reminders, which also sends it to your other devices.
       </Text>

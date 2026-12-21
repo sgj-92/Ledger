@@ -4,6 +4,7 @@
 
 import * as Notifications from 'expo-notifications';
 import { FocusDoc } from '../core/types';
+import { PRIME_ASK_BODY, PRIME_ASK_TITLE, primeYesLabel } from '../core/primeAsk';
 
 const ID = 'ledger-focus-timer';
 let scheduledFor = '';
@@ -35,11 +36,32 @@ export async function syncFocusAlert(f: FocusDoc | null): Promise<void> {
   } catch { /* no permission: the open app still shows it */ }
 }
 
-// ---- Morning Prime's daily reminder (core/primeReminder.ts) ----
+// ---- Morning Prime's daily reminder (core/primeReminder.ts, core/primeAsk.ts) ----
 // One notification for each coming reminder day, up to two weeks ahead, rescheduled whenever
-// the reminder, the day or Prime's state changes, so today's goes once Prime is done.
+// the reminder, the day or Prime's state changes, so today's goes once Prime is done. It asks
+// "Ready to start your Morning Prime?" with two buttons (the category prime-ask): Yes, start
+// (Prime as the focus, with its timer) and Not yet… (when can you do it?). Both open the app.
 const PRIME = 'ledger-prime-';
+const SNOOZE = 'ledger-prime-snooze-';
+const CATEGORY = 'prime-ask';
+export const PRIME_YES = 'prime-yes';
+export const PRIME_LATER = 'prime-later';
 let primeKey = '';
+let categoryFor = 0;
+
+// the buttons; set again when the timer's length changes, as the label names it
+export async function setPrimeCategory(timerMin: number): Promise<void> {
+  if (categoryFor === timerMin) return;
+  categoryFor = timerMin;
+  try {
+    await Notifications.setNotificationCategoryAsync(CATEGORY, [
+      { identifier: PRIME_YES, buttonTitle: primeYesLabel(timerMin), options: { opensAppToForeground: true } },
+      { identifier: PRIME_LATER, buttonTitle: 'Not yet…', options: { opensAppToForeground: true } },
+    ]);
+  } catch { categoryFor = 0; }
+}
+
+const askContent = () => ({ title: PRIME_ASK_TITLE, body: PRIME_ASK_BODY, sound: true, categoryIdentifier: CATEGORY, data: { open: 'prime' } });
 
 export async function syncPrimeAlerts(times: Date[]): Promise<void> {
   const key = times.map((d) => d.getTime()).join(',');
@@ -47,21 +69,47 @@ export async function syncPrimeAlerts(times: Date[]): Promise<void> {
   primeKey = key;
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
-    await Promise.all(all.filter((n) => n.identifier.startsWith(PRIME)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+    await Promise.all(all.filter((n) => n.identifier.startsWith(PRIME) && !n.identifier.startsWith(SNOOZE)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
     for (const at of times) {
       await Notifications.scheduleNotificationAsync({
         identifier: PRIME + at.getTime(),
-        content: { title: 'Morning Prime', body: 'Set up the day: plan, move, and one line of intention.', sound: true, data: { open: 'prime' } },
+        content: askContent(),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
       });
     }
   } catch { primeKey = ''; /* no permission: Prime still opens itself in the app */ }
 }
 
-// the notification that opened the app, when it was Prime's: its id, once
-export function usePrimeTap(): string | null {
+// "Not yet…": the same question once, at the time he chose, replacing any earlier one
+export async function schedulePrimeSnooze(at: Date): Promise<boolean> {
+  try {
+    await cancelPrimeSnooze();
+    await Notifications.scheduleNotificationAsync({
+      identifier: SNOOZE + at.getTime(),
+      content: askContent(),
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+    });
+    return true;
+  } catch { return false; }
+}
+export async function cancelPrimeSnooze(): Promise<void> {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(all.filter((n) => n.identifier.startsWith(SNOOZE)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  } catch { /* nothing scheduled, or no permission */ }
+}
+
+export type PrimeResponse = { key: string; action: 'open' | 'yes' | 'later' };
+
+// the response that opened the app, when it was one of Prime's: a tap on it, or one of its
+// buttons; its key is used once (useLastNotificationResponse covers a cold start and coming back)
+export function usePrimeResponse(): PrimeResponse | null {
   const r = Notifications.useLastNotificationResponse();
-  if (!r || r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
+  if (!r) return null;
   const data = r.notification.request.content.data as { open?: string } | undefined;
-  return data && data.open === 'prime' ? r.notification.request.identifier + '@' + r.notification.date : null;
+  if (!data || data.open !== 'prime') return null;
+  const action = r.actionIdentifier === PRIME_YES ? 'yes' : r.actionIdentifier === PRIME_LATER ? 'later'
+    : r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER ? 'open' : null;
+  if (!action) return null;   // dismissed
+  return { key: r.notification.request.identifier + '@' + r.notification.date + '@' + action, action };
 }

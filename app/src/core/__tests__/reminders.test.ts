@@ -38,3 +38,8 @@ test('save: empty own reminders dropped, the web\'s shape, built on what is stor
   expect(out.items![6]).toEqual({ id: 'c2', kind: 'custom', time: '09:00', days: [], on: true, text: 'Call Mum' });
   expect(out.items![0]).toEqual({ id: 'prime', kind: 'prime', time: '07:30', days: [1, 2, 3, 4, 5], on: false });
 });
+
+test('savedCfg keeps fields the editor does not show (the Prime timer)', () => {
+  const out = savedCfg({ tz: 'X', items: [] }, [{ id: 'prime', kind: 'prime', time: '07:00', days: [], on: true, timerMin: 30 }], false, 'UTC', 'T');
+  expect(out.items).toEqual([{ id: 'prime', kind: 'prime', time: '07:00', days: [], on: true, timerMin: 30 }]);
+});

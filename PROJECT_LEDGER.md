@@ -762,6 +762,14 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-21 — Morning Prime asks "Ready?"; the sweep ticks only on purpose (Shaun).** Ledger Native's local
+  Prime notification asks "Ready to start your Morning Prime?" with "Yes, start · N min" (sets Morning Prime
+  as the Current Focus with that timer, so the Live Activity, widget and Mac follow; default 20, Settings →
+  Reminders, `timerMin` on the prime reminder item) and "Not yet…" (asks when: in N minutes or at a time,
+  then asks again). The server push to other devices is unchanged. Comms sweep (web and native): picking
+  a channel no longer ticks it; only "Done with <channel>" does. Both reminders editors now build on the
+  stored item (they dropped unknown fields).
+
 - **2026-12-19 — Word kept (Shaun).** "A brutally honest assessment" of signed commitments vs what was
   done: a Me → Progress card on web and Ledger Native, rolling 30 days, opening a full history.
   Signing now saves `primeSignature.commits` (everything listed, Prime's own steps excluded). Kept =
@@ -3620,6 +3628,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Prime "Ready?" notification with Yes / Not yet… (`core/primeAsk.ts`, `data/notify.ts`, `/prime-later`,
+  Settings' Prime timer); Comms sweep ticks only with "Done with <channel>" (web and native).
 - 2026-12-19 — Word kept: signed-for vs done, Me → Progress card and history (web `index.html`; Ledger Native
   `core/wordKept.ts`, `data/wordKept.ts`, `ui/me/WordKept.tsx`, `/word-kept`); server `functions/wordkept.js`,
   awaiting Shaun's deploy (`functions:wordKept`).
