@@ -25,8 +25,9 @@ import { calHiddenEvents, calShownEvents } from '../../core/hiddenEvents';
 import { Health } from '../../ui/Health';
 import { WindDownCard } from '../../ui/WindDownCard';
 import { DayUtils, ShareFoot } from '../../ui/DayUtils';
-import { SprintEntry, SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
-import { EverythingElse, MinimumBar } from '../../ui/Minimum';
+import { SprintHistory, SprintPanel, useSprints } from '../../ui/Sprint';
+import { EverythingElse, MinimumBar, useMinimumToggle } from '../../ui/Minimum';
+import { choose } from '../../ui/choose';
 import { isMinimumAction, minimumDayOn } from '../../core/minimum';
 import { primeSignatureOf, sigSignedLabel } from '../../core/signature';
 import { SignatureMark } from '../../ui/Signature';
@@ -84,6 +85,27 @@ export default function Today() {
   const sp = useSprints(today);
   // in Overview a sprint's thing already shows as the running sprint's Next, just below
   const sprintNow = !!cur && cur.type === 'sprint_item' && mode === 'overview' && !!sp.active && sp.active.id === cur.sourceId;
+  // Minimum day and Reset sprint live in the ⋯ menu (Shaun, 2026-12-21: "This is taking up too much
+  // of the screen real estate once it's finished and I'm onto getting through my day")
+  const minToggle = useMinimumToggle();
+  const openMenu = async () => {
+    const canSprint = sp.loaded && !sp.active;
+    const opts = ['Minimum day', ...(canSprint ? ['Reset sprint'] : []), 'Settings'];
+    const i = await choose('Today', opts, minToggle.on ? 0 : -1);
+    const pick = i < 0 ? '' : opts[i];
+    if (pick === 'Minimum day') minToggle.flip();
+    else if (pick === 'Reset sprint') router.push('/sprint');
+    else if (pick === 'Settings') router.push('/settings');
+  };
+  // once Prime is done (or skipped) for the day, it and the focus block fold into one slim row
+  const primeDone = !!prime.completedAt;
+  const fbShown = !!fb && fbPhase !== 'after';
+  const primeAt = (() => {
+    const d = new Date(String((primeSig && primeSig.signedAt) || prime.completedAt || ''));
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number) => (n < 10 ? '0' : '') + n;
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  })();
 
   const onTick = useCallback((c: Action) => {
     const wasDone = c.status === 'completed';
@@ -110,7 +132,7 @@ export default function Today() {
           <Pressable accessibilityRole="button" accessibilityLabel="Ask Claude" onPress={() => router.push('/ask')} hitSlop={8} style={s.iconBtn}>
             <Text style={{ color: C.gold, fontSize: 20, lineHeight: 22 }}>✦</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={8} style={s.iconBtn}>
+          <Pressable accessibilityRole="button" accessibilityLabel="More: Minimum day, Reset sprint, Settings" onPress={openMenu} hitSlop={8} style={s.iconBtn}>
             <Text style={{ color: C.text2, fontSize: 22, lineHeight: 22 }}>•••</Text>
           </Pressable>
         </View>
@@ -127,7 +149,6 @@ export default function Today() {
             </Pressable>
           ))}
         </View>
-        {!(minDay && mode === 'overview') ? <SprintEntry sp={sp} /> : null}
 
         {cur && !sprintNow ? (
           <Pressable accessibilityRole="button" accessibilityLabel={'Focus now: ' + (cur.title || '')} onPress={() => router.push('/focus')} style={({ pressed }) => [s.card, s.nowCard, pressed && s.pressed]}>
@@ -153,7 +174,7 @@ export default function Today() {
           <>
         <MinimumBar />
         {sp.active ? <SprintPanel s={sp.active} /> : null}
-{!minDay ? (
+{!minDay && !primeDone ? (
           <>
         {fb && fbPhase !== 'after' ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
@@ -165,27 +186,58 @@ export default function Today() {
 
           </>
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={'Morning Prime, ' + (prime.completedAt ? 'complete' : progressLabel(prime)) + (primeSig ? ', ' + sigSignedLabel(primeSig).toLowerCase() : '')}
-          onPress={() => router.push('/prime')}
-          style={({ pressed }) => [s.card, s.primeCard, pressed && s.pressed]}
-        >
-          <View style={[s.primeMark, prime.completedAt && !prime.skippedDay ? { backgroundColor: C.gold } : null]}>
-            <Text style={{ color: prime.completedAt && !prime.skippedDay ? C.ink : C.gold, fontSize: 15 }}>{prime.completedAt ? (prime.skippedDay ? '–' : '✓') : '☀︎'}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[T.body, { fontWeight: '600' }]}>Morning Prime</Text>
-            <Text style={T.meta}>{prime.skippedDay ? 'Skipped today' : prime.completedAt ? 'Complete' : minDay ? 'Minimum day · just the intention' : progressLabel(prime)}</Text>
-            {primeSig ? (
-              <View style={s.sigRow}>
-                <SignatureMark sig={primeSig} height={28} />
-                <Text style={T.meta}>{sigSignedLabel(primeSig)}</Text>
-              </View>
+        {primeDone ? (
+          <View style={[s.card, s.slim]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={prime.skippedDay ? 'Morning Prime, skipped today. Open it' : 'Morning Prime, complete' + (primeAt ? ' at ' + primeAt : '') + '. Open it'}
+              onPress={() => router.push('/prime')} hitSlop={6}
+              style={({ pressed }) => [s.slimPart, pressed && s.pressed]}
+            >
+              <Text style={[T.meta, { color: prime.skippedDay ? C.text3 : C.gold, fontWeight: '700' }]}>{prime.skippedDay ? '–' : '✓'}</Text>
+              <Text style={[T.meta, { color: C.text }]} numberOfLines={1}>{prime.skippedDay ? 'Prime skipped' : 'Prime' + (primeAt ? ' · ' + primeAt : '')}</Text>
+              {primeSig && !primeSig.typed && !(fbShown && !minDay) ? <SignatureMark sig={primeSig} height={16} /> : null}
+            </Pressable>
+            {fbShown && !minDay ? (
+              <>
+                <View style={s.slimSep} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={'Focus block ' + timeRangeLabel(fb!.time, fb!.durationMin) + ', ' + (fbAction ? fbAction.title : 'deep work') + (fbPhase === 'now' ? ', now' : '')}
+                  onPress={() => router.push('/focus-block')} hitSlop={6}
+                  style={({ pressed }) => [s.slimPart, { flex: 1 }, pressed && s.pressed]}
+                >
+                  <Text style={[T.meta, { color: fbPhase === 'now' ? C.gold : C.text2 }]}>◎</Text>
+                  <Text style={[T.meta, { color: C.text, flex: 1 }]} numberOfLines={1}>
+                    {(fbPhase === 'now' ? 'Focus now · ' + fmtDuration(focusBlockLeft(fb!, new Date(now))) + ' left' : 'Focus ' + fb!.time) + ' ' + (fbAction ? fbAction.title : 'Deep work')}
+                  </Text>
+                </Pressable>
+              </>
             ) : null}
           </View>
-          <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
-        </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Morning Prime, ' + (prime.completedAt ? 'complete' : progressLabel(prime)) + (primeSig ? ', ' + sigSignedLabel(primeSig).toLowerCase() : '')}
+            onPress={() => router.push('/prime')}
+            style={({ pressed }) => [s.card, s.primeCard, pressed && s.pressed]}
+          >
+            <View style={[s.primeMark, prime.completedAt && !prime.skippedDay ? { backgroundColor: C.gold } : null]}>
+              <Text style={{ color: prime.completedAt && !prime.skippedDay ? C.ink : C.gold, fontSize: 15 }}>{prime.completedAt ? (prime.skippedDay ? '–' : '✓') : '☀︎'}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[T.body, { fontWeight: '600' }]}>Morning Prime</Text>
+              <Text style={T.meta}>{prime.skippedDay ? 'Skipped today' : prime.completedAt ? 'Complete' : minDay ? 'Minimum day · just the intention' : progressLabel(prime)}</Text>
+              {primeSig ? (
+                <View style={s.sigRow}>
+                  <SignatureMark sig={primeSig} height={28} />
+                  <Text style={T.meta}>{sigSignedLabel(primeSig)}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
+          </Pressable>
+        )}
         {prime.intention.trim() ? <Text style={[T.why, { marginTop: S[3], fontSize: 16 }]}>{'“' + prime.intention.trim() + '”'}</Text> : null}
 
         {minDay ? (
@@ -204,7 +256,6 @@ export default function Today() {
               <Text style={{ color: C.gold, fontWeight: '600' }}>Change today’s minimum</Text>
             </Pressable>
             <EverythingElse count={restCount} open={elseOpen} onToggle={() => setElseOpen(!elseOpen)}>
-              <SprintEntry sp={sp} />
         {fb && fbPhase !== 'after' ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/focus-block')} style={({ pressed }) => [s.card, fbPhase === 'now' && s.nowCard, pressed && s.pressed]}>
             <Text style={T.label}>{'Focus block · ' + timeRangeLabel(fb.time, fb.durationMin)}</Text>
@@ -328,6 +379,9 @@ const s = StyleSheet.create({
   nowCard: { backgroundColor: C.surface3, borderColor: C.gold2 },
   pressed: { opacity: 0.8 },
   primeCard: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
+  slim: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingHorizontal: S[4], minHeight: 44 },
+  slimPart: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 44 },
+  slimSep: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: S[3], marginHorizontal: S[3], backgroundColor: C.line },
   sigRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginTop: 4 },
   primeMark: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.4, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   addBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },

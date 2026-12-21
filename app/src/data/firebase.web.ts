@@ -34,7 +34,9 @@ let plan: Plan | null = /empty/.test(q) ? null : {
     { id: 'w3', name: 'Accountant', channel: 'Email', done: true, doneAt: iso, at: iso },
   ], checked: ['WhatsApp Business'] }, meals: ['Oats', 'Chicken salad'], trainingTypes: ['padel'], trainingDetails: { padel: { activityTime: '18:00', durationMin: 90 } },
   focusBlock: /block/.test(q) ? { time: '09:30', durationMin: 90, actionId: 'a1', lockedAt: iso } : null,
-  morningPrime: { intention: 'Calm, then decisive.', checks: { move: { 'move-water': iso } } },
+  // ?primedone: Prime finished and signed, for Today's slim row
+  morningPrime: /primedone/.test(q) ? { intention: 'Calm, then decisive.', checks: { move: { 'move-water': iso } }, completedAt: iso } : { intention: 'Calm, then decisive.', checks: { move: { 'move-water': iso } } },
+  ...(/primedone/.test(q) ? { primeSignature: { v: 1, w: 320, h: 120, strokes: ['20,80,60,40,100,90,140,30,180,85,220,45'], signedAt: iso } } : {}),
 };
 let focus: FocusDoc | null = /focus/.test(q)
   ? { ownerUid: 'preview-owner', status: 'active', type: 'action', sourceId: 'a1', title: 'Send the Henderson proposal', setAt: iso, updatedAt: iso,

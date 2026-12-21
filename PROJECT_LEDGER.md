@@ -762,6 +762,11 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-21 — Ledger Native's Today top slims once Prime is done (Shaun).** After Morning Prime is complete or
+  skipped, its card and the Focus block card fold into one slim row ("✓ Prime · 11:46 | ◎ Focus 13:00 …"), each
+  half opening its own sheet. Minimum day and Reset sprint moved into Today's ⋯ menu (always); a one-line note
+  shows when Minimum day is on. Web unchanged.
+
 - **2026-12-21 — The Food Plan syncs to aCcountable (Shaun, with the aCcountable session).** Ledger sends
   `foodPlan` (its own Food Plan lines, matched ones included, `[]` when none); aCcountable parses each line
   into a meal and returns it with `planLineId`, which Ledger merges onto that line (own text and id kept;
@@ -3636,6 +3641,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Ledger Native: slim Today top after Prime; Minimum day and Reset sprint in the ⋯ menu.
 - 2026-12-21 — Ledger Native: a planned training session can be set as the current focus, with a timer (Live Activity).
 - 2026-12-21 — Signing fixes: Ledger Native signs on a full-screen page (the sheet moved under the pen), and strokes are
   stored as strings on both apps (nested arrays crashed the save).
