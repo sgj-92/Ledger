@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useStore } from '../data/store';
 import { SectionHead } from './parts';
 import { C, S, T } from './theme';
-import { TYPE_LABEL } from '../core/flow';
+import { TYPE_LABEL, strengthLabel } from '../core/flow';
 import { planMeals } from '../core/meals';
 import { nutritionShown } from '../core/training';
 
@@ -46,7 +46,7 @@ export function Health() {
       {types.map((t, i) => {
         const d = det[t] || {};
         const when = [String(d.activityTime || '').slice(0, 5), d.durationMin ? d.durationMin + ' min' : ''].filter(Boolean).join(' · ');
-        const v = [d.className ? 'Class · ' + String(d.className) : TYPE_LABEL[t], d.completed ? 'Recorded' : d.inProgress ? 'In progress' : when].filter(Boolean).join(' · ');
+        const v = [strengthLabel(d, t), d.completed ? 'Recorded' : d.inProgress ? 'In progress' : when].filter(Boolean).join(' · ');
         return line(i ? '' : 'Training', 't' + t, TYPE_LABEL[t], v, () => router.push({ pathname: '/training', params: { type: t } }), !!d.completed);
       })}
       {meals.length ? line('Food', 'meals', 'Food Plan', meals.length + ' planned' + (eaten ? ' · ' + eaten + ' eaten' : ''), () => router.push('/meals'), eaten > 0 && eaten === meals.length) : null}

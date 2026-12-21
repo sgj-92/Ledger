@@ -13,6 +13,13 @@ import { calEventDone } from './doneEvents';
 export const TRAINING_TYPES = ['padel', 'cardio', 'hiit', 'resistance', 'yoga'];
 export const TYPE_LABEL: Record<string, string> = { padel: 'Padel', resistance: 'Strength', cardio: 'Cardio', hiit: 'HIIT', yoga: 'Mobility' };
 
+export const cleanWorkoutType = (v: unknown): string => String(v == null ? '' : v).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+// a training entry's one-line title: a class, Strength by its type ("Strength · Upper body"), or the type
+export function strengthLabel(d: { className?: unknown; workoutType?: unknown } | null | undefined, type = 'resistance'): string {
+  if (d && d.className && String(d.className).trim()) return 'Class · ' + String(d.className);
+  if (type === 'resistance' && d && cleanWorkoutType(d.workoutType)) return TYPE_LABEL.resistance + ' · ' + cleanWorkoutType(d.workoutType);
+  return TYPE_LABEL[type] || 'Training';
+}
 export interface TrainingDetail { activityTime?: string | null; durationMin?: number | null; completed?: boolean; className?: string | null; [k: string]: unknown }
 
 export type FlowItem =
@@ -112,7 +119,7 @@ export function buildFlow(actions: Action[], plan: Plan | null, events: CalEvent
     const t = timeOf(it), dur = durOf(it);
     if (it.kind === 'action') return { kind: 'action', key: 'a:' + it.c.id, c: it.c, time: t, dur, done: doneOf(it) };
     const d = detail(plan, it.type);
-    return { kind: 'training', key: 't:' + it.type, type: it.type, title: d.className ? 'Class · ' + String(d.className) : TYPE_LABEL[it.type] || 'Training',
+    return { kind: 'training', key: 't:' + it.type, type: it.type, title: strengthLabel(d, it.type),
       time: t, dur, done: doneOf(it) };
   };
   const rows: FlowRow[] = [];

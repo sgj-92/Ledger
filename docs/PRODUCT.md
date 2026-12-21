@@ -197,6 +197,11 @@ Today is the centre of the product. Everything else supports it.
 - **Moving a timed thing** (2026-12-16). A timed Action or training that isn't done can be dragged,
   or moved with Move up / Move down, past the untimed things around it. It keeps its time and
   never passes another timed thing, so it never moves after an event.
+- **Strength by its type** (2026-12-21). The Strength form's "What you did" is Exercises, A class
+  or **Just the type**: Upper body, Lower body, Full body, Push, Pull, Legs, Core, or his own
+  ("Add your own", kept in `presets.strengthTypes`). One chosen is enough to log; it is stored as
+  `workoutType` on the session and the plan entry and reads "Strength · Upper body". The form no
+  longer asks for bodyweight; an older session's value stays on its record. Web and Ledger Native.
 - **Sign Morning Prime** (2026-12-19). Morning Prime ends with "Commit to today": "I commit to
   today's plan." (or "today's minimum"), the intention, the Actions still to do and the training,
   and a hand-drawn signature. Completing Prime needs it ("Finish the rest later" and skipping

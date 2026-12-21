@@ -235,6 +235,7 @@ export function sessionDetailText(s: Sess, all: Sess[] = []): string {
   if (s.type === 'resistance') {
     const bw = s.bodyweight ? ' · ' + str(s.bodyweight) + 'kg' : '';
     if (s.className) return 'Class: ' + str(s.className) + bw;
+    if (s.workoutType && str(s.workoutType).trim()) return str(s.workoutType).trim() + bw;
     const n = arr(s.exercises).length;
     return n ? n + ' exercise' + (n === 1 ? '' : 's') + bw : 'Session logged';
   }

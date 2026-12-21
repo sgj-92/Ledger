@@ -1,6 +1,7 @@
 import {
   completedDetails, exSetFields, exSummary, fieldsOf, formOf, healthSummary, newExercises, nutritionChoice, nutritionPlanValue,
-  planReadiness, plannedPatch, plannedSub, removedPatch, accOptionLabel,
+  planReadiness, plannedPatch, plannedSub, removedPatch, accOptionLabel, strengthLabel, strengthTypesOf, withStrengthType,
+  DEFAULT_STRENGTH_TYPES,
 } from '../training';
 import type { Plan } from '../types';
 
@@ -28,6 +29,30 @@ describe('training form', () => {
     const cls = fieldsOf('resistance', { ...f, asClass: true, className: '  Body   Pump ' });
     expect(cls).toMatchObject({ className: 'Body Pump', exercises: [] });
   });
+  test('Strength by its type alone: no exercises, no class, no bodyweight field', () => {
+    const f = formOf('resistance', { workoutType: 'Upper body', bodyweight: 88 });
+    expect(f).toMatchObject({ byType: true, asClass: false, workoutType: 'Upper body' });
+    expect('bodyweight' in f).toBe(false);
+    const out = fieldsOf('resistance', { ...f, exercises: [{ name: 'Row', unit: 'kg', list: [] }] });
+    expect(out).toMatchObject({ workoutType: 'Upper body', className: null, exercises: [] });
+    expect('bodyweight' in out).toBe(false);
+    // exercises mode clears the type; a class wins over it
+    expect(fieldsOf('resistance', { ...f, byType: false }).workoutType).toBeNull();
+    expect(formOf('resistance', { className: 'Spin', workoutType: 'Legs' }).byType).toBe(false);
+  });
+  test('the type list: his own, else the defaults; adding once', () => {
+    expect(strengthTypesOf(null)).toEqual(DEFAULT_STRENGTH_TYPES);
+    expect(strengthTypesOf({ strengthTypes: ['Arms', ' '] })).toEqual(['Arms']);
+    const l = ['Push', 'Pull'];
+    expect(withStrengthType(l, ' push ')).toBe(l);
+    expect(withStrengthType(l, ' Back  and biceps ')).toEqual(['Push', 'Pull', 'Back and biceps']);
+  });
+  test('the label: class, then type, then Strength', () => {
+    expect(strengthLabel({ workoutType: 'Upper body' })).toBe('Strength · Upper body');
+    expect(strengthLabel({ className: 'Pump', workoutType: 'Legs' })).toBe('Class · Pump');
+    expect(strengthLabel({})).toBe('Strength');
+    expect(plannedSub('resistance', { workoutType: 'Core', durationMin: 30 })).toContain('Core');
+  });
   test('set summaries', () => {
     expect(exSummary({ unit: 'kg', ...exSetFields([{ reps: 12, value: 20 }, { reps: 12, value: 20 }, { reps: 12, value: 20 }]) })).toBe('3×12 · 20 kg');
     expect(exSummary({ unit: 'kg', ...exSetFields([{ reps: 12, value: 20 }, { reps: 10, value: 22.5 }]) })).toBe('12 @ 20 · 10 @ 22.5 kg');
@@ -35,6 +60,12 @@ describe('training form', () => {
 });
 
 describe('the plan entry', () => {
+  test('Strength by type goes on the plan; a stored bodyweight survives a later save', () => {
+    const pl = { date: '2026-12-14', trainingTypes: ['resistance'], trainingDetails: { resistance: { bodyweight: 88 } } } as unknown as Plan;
+    const out = fieldsOf('resistance', { ...formOf('resistance', {}), byType: true, workoutType: 'Push' });
+    const p = plannedPatch(pl, 'resistance', out, true, T) as { trainingDetails: Record<string, Record<string, unknown>> };
+    expect(p.trainingDetails.resistance).toMatchObject({ workoutType: 'Push', className: null, exercises: [], bodyweight: 88 });
+  });
   const plan = { date: '2026-12-14', trainingTypes: ['padel'], trainingDetails: { padel: { activityTime: '18:00', syncSessions: [1] } } } as unknown as Plan;
   test('logging links the session and keeps the rest', () => {
     const d = completedDetails(plan, 'padel', 's1', T) as Record<string, Record<string, unknown>>;

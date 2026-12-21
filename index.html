@@ -453,6 +453,7 @@
   }
   .btn-primary svg, .save-btn svg { width: 17px; height: 17px; display: block; }
   .btn-primary:active, .save-btn:active { transform: scale(0.985); background: var(--gold-2); }
+  .btn-primary:disabled, .save-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
   .btn-secondary, .custom-log-btn {
     width: 100%; padding: 14px 18px; border-radius: 12px;
     border: 1px solid var(--line-2); background: var(--surface);
@@ -7293,6 +7294,14 @@
   }
   var DAY_RATING_LABEL = { good: 'On-track', neutral: 'Neutral', 'off-track': 'Off-track' };
   var DEFAULT_CARDIO_TYPES = ['Running','Cycling','Swimming','Rowing','Walking'];
+  // Strength logged by its type alone (2026-12-21, Shaun): these, and his own in presets.strengthTypes.
+  // A type never carries markup characters, so it is safe wherever a summary is built as HTML.
+  var DEFAULT_STRENGTH_TYPES = ['Upper body', 'Lower body', 'Full body', 'Push', 'Pull', 'Legs', 'Core'];
+  function cleanWorkoutType(v){ return String(v == null ? '' : v).replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+  function strengthTypesList(){
+    var own = Array.isArray(presets.strengthTypes) ? presets.strengthTypes.map(cleanWorkoutType).filter(function(x){ return !!x; }) : [];
+    return own.length ? own : DEFAULT_STRENGTH_TYPES.slice();
+  }
   var DEFAULT_EXERCISES = [
     {name:'Bench press', unit:'kg'}, {name:'Squat', unit:'kg'}, {name:'Deadlift', unit:'kg'},
     {name:'Overhead press', unit:'kg'}, {name:'Pull-up', unit:'reps'}, {name:'Plank', unit:'sec'}
@@ -8986,11 +8995,10 @@
     if (type === 'cardio'){ details.cardioType = raw.cardioType; details.distance = raw.distance; details.distanceUnit = raw.distanceUnit; }
     if (type === 'yoga'){ details.focus = raw.focus; }
     if (type === 'hiit'){ details.outline = raw.outline; }
-    if (type === 'resistance'){ details.exercises = raw.exercises; details.className = raw.className || null; }
+    if (type === 'resistance'){ details.exercises = raw.exercises; details.className = raw.className || null; details.workoutType = raw.workoutType || null; }
     if (later){
       details.inProgress = true;
       details.startedAt = details.startedAt || new Date().toISOString();
-      if (type === 'resistance') details.bodyweight = raw.bodyweight != null ? raw.bodyweight : null;
       if (type === 'padel'){ details.result = raw.result || null; details.sets = raw.sets || []; }
     }
     newPlan.trainingDetails = Object.assign({}, plan.trainingDetails || {});
@@ -9014,7 +9022,8 @@
 
   // Called when a session is saved from a planned item — links the plan entry to the recorded
   // activity so it shows as completed and never gets duplicated as a separate log.
-  function markPlanTrainingCompleted(dateStr, type, sessionId){
+  // logged: the plan entry also carries the type a Strength session was logged as (fields, optional)
+  function markPlanTrainingCompleted(dateStr, type, sessionId, fields){
     var plan = getPlanForDate(dateStr);
     if (!plan) return;
     var newPlan = Object.assign({}, plan);
@@ -9024,6 +9033,10 @@
     details.completedAt = details.completedAt || new Date().toISOString();
     details.sessionId = sessionId;
     details.inProgress = false;
+    if (type === 'resistance' && fields && (fields.workoutType || details.workoutType)){
+      details.workoutType = fields.workoutType || null;
+      if (fields.workoutType) details.className = null;
+    }
     newPlan.trainingDetails[type] = details;
     savePlanForDate(dateStr, newPlan);
   }
@@ -9707,6 +9720,7 @@
     }
     if (s.type === 'resistance'){
       if (s.className) return 'Class: ' + s.className + (s.bodyweight ? ' · ' + s.bodyweight + 'kg' : '');
+      if (cleanWorkoutType(s.workoutType)) return cleanWorkoutType(s.workoutType) + (s.bodyweight ? ' · ' + s.bodyweight + 'kg' : '');
       var n = (s.exercises||[]).length;
       return n ? n + ' exercise' + (n===1?'':'s') + (s.bodyweight ? ' · ' + s.bodyweight + 'kg' : '') : 'Session logged';
     }
@@ -12616,6 +12630,7 @@
           a.type === 'padel' ? ({ match: 'Match', tournament: 'Tournament', social: 'Social', training: 'Training' })[a.padelType] || '' : '',
           a.focus || ''].filter(Boolean).join(' \u00b7 '));
         if (a.className) lines.push('Class: ' + a.className);
+        else if (a.workoutType) lines.push('Workout: ' + a.workoutType);
         (a.exercises || []).forEach(function(e){
           lines.push(e.name + (exSummary(e) ? ' ' + exSummary(e) : ''));
         });
@@ -17082,6 +17097,7 @@
         if (det.cardioType) L.push('  - Type: ' + det.cardioType);
         if (det.distance) L.push('  - Distance: ' + det.distance + ' ' + (det.distanceUnit || 'km'));
         if (det.className) L.push('  - Class: ' + det.className);
+        else if (det.workoutType) L.push('  - Workout: ' + det.workoutType);
         if (det.exercises && det.exercises.length) L.push('  - Exercises: ' + det.exercises.map(function(e){ return e.name; }).join(', '));
         if (det.durationMin) L.push('  - Planned duration: ' + det.durationMin + ' min');
         if (det.outline){
@@ -32479,6 +32495,7 @@
     }
     if (t === 'cardio' && details.cardioType) bits.push(details.cardioType);
     if (t === 'resistance' && details.className) bits.push(details.className);
+    else if (t === 'resistance' && cleanWorkoutType(details.workoutType)) bits.push(cleanWorkoutType(details.workoutType));
     else if (t === 'resistance' && details.exercises && details.exercises.length) bits.push(details.exercises.length + ' exercise' + (details.exercises.length===1?'':'s'));
     if (details.venue) bits.push(details.venue);
     return bits.join(' · ');
@@ -32559,8 +32576,10 @@
       plan.trainingTypes.forEach(function(t){
         var det = (plan.trainingDetails && plan.trainingDetails[t]) || {};
         var name = TYPE_LABEL[t];
+        // logged by its type: "Strength · Upper body"
+        var doneName = t === 'resistance' && !det.className && cleanWorkoutType(det.workoutType) ? name + ' · ' + cleanWorkoutType(det.workoutType) : name;
         var sub = det.completed
-          ? '<span class="tick">' + CHECK_SVG + '</span>' + (single ? name : 'Recorded' + (planTrainingSub(t, det).replace('Recorded', '').replace(/^ · /, '') ? ' · ' + planTrainingSub(t, det).replace(/^Recorded( · )?/, '') : ''))
+          ? '<span class="tick">' + CHECK_SVG + '</span>' + (single ? doneName : 'Recorded' + (planTrainingSub(t, det).replace('Recorded', '').replace(/^ · /, '') ? ' · ' + planTrainingSub(t, det).replace(/^Recorded( · )?/, '') : ''))
           : (single ? [name].concat(planTrainingSub(t, det) ? [planTrainingSub(t, det)] : []).join(' · ')
                     : planTrainingSub(t, det) || name);
         cards.push(planCardHtml({
@@ -32721,6 +32740,7 @@
         if (det.outline) more.push(det.outline.split('\n').map(function(x){ return x.trim(); }).filter(function(x){ return !!x; })
           .reduce(function(acc, x){ return !acc ? x : acc + (/:$/.test(acc) ? ' ' : ' \u00b7 ') + x; }, ''));
         if (det.className) more.push('Class: ' + det.className);
+        else if (cleanWorkoutType(det.workoutType)) more.push(cleanWorkoutType(det.workoutType));
         else if (det.exercises && det.exercises.length) more.push(det.exercises.map(function(x){ return x.name; }).filter(function(x){ return !!x; }).join(' \u00b7 '));
         if (det.notes) more.push(det.notes);
         more = more.filter(function(x){ return !!x; });
@@ -33715,6 +33735,7 @@
       if (det.cardioType) bits.push(det.cardioType);
       if (det.distance) bits.push(det.distance + ' ' + (det.distanceUnit || 'km'));
       if (det.className) bits.push(det.className);
+      else if (cleanWorkoutType(det.workoutType)) bits.push(cleanWorkoutType(det.workoutType));
       else if (det.exercises && det.exercises.length) bits.push(det.exercises.length + ' exercise' + (det.exercises.length===1?'':'s'));
       if (det.durationMin) bits.push(det.durationMin + ' min');
       if (det.notes) bits.push('notes');
@@ -36892,16 +36913,27 @@
     if (type === 'resistance'){
       // a class instead of the exercises (2026-12-07, Shaun): just its name, nothing to list
       var classMode = !!(d.className && String(d.className).trim());
+      // or just the type of workout, nothing listed (2026-12-21, Shaun)
+      var typeMode = !classMode && !!cleanWorkoutType(d.workoutType);
+      var exMode = !classMode && !typeMode;
       html += '<div class="field"><label>What you did</label><div class="seg-toggle ex-mode" id="exModeToggle" role="radiogroup" aria-label="What you did">' +
-          '<button type="button" role="radio" data-v="exercises" class="' + (classMode ? '' : 'sel') + '" aria-checked="' + !classMode + '">Exercises</button>' +
+          '<button type="button" role="radio" data-v="exercises" class="' + (exMode ? 'sel' : '') + '" aria-checked="' + exMode + '">Exercises</button>' +
           '<button type="button" role="radio" data-v="class" class="' + (classMode ? 'sel' : '') + '" aria-checked="' + classMode + '">A class</button>' +
+          '<button type="button" role="radio" data-v="type" class="' + (typeMode ? 'sel' : '') + '" aria-checked="' + typeMode + '">Just the type</button>' +
         '</div></div>';
-      html += '<div class="field" id="exercisesBlock"' + (classMode ? ' hidden' : '') + '><label>Exercises</label><div id="exerciseRows"></div>' +
+      var wtNow = cleanWorkoutType(d.workoutType), wtList = strengthTypesList();
+      if (wtNow && wtList.indexOf(wtNow) === -1) wtList.push(wtNow);
+      var wtOpts = wtList.map(function(x){ return { value: x, label: x }; });
+      wtOpts.push({ value: '__new__', label: '+ Add your own' });
+      html += '<div id="typeBlock"' + (typeMode ? '' : ' hidden') + '>' + fieldSelect('f_workoutType', 'Type', wtOpts, wtNow, 'data-pills') +
+        '<div class="field" id="workoutTypeNewField" style="display:none"><label for="f_workoutTypeNew">Your own type</label>' +
+        '<input type="text" id="f_workoutTypeNew" maxlength="40" autocomplete="off" placeholder="e.g. Arms, Back and biceps"></div></div>';
+      html += '<div class="field" id="exercisesBlock"' + (exMode ? '' : ' hidden') + '><label>Exercises</label><div id="exerciseRows"></div>' +
         '<button type="button" class="add-exercise-btn" id="addExerciseBtn">+ Add exercise</button></div>';
       html += '<div class="field" id="classBlock"' + (classMode ? '' : ' hidden') + '><label for="f_className">Class</label>' +
         '<input type="text" id="f_className" maxlength="80" autocomplete="off" placeholder="e.g. Body Pump, Spin, Circuits"></div>';
       html += fieldText('f_venue', 'Location', d.venue, 'e.g. Purley gym');
-      html += planHide(mode, fieldNum('f_bodyweight', 'Bodyweight (kg)', d.bodyweight, 'xx.x'));
+      // no Bodyweight here any more (2026-12-21): an older session's value stays on its record
       html += fieldNum('f_durationMin', 'Duration (min)', d.durationMin, '60');
     }
 
@@ -37662,13 +37694,28 @@
       if (cn) cn.value = d.className || '';                         // user text, as a value
       document.querySelectorAll('#exModeToggle button').forEach(function(b){
         b.addEventListener('click', function(){
-          var isClass = b.dataset.v === 'class';
+          var isClass = b.dataset.v === 'class', isType = b.dataset.v === 'type';
           document.querySelectorAll('#exModeToggle button').forEach(function(x){ var on = x === b; x.classList.toggle('sel', on); x.setAttribute('aria-checked', String(on)); });
-          document.getElementById('exercisesBlock').hidden = isClass;
+          document.getElementById('exercisesBlock').hidden = isClass || isType;
           document.getElementById('classBlock').hidden = !isClass;
+          document.getElementById('typeBlock').hidden = !isType;
           if (isClass) cn.focus();
+          syncStrengthSave();
         });
       });
+      var wtSel = document.getElementById('f_workoutType'), wtNew = document.getElementById('f_workoutTypeNew');
+      wtSel.value = cleanWorkoutType(d.workoutType);   // none chosen yet: no pill is on
+      // by the type alone, one must be chosen (or written) before it can be saved
+      function syncStrengthSave(){
+        var byType = !!document.querySelector('#exModeToggle button.sel[data-v="type"]');
+        var isNew = wtSel.value === '__new__';
+        document.getElementById('workoutTypeNewField').style.display = isNew ? '' : 'none';
+        var missing = byType && !(isNew ? cleanWorkoutType(wtNew.value) : wtSel.value);
+        ['saveBtn', 'logFromPlanBtn', 'savePlanOnlyBtn'].forEach(function(id){ var b = document.getElementById(id); if (b) b.disabled = missing; });
+      }
+      wtSel.addEventListener('change', function(){ syncStrengthSave(); if (wtSel.value === '__new__') wtNew.focus(); });
+      wtNew.addEventListener('input', syncStrengthSave);
+      setTimeout(syncStrengthSave, 0);
       var rowsWrap = document.getElementById('exerciseRows');
 
       // An exercise is its name; sets, reps and weight are there when wanted, never asked
@@ -37897,7 +37944,7 @@
       // links a ticked meal keeps to its diary line
       if (editingId){
         var liveRec = sessions.find(function(x){ return x.id === editingId; }) || d;
-        ['accountable', 'foodDiarySource', 'foodDiaryLedger', 'syncSource', 'syncedAt', 'planMealLines', 'accAdd'].forEach(function(k){ if (liveRec[k] !== undefined) out[k] = liveRec[k]; });
+        ['accountable', 'foodDiarySource', 'foodDiaryLedger', 'syncSource', 'syncedAt', 'planMealLines', 'accAdd', 'bodyweight'].forEach(function(k){ if (liveRec[k] !== undefined) out[k] = liveRec[k]; });
       }
       out.createdAt = (d.createdAt) || new Date().toISOString();
       var notesEl = document.getElementById('f_notes');
@@ -37939,8 +37986,20 @@
         var asClass = !!document.querySelector('#exModeToggle button.sel[data-v="class"]');
         out.className = asClass ? (clipText(document.getElementById('f_className').value.replace(/\s+/g, ' ').trim(), 80) || 'Class') : null;
         if (asClass) finalExercises = [];
+        // just the type: its name, no class and no exercises; your own joins the list for next time
+        var byType = !asClass && !!document.querySelector('#exModeToggle button.sel[data-v="type"]');
+        var wtVal = document.getElementById('f_workoutType').value;
+        if (wtVal === '__new__') wtVal = document.getElementById('f_workoutTypeNew').value;
+        out.workoutType = byType ? (cleanWorkoutType(wtVal) || null) : null;
+        if (byType) finalExercises = [];
+        if (out.workoutType){
+          var wtKnown = strengthTypesList();
+          if (!wtKnown.some(function(x){ return x.toLowerCase() === out.workoutType.toLowerCase(); })){
+            presets.strengthTypes = wtKnown.concat([out.workoutType]);
+            savePresets();
+          }
+        }
         out.exercises = finalExercises;
-        out.bodyweight = numOrNull('f_bodyweight');
         out.durationMin = numOrNull('f_durationMin');
 
         // a new exercise joins the list for next time, without asking
@@ -38036,7 +38095,7 @@
       // session created straight from a planned item can be linked back to the plan right away
       if (opts.planDate && !out.id) out.id = uid();
       saveSession(out);
-      if (opts.planDate) markPlanTrainingCompleted(opts.planDate, type, out.id);
+      if (opts.planDate) markPlanTrainingCompleted(opts.planDate, type, out.id, out);
       closeSheet();
     });
 
@@ -38047,7 +38106,7 @@
       saveTrainingPlanDetails(type, opts.planDate, out);
       out.id = uid();
       saveSession(out);
-      markPlanTrainingCompleted(opts.planDate, type, out.id);
+      markPlanTrainingCompleted(opts.planDate, type, out.id, out);
       closeSheet();
       if (opts.onDone) opts.onDone(getPlanForDate(opts.planDate));
     });

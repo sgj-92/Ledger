@@ -762,6 +762,11 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-21 — Strength: no Bodyweight; log by type (Shaun).** The Strength form drops Bodyweight (stored values kept,
+  not shown) and gains "Just the type" (Upper body, Lower body, Full body, Push, Pull, Legs, Core, plus his own in
+  `presets.strengthTypes`), saved as `workoutType` with no exercises needed; summaries read "Strength · Upper body".
+  Web and Ledger Native.
+
 - **2026-12-21 — Ledger Native's Today top slims once Prime is done (Shaun).** After Morning Prime is complete or
   skipped, its card and the Focus block card fold into one slim row ("✓ Prime · 11:46 | ◎ Focus 13:00 …"), each
   half opening its own sheet. Minimum day and Reset sprint moved into Today's ⋯ menu (always); a one-line note
@@ -3641,6 +3646,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Strength log by type, Bodyweight removed (web, Ledger Native); Ledger Native's Replies Action can add a name
+  to a channel.
 - 2026-12-21 — Ledger Native: slim Today top after Prime; Minimum day and Reset sprint in the ⋯ menu.
 - 2026-12-21 — Ledger Native: a planned training session can be set as the current focus, with a timer (Live Activity).
 - 2026-12-21 — Signing fixes: Ledger Native signs on a full-screen page (the sheet moved under the pen), and strokes are

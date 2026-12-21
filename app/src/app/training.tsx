@@ -19,8 +19,9 @@ import { fmtDuration } from '../core/dates';
 import { askNotifyPermission } from '../data/notify';
 import {
   completedDetails, DEFAULT_CARDIO_TYPES, DEFAULT_EXERCISES, DISTANCE_UNITS, DURATION_HINT, fieldsOf, formOf, newExercises,
-  PADEL_TYPES, plannedPatch, removedPatch, TrainingForm,
+  PADEL_TYPES, plannedPatch, removedPatch, strengthTypesOf, TrainingForm, withStrengthType,
 } from '../core/training';
+import { askText } from '../ui/choose';
 
 const UNIT_OPTIONS = ['kg', 'lb', 'reps', 'sec', 'm'];
 const nowHm = () => { const d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
@@ -42,12 +43,13 @@ export default function Training() {
   const planning = p.mode === 'plan';
   const knownEx = (Array.isArray(presets && presets.exercises) ? presets!.exercises : DEFAULT_EXERCISES) as { name: string; unit: string }[];
   const cardioTypes = (Array.isArray(presets && presets.cardioTypes) ? presets!.cardioTypes : DEFAULT_CARDIO_TYPES) as string[];
+  const strengthTypes = strengthTypesOf(presets as { strengthTypes?: unknown } | null);
 
   const seed = useMemo(() => {
     if (!planning && session) return formOf(type, session);
     const f = formOf(type, entry);
     if (type === 'cardio' && !f.cardioType) f.cardioType = cardioTypes[0];
-    if (type === 'resistance' && !f.exercises!.length && !f.asClass) f.exercises = [{ name: '', unit: 'kg', list: [{ reps: '', value: '' }] }];
+    if (type === 'resistance' && !f.exercises!.length && !f.asClass && !f.byType) f.exercises = [{ name: '', unit: 'kg', list: [{ reps: '', value: '' }] }];
     return f;
     // the form starts from what's stored when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,6 +62,8 @@ export default function Training() {
   const label = TYPE_LABEL[type] || 'Training';
   const sub = planning ? 'Planning' : done || session ? 'Recorded' : entry.inProgress ? 'In progress' : planned ? 'From plan' : undefined;
   const canLog = date <= today;
+  // Strength by its type alone needs one picked
+  const typeMissing = type === 'resistance' && !!form.byType && !form.asClass && !String(form.workoutType || '').trim();
   // today's planned session can be the current focus, so it shows in the Live Activity and the
   // Focus widget (as index.html's trainFocusBtn; here with a timer, as an Action's sheet has)
   const canFocus = !planning && !session && !done && planned && date === today && TRAINING_TYPES.includes(type);
@@ -90,16 +94,30 @@ export default function Training() {
     }
   }
 
+  // the plan entry carries the type it was logged as, so Today's line reads "Strength · Upper body"
+  const withType = (all: Record<string, unknown>, out: Record<string, unknown>) => {
+    const d = (all.resistance || {}) as Record<string, unknown>;
+    if (type !== 'resistance' || (!out.workoutType && !d.workoutType)) return all;
+    return { ...all, resistance: { ...d, workoutType: out.workoutType || null, ...(out.workoutType ? { className: null } : {}) } };
+  };
+  async function addStrengthType() {
+    const v = await askText('Add your own', 'A type of workout, e.g. Arms or Back and biceps');
+    if (!v) return;
+    const next = withStrengthType(strengthTypes, v);
+    const picked = next.find((x) => x.toLowerCase() === v.trim().replace(/\s+/g, ' ').toLowerCase()) || v.trim();
+    set({ workoutType: picked });
+    if (next !== strengthTypes) fb.setPresetField('strengthTypes', next).catch(() => say('Couldn’t keep that type. Try again.'));
+  }
   async function log(fromPlanning: boolean) {
     const out = fields(), t = new Date().toISOString();
     let base = plan;
     if (fromPlanning) base = { ...(plan || { date }), ...plannedPatch(plan, type, out, false, t) } as typeof plan;
     const keep: Record<string, unknown> = {};
-    if (session) ['accountable', 'syncSource', 'syncedAt'].forEach((k) => { if (session[k] !== undefined) keep[k] = session[k]; });
+    if (session) ['accountable', 'syncSource', 'syncedAt', 'bodyweight'].forEach((k) => { if (session[k] !== undefined) keep[k] = session[k]; });
     const rec = { ...keep, ...out, type, date, createdAt: (session && session.createdAt) || t };
     router.back();
     const id = await fb.saveSession(session ? session.id : null, rec);
-    if (!session && (planned || fromPlanning)) await fb.setPlanFields(date, plan, { ...(fromPlanning ? { trainingTypes: base!.trainingTypes } : {}), trainingDetails: completedDetails(base, type, id, t) });
+    if (!session && (planned || fromPlanning)) await fb.setPlanFields(date, plan, { ...(fromPlanning ? { trainingTypes: base!.trainingTypes } : {}), trainingDetails: withType(completedDetails(base, type, id, t), out) });
     afterSave(out);
     say(session ? label + ' updated' : label + ' logged');
   }
@@ -191,10 +209,20 @@ export default function Training() {
           <>
             <Text style={s.label}>What you did</Text>
             <View style={s.chips}>
-              <Chip title="Exercises" on={!form.asClass} onPress={() => set({ asClass: false })} />
-              <Chip title="A class" on={!!form.asClass} onPress={() => set({ asClass: true })} />
+              <Chip title="Exercises" on={!form.asClass && !form.byType} onPress={() => set({ asClass: false, byType: false, exercises: form.exercises && form.exercises.length ? form.exercises : [{ name: '', unit: 'kg', list: [{ reps: '', value: '' }] }] })} />
+              <Chip title="A class" on={!!form.asClass} onPress={() => set({ asClass: true, byType: false })} />
+              <Chip title="Just the type" on={!form.asClass && !!form.byType} onPress={() => set({ asClass: false, byType: true })} />
             </View>
-            {form.asClass ? (
+            {!form.asClass && form.byType ? (
+              <>
+                <Text style={s.label}>Type</Text>
+                <View style={s.chips}>
+                  {strengthTypes.map((t) => <Chip key={t} title={t} on={form.workoutType === t} onPress={() => set({ workoutType: t })} />)}
+                  {form.workoutType && !strengthTypes.includes(form.workoutType) ? <Chip title={form.workoutType} on onPress={() => undefined} /> : null}
+                  <Chip title="+ Add your own" on={false} onPress={addStrengthType} />
+                </View>
+              </>
+            ) : form.asClass ? (
               <>
                 <Text style={s.label}>Class</Text>
                 {input(form.className || '', (v) => set({ className: v }), 'e.g. Body Pump, Spin, Circuits', 'Class', { maxLength: 80 })}
@@ -240,7 +268,6 @@ export default function Training() {
             )}
             <Text style={s.label}>Location</Text>
             {input(form.venue, (v) => set({ venue: v }), 'e.g. Purley gym', 'Location')}
-            {!planning ? (<><Text style={s.label}>Bodyweight (kg)</Text>{num(form.bodyweight || '', (v) => set({ bodyweight: v }), 'xx.x', 'Bodyweight in kilograms')}</>) : null}
           </>
         ) : null}
 
@@ -287,12 +314,12 @@ export default function Training() {
         {planning ? (
           <>
             <Button title="Save to plan" onPress={savePlan} style={{ marginTop: S[7] }} />
-            {canLog && !done ? <Button title="Log activity" kind="quiet" onPress={() => log(true)} style={{ marginTop: S[3] }} /> : null}
+            {canLog && !done ? <Button title="Log activity" kind="quiet" onPress={() => log(true)} disabled={typeMissing} style={{ marginTop: S[3] }} /> : null}
             <Button title="Remove from plan" kind="danger" onPress={remove} style={{ marginTop: S[3] }} />
           </>
         ) : (
           <>
-            <Button title={session ? 'Save' : 'Log activity'} onPress={() => log(false)} disabled={!canLog} style={{ marginTop: S[7] }} />
+            <Button title={session ? 'Save' : 'Log activity'} onPress={() => log(false)} disabled={!canLog || typeMissing} style={{ marginTop: S[7] }} />
             {!done && !session && planned ? <Button title={canLog ? 'Save and finish later' : 'Save to plan'} kind="quiet" onPress={canLog ? later : savePlan} style={{ marginTop: S[3] }} /> : null}
             {canFocus ? (
               focused ? (

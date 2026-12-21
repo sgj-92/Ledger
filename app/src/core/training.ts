@@ -3,7 +3,8 @@
 // plan's Health & fitness rules (nutritionPlanValue/Fields, carbsByAcc, getPlanReadiness,
 // dpHealthSummary). Pure, so the sheet and the tests share them.
 import type { Plan } from './types';
-import { TYPE_LABEL } from './flow';
+import { TYPE_LABEL, cleanWorkoutType, strengthLabel } from './flow';
+export { cleanWorkoutType, strengthLabel };
 import { lines } from './sweep';
 
 export const PADEL_TYPES = [
@@ -11,6 +12,20 @@ export const PADEL_TYPES = [
   { value: 'social', label: 'Social' }, { value: 'training', label: 'Training' },
 ];
 export const DEFAULT_CARDIO_TYPES = ['Running', 'Cycling', 'Swimming', 'Rowing', 'Walking'];
+// Strength logged by its type alone (Shaun, 2026-12-21: "just say what type of workout I did"),
+// with his own added to presets.strengthTypes
+export const DEFAULT_STRENGTH_TYPES = ['Upper body', 'Lower body', 'Full body', 'Push', 'Pull', 'Legs', 'Core'];
+// the types offered: his saved list, else the defaults
+export function strengthTypesOf(presets: { strengthTypes?: unknown } | null | undefined): string[] {
+  const own = presets && Array.isArray(presets.strengthTypes) ? (presets.strengthTypes as unknown[]).map(cleanWorkoutType).filter(Boolean) : [];
+  return own.length ? own : DEFAULT_STRENGTH_TYPES.slice();
+}
+// the list with one more, once (case-insensitive)
+export function withStrengthType(list: string[], t: string): string[] {
+  const c = cleanWorkoutType(t);
+  if (!c || list.some((x) => x.toLowerCase() === c.toLowerCase())) return list;
+  return [...list, c];
+}
 export const DISTANCE_UNITS = ['km', 'mi', 'm', 'reps', 'lengths'];
 export const DEFAULT_EXERCISES = [
   { name: 'Bench press', unit: 'kg' }, { name: 'Squat', unit: 'kg' }, { name: 'Deadlift', unit: 'kg' },
@@ -28,7 +43,7 @@ export interface TrainingForm {
   padelType?: string; result?: string | null; sets?: { yourGames: string; oppGames: string }[]; players?: string[];
   cardioType?: string; distance?: string; distanceUnit?: string;
   focus?: string; outline?: string;
-  asClass?: boolean; className?: string; bodyweight?: string;
+  asClass?: boolean; className?: string; byType?: boolean; workoutType?: string;
   exercises?: { name: string; unit: string; list: { reps: string; value: string }[] }[];
 }
 
@@ -84,7 +99,9 @@ export function formOf(type: string, d: Record<string, unknown>): TrainingForm {
   if (type === 'resistance') {
     f.asClass = !!(d.className && String(d.className).trim());
     f.className = str(d.className);
-    f.bodyweight = d.bodyweight != null ? String(d.bodyweight) : '';
+    f.workoutType = cleanWorkoutType(d.workoutType);
+    f.byType = !f.asClass && !!f.workoutType;
+    // a bodyweight on an older session isn't shown any more; the record keeps it
     f.exercises = (Array.isArray(d.exercises) ? d.exercises as Exercise[] : []).map((e) => ({
       name: str(e.name), unit: e.unit || 'kg',
       list: exSetsOf(e).map((x) => ({ reps: x.reps != null ? String(x.reps) : '', value: x.value != null ? String(x.value) : '' })),
@@ -108,17 +125,17 @@ export function fieldsOf(type: string, f: TrainingForm, knownNames: string[] = [
     out.players = [0, 1, 2, 3].map((i) => ((f.players || [])[i] || '').trim());
   }
   if (type === 'resistance') {
-    const asClass = !!f.asClass;
+    const asClass = !!f.asClass, byType = !asClass && !!f.byType;
     out.className = asClass ? ((f.className || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Class') : null;
+    out.workoutType = byType ? (cleanWorkoutType(f.workoutType) || null) : null;
     const byKey: Record<string, string> = {};
     knownNames.forEach((n) => { byKey[n.trim().toLowerCase()] = n; });
-    out.exercises = asClass ? [] : (f.exercises || []).filter((e) => e.name && e.name.trim()).map((e) => {
+    out.exercises = asClass || byType ? [] : (f.exercises || []).filter((e) => e.name && e.name.trim()).map((e) => {
       const name = e.name.trim();
       let list = e.list.map((x) => ({ reps: numOrNull(x.reps), value: numOrNull(x.value) }));
       if (list.length === 1 && list[0].reps == null && list[0].value == null) list = [];
       return { ...exSetFields(list), name: byKey[name.toLowerCase()] || name, unit: e.unit || 'kg' };
     });
-    out.bodyweight = numOrNull(f.bodyweight);
   }
   if (type === 'cardio') {
     out.cardioType = (f.cardioType || '').trim() || DEFAULT_CARDIO_TYPES[0];
@@ -169,11 +186,10 @@ export function plannedPatch(plan: Plan | null, type: string, fields: Record<str
   if (type === 'cardio') { d.cardioType = fields.cardioType; d.distance = fields.distance; d.distanceUnit = fields.distanceUnit; }
   if (type === 'yoga') d.focus = fields.focus;
   if (type === 'hiit') d.outline = fields.outline;
-  if (type === 'resistance') { d.exercises = fields.exercises; d.className = fields.className || null; }
+  if (type === 'resistance') { d.exercises = fields.exercises; d.className = fields.className || null; d.workoutType = fields.workoutType || null; }
   if (later) {
     d.inProgress = true;
     d.startedAt = d.startedAt || nowIso;
-    if (type === 'resistance') d.bodyweight = fields.bodyweight != null ? fields.bodyweight : null;
     if (type === 'padel') { d.result = fields.result || null; d.sets = fields.sets || []; }
   }
   return { trainingTypes: types, trainingDetails: { ...details(plan), [type]: d } };
@@ -196,6 +212,7 @@ export function plannedSub(type: string, d: Record<string, unknown>): string {
   if (type === 'hiit' && d.outline) { const ol = lines(str(d.outline))[0]; if (ol) bits.push(ol.replace(/:\s*$/, '')); }
   if (type === 'cardio' && d.cardioType) bits.push(str(d.cardioType));
   if (type === 'resistance' && d.className) bits.push(str(d.className));
+  else if (type === 'resistance' && d.workoutType) bits.push(cleanWorkoutType(d.workoutType));
   else if (type === 'resistance' && Array.isArray(d.exercises) && d.exercises.length) bits.push(d.exercises.length + ' exercise' + (d.exercises.length === 1 ? '' : 's'));
   if (d.venue) bits.push(str(d.venue));
   return bits.join(' · ');

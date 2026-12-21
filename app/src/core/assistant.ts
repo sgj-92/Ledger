@@ -293,6 +293,7 @@ function ledgerView(c: Change, day: (d: unknown) => string, look: Look): View {
         a.type === 'cardio' ? [s(a.cardioType), a.distance ? s(a.distance) + ' ' + (s(a.distanceUnit) || 'km') : ''].filter(Boolean).join(' ') : '',
         a.type === 'padel' ? PADEL[s(a.padelType)] || '' : '', s(a.focus)].filter(Boolean).join(' · '));
       if (a.className) lines.push('Class: ' + s(a.className));
+      else if (a.workoutType) lines.push('Workout: ' + s(a.workoutType));
       arr<Partial<Exercise>>(a.exercises).forEach((e) => lines.push(exLine(e)));
       if (a.outline) lines.push(s(a.outline));
       if (a.notes) lines.push(s(a.notes));

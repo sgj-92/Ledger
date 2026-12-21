@@ -24,7 +24,7 @@ import {
 } from '../../core/sheet';
 import { focusForAction, focusIsAction, FOCUS_TIMER_CHOICES } from '../../core/focus';
 import { addDays, fmtDuration, hhmm, relativeDayLabel } from '../../core/dates';
-import { SweepList } from '../../ui/SweepList';
+import { AddReplyName, SweepList } from '../../ui/SweepList';
 import { askNotifyPermission } from '../../data/notify';
 import { Loading } from '../../ui/Gate';
 import { ActionFiles, ActionPhotos } from '../../ui/Attachments';
@@ -305,6 +305,7 @@ function Editor({ a }: { a: Action }) {
           <>
             <Text style={s.label}>To reply</Text>
             <SweepList dateStr={today} empty="Nobody waiting on a reply." />
+            <AddReplyName />
             <Button title="Sweep your channels" kind="quiet" onPress={() => router.push('/sweep')} style={{ marginTop: S[3] }} />
           </>
         ) : null}

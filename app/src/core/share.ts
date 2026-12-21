@@ -638,6 +638,7 @@ export function buildHandoff(w: HandoffWorld, ds: string, goals: Record<string, 
       if (det.cardioType) L.push('  - Type: ' + det.cardioType);
       if (det.distance) L.push('  - Distance: ' + det.distance + ' ' + (det.distanceUnit || 'km'));
       if (det.className) L.push('  - Class: ' + det.className);
+      else if (det.workoutType) L.push('  - Workout: ' + det.workoutType);
       const ex = Array.isArray(det.exercises) ? (det.exercises as { name?: string }[]) : [];
       if (ex.length) L.push('  - Exercises: ' + ex.map((e) => e.name).join(', '));
       if (det.durationMin) L.push('  - Planned duration: ' + det.durationMin + ' min');
