@@ -1,7 +1,10 @@
 // Signing Morning Prime (Shaun, 2026-12-19: "a section that I have to sign that I will commit to
 // my days plan/task with a hand drawn signature when finishing my morning prime"). The signature is
 // kept on the day's plan as primeSignature, drawn in a 320×120 box whatever size the pad was:
-//   { v: 1, w: 320, h: 120, strokes: [[x,y, x,y, …], …], signedAt: ISO, typed?: true }
+//   { v: 1, w: 320, h: 120, strokes: ['x,y,x,y,…', …], signedAt: ISO, typed?: true }
+// Each stroke is stored as one string of numbers: Firestore refuses nested arrays (and the
+// native SDK crashed on saving them, 2026-12-21). In the app a stroke is a number[]; sigStrokesIn
+// reads either form, sigForStore writes the stored one.
 // Points are rounded to 1 decimal, a point closer than 1.5 to the last is dropped, and the whole
 // signature is capped at 1500 points. "Sign with a tap" (for VoiceOver, which can't draw) stores
 // no strokes and typed: true. Only completing a Prime that isn't complete yet needs one; one done
@@ -103,13 +106,24 @@ export function sigRecord(strokes: number[][], nowIso: string, typed = false, co
   return { v: 1, w: SIG_W, h: SIG_H, strokes: keep, signedAt: nowIso, ...list };
 }
 
+// strokes as stored (strings) or drawn (number arrays) → number arrays, keeping only finite numbers
+export function sigStrokesIn(raw: unknown): number[][] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((st) => {
+    const list: unknown[] = typeof st === 'string' ? st.split(',') : Array.isArray(st) ? st : [];
+    return list.map((n) => (typeof n === 'number' ? n : parseFloat(String(n))));
+  }).filter((st) => st.length > 0 && st.every((n) => isFinite(n)));
+}
+// the record as it's written to the day's plan: each stroke as one string
+export function sigForStore(sig: PrimeSignature): Omit<PrimeSignature, 'strokes'> & { strokes: string[] } {
+  return { ...sig, strokes: sig.strokes.map((st) => st.join(',')) };
+}
+
 // the day's signature, if it's a real one
 export function primeSignatureOf(plan: { primeSignature?: unknown } | null | undefined): PrimeSignature | null {
   const g = plan && plan.primeSignature as Partial<PrimeSignature> | null | undefined;
   if (!g || typeof g !== 'object' || typeof g.signedAt !== 'string' || !g.signedAt) return null;
-  const strokes = Array.isArray(g.strokes)
-    ? g.strokes.filter((st): st is number[] => Array.isArray(st) && st.every((n) => typeof n === 'number' && isFinite(n)))
-    : [];
+  const strokes = sigStrokesIn(g.strokes);
   if (!strokes.length && !g.typed) return null;
   return { v: 1, w: SIG_W, h: SIG_H, strokes, signedAt: g.signedAt, ...(g.typed ? { typed: true } : {}), ...(Array.isArray(g.commits) ? { commits: cleanCommits(g.commits) } : {}) };
 }

@@ -16,7 +16,7 @@ import { focusForPrime } from '../core/focus';
 import { useMinimumDay } from '../data/minimum';
 import { MinimumStep } from '../ui/MinimumStep';
 import { isMinimumAction, primeMinimumProgress } from '../core/minimum';
-import { commitLines, primeNeedsSignature, primeSignatureOf, sigCommitList, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
+import { commitLines, primeNeedsSignature, primeSignatureOf, sigCommitList, sigForStore, sigHasInk, sigRecord, sigSignedLabel } from '../core/signature';
 import { plannedTrainingTypes, TYPE_LABEL } from '../core/flow';
 import { sortByOrderHint } from '../core/actions';
 import { openSignPage, SignatureMark, SignaturePreview } from '../ui/Signature';
@@ -82,7 +82,7 @@ export default function Prime() {
     setBusy(true);
     try {
       const sig = pendingSig ? sigRecord(ink, now(), !sigHasInk(ink), sigCommitList({ actions: commitActs, training: commitTraining })) : null;
-      await patchPrime(savePatch(view, st.intention, now()), sig ? { primeSignature: sig } : undefined);
+      await patchPrime(savePatch(view, st.intention, now()), sig ? { primeSignature: sigForStore(sig) } : undefined);
       setDraft(null);
       if (sig) { setInk([]); setTapSigned(false); setResign(false); }
       if (view.complete) router.back();

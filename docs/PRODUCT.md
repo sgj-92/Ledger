@@ -201,7 +201,7 @@ Today is the centre of the product. Everything else supports it.
   today's plan." (or "today's minimum"), the intention, the Actions still to do and the training,
   and a hand-drawn signature. Completing Prime needs it ("Finish the rest later" and skipping
   don't), and "Sign with a tap" is there for screen readers. It's kept on the day's plan
-  (`primeSignature`: strokes in a 320×120 box and the time) and shown small on that day's Today with
+  (`primeSignature`: strokes in a 320×120 box, each stored as one string of numbers since Firestore refuses nested arrays, and the time) and shown small on that day's Today with
   "Signed 07:42". Updating a signed Prime keeps it; Primes from before aren't asked again.
 - **Word kept** (2026-12-19). Me → Progress's first card: over 30 days, what Shaun signed for in
   Morning Prime (the list is saved with the signature) against what he did. Done on the day is

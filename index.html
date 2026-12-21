@@ -24830,7 +24830,7 @@
   // ---- Morning Prime: signing for the day (2026-12-19) ----
   // Shaun signs, by hand, that he commits to the day's plan: completing a Morning Prime that
   // isn't complete yet needs it ("Finish the rest later" and skipping the day don't). Kept on
-  // the day's plan as primeSignature = { v: 1, w: 320, h: 120, strokes: [[x,y, x,y, …], …],
+  // the day's plan as primeSignature = { v: 1, w: 320, h: 120, strokes: ['x,y,x,y,…', …],
   // signedAt }, points in that box whatever size the pad was, or strokes [] and typed: true
   // when signed with a tap (a screen reader can't draw). One a day; signing again replaces it.
   // The same rules as Ledger Native's core/signature.ts.
@@ -24853,7 +24853,16 @@
     return true;
   }
   // enough to count as signed: a stroke of a few points
-  function sigHasInk(strokes){ return (strokes || []).some(function(s){ return !!s && s.length >= 6; }); }
+  // strokes are stored as one string of numbers each ('x,y,x,y,…'): Firestore refuses nested
+  // arrays (2026-12-21). Drafts hold number arrays; this reads either form.
+  function sigStrokesIn(raw){
+    if (!Array.isArray(raw)) return [];
+    return raw.map(function(s){
+      var list = typeof s === 'string' ? s.split(',') : (Array.isArray(s) ? s : []);
+      return list.map(function(n){ return typeof n === 'number' ? n : parseFloat(String(n)); });
+    }).filter(function(s){ return s.length > 0 && s.every(function(n){ return isFinite(n); }); });
+  }
+  function sigHasInk(strokes){ return sigStrokesIn(strokes).some(function(s){ return s.length >= 6; }); }
   function sigValid(sig){
     return !!(sig && typeof sig === 'object' && sig.v === 1 && sig.signedAt && (sig.typed === true || sigHasInk(sig.strokes)));
   }
@@ -24875,7 +24884,7 @@
   function sigRecord(draft, nowIso, typed, commits){
     var rec = { v: 1, w: SIG_W, h: SIG_H, strokes: [], signedAt: nowIso };
     if ((typed || draft.typed) && !sigHasInk(draft.strokes)) rec.typed = true;
-    else rec.strokes = (draft.strokes || []).filter(function(s){ return s && s.length >= 2; }).map(function(s){ return s.slice(); });
+    else rec.strokes = sigStrokesIn(draft.strokes).filter(function(s){ return s.length >= 2; }).map(function(s){ return s.join(','); });
     if (commits) rec.commits = sigCommits(commits);
     return rec;
   }
@@ -24883,8 +24892,8 @@
   // to put in markup whatever the record holds.
   function sigPathD(strokes){
     var d = [];
-    (strokes || []).forEach(function(s){
-      if (!s || s.length < 2) return;
+    sigStrokesIn(strokes).forEach(function(s){
+      if (s.length < 2) return;
       var p = [];
       for (var i = 0; i + 1 < s.length; i += 2) p.push([sigRound(s[i], SIG_W), sigRound(s[i + 1], SIG_H)]);
       if (p.length === 1){ d.push('M' + p[0][0] + ' ' + p[0][1] + 'l0.1 0'); return; }

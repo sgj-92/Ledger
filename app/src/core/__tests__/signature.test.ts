@@ -1,6 +1,6 @@
 import {
   commitLines, primeNeedsSignature, primeSignatureOf, sigAddPoint, sigFit, sigHasInk, sigPath, sigPointCount,
-  sigRecord, sigSignedLabel, SIG_MAX_POINTS,
+  sigForStore, sigRecord, sigSignedLabel, sigStrokesIn, SIG_MAX_POINTS,
 } from '../signature';
 
 describe('signature', () => {
@@ -77,5 +77,20 @@ describe('signature', () => {
   it('lists what is committed to', () => {
     const c = commitLines({ intention: ' Calm ', open: ['a', 'b', 'c', 'd', 'e', 'f', 'g', ' '], training: ['Cardio', 'Strength'] });
     expect(c).toEqual({ intention: 'Calm', items: ['a', 'b', 'c', 'd', 'e', 'f'], more: 1, training: 'Cardio · Strength' });
+  });
+});
+
+// Firestore refuses nested arrays: what's written must have none (2026-12-21 crash on save)
+describe('signature storage', () => {
+  it('stores each stroke as a string, with no nested arrays', () => {
+    const r = sigForStore(sigRecord([[10, 20, 11.5, 22, 13, 25]], '2026-12-21T07:00:00Z'));
+    expect(r.strokes).toEqual(['10,20,11.5,22,13,25']);
+    const nested = (v: unknown): boolean => Array.isArray(v) ? v.some((x) => Array.isArray(x) || nested(x)) : !!v && typeof v === 'object' && Object.values(v as object).some(nested);
+    expect(nested(r)).toBe(false);
+  });
+  it('reads strings and number arrays alike', () => {
+    expect(sigStrokesIn(['1,2,3,4', [5, 6, 7, 8], 'x,1', 7])).toEqual([[1, 2, 3, 4], [5, 6, 7, 8]]);
+    const s = primeSignatureOf({ primeSignature: { v: 1, signedAt: '2026-12-21T07:00:00Z', strokes: ['10,20,11,22,13,25'] } });
+    expect(s && s.strokes).toEqual([[10, 20, 11, 22, 13, 25]]);
   });
 });

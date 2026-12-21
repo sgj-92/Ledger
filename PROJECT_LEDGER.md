@@ -790,7 +790,7 @@ Conventions that should not be casually changed.
 - **2026-12-19 — Morning Prime is signed (Shaun).** A required hand-drawn signature under "Commit to
   today" (pledge, intention, open Actions, training; the minimum on a Minimum day) before Morning
   Prime completes, on web and Ledger Native. Stored as `ledger_plans/<date>.primeSignature`
-  (`{v:1,w:320,h:120,strokes,signedAt}`, `typed: true` for the screen-reader "Sign with a tap"), shown
+  (`{v:1,w:320,h:120,strokes,signedAt}`, each stroke a string 'x,y,x,y…' (Firestore refuses nested arrays; saving them crashed Ledger Native, fixed 2026-12-21), `typed: true` for the screen-reader "Sign with a tap"), shown
   small on that day's Today. Not required for Finish later or skip; not asked again on update or for
   earlier Primes. Not in any partner projection; the calendar and aCcountable triggers ignore it.
 
@@ -3636,6 +3636,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-21 — Signing fixes: Ledger Native signs on a full-screen page (the sheet moved under the pen), and strokes are
+  stored as strings on both apps (nested arrays crashed the save).
 - 2026-12-21 — Food Plan ↔ aCcountable: `foodPlan` out, `planLineId` merge in (`functions/accountable.js`, web, Ledger
   Native `core/meals.ts`); awaiting Shaun's deploy (`functions:accountableSync,functions:onPlanForAccountable`).
 - 2026-12-21 — Prime "Ready?" notification with Yes / Not yet… (`core/primeAsk.ts`, `data/notify.ts`, `/prime-later`,
