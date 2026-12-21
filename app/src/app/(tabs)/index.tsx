@@ -187,34 +187,19 @@ export default function Today() {
           </>
         ) : null}
         {primeDone ? (
-          <View style={[s.card, s.slim]}>
+          fbShown && !minDay ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={prime.skippedDay ? 'Morning Prime, skipped today. Open it' : 'Morning Prime, complete' + (primeAt ? ' at ' + primeAt : '') + '. Open it'}
-              onPress={() => router.push('/prime')} hitSlop={6}
-              style={({ pressed }) => [s.slimPart, pressed && s.pressed]}
+              accessibilityLabel={'Focus block ' + timeRangeLabel(fb!.time, fb!.durationMin) + ', ' + (fbAction ? fbAction.title : 'deep work') + (fbPhase === 'now' ? ', now' : '')}
+              onPress={() => router.push('/focus-block')}
+              style={({ pressed }) => [s.card, s.slim, pressed && s.pressed]}
             >
-              <Text style={[T.meta, { color: prime.skippedDay ? C.text3 : C.gold, fontWeight: '700' }]}>{prime.skippedDay ? '–' : '✓'}</Text>
-              <Text style={[T.meta, { color: C.text }]} numberOfLines={1}>{prime.skippedDay ? 'Prime skipped' : 'Prime' + (primeAt ? ' · ' + primeAt : '')}</Text>
-              {primeSig && !primeSig.typed && !(fbShown && !minDay) ? <SignatureMark sig={primeSig} height={16} /> : null}
+              <Text style={[T.meta, { color: fbPhase === 'now' ? C.gold : C.text2 }]}>◎</Text>
+              <Text style={[T.meta, { color: C.text, flex: 1, marginLeft: S[2] }]} numberOfLines={1}>
+                {(fbPhase === 'now' ? 'Focus now · ' + fmtDuration(focusBlockLeft(fb!, new Date(now))) + ' left' : 'Focus ' + fb!.time) + ' ' + (fbAction ? fbAction.title : 'Deep work')}
+              </Text>
             </Pressable>
-            {fbShown && !minDay ? (
-              <>
-                <View style={s.slimSep} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={'Focus block ' + timeRangeLabel(fb!.time, fb!.durationMin) + ', ' + (fbAction ? fbAction.title : 'deep work') + (fbPhase === 'now' ? ', now' : '')}
-                  onPress={() => router.push('/focus-block')} hitSlop={6}
-                  style={({ pressed }) => [s.slimPart, { flex: 1 }, pressed && s.pressed]}
-                >
-                  <Text style={[T.meta, { color: fbPhase === 'now' ? C.gold : C.text2 }]}>◎</Text>
-                  <Text style={[T.meta, { color: C.text, flex: 1 }]} numberOfLines={1}>
-                    {(fbPhase === 'now' ? 'Focus now · ' + fmtDuration(focusBlockLeft(fb!, new Date(now))) + ' left' : 'Focus ' + fb!.time) + ' ' + (fbAction ? fbAction.title : 'Deep work')}
-                  </Text>
-                </Pressable>
-              </>
-            ) : null}
-          </View>
+          ) : null
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -238,7 +223,25 @@ export default function Today() {
             <Text style={{ color: C.text3, fontSize: 20 }}>›</Text>
           </Pressable>
         )}
-        {prime.intention.trim() ? <Text style={[T.why, { marginTop: S[3], fontSize: 16 }]}>{'“' + prime.intention.trim() + '”'}</Text> : null}
+        {/* the intention, and once Prime is done, that it's signed, on the same line (Shaun, 2026-12-21) */}
+        {prime.intention.trim() || primeDone ? (
+          <View style={s.intentRow}>
+            <Text style={[T.why, { fontSize: 16, flex: 1 }]}>{prime.intention.trim() ? '“' + prime.intention.trim() + '”' : ''}</Text>
+            {primeDone ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={prime.skippedDay ? 'Morning Prime, skipped today. Open it' : 'Morning Prime, complete' + (primeSig ? ', signed' : '') + (primeAt ? ' at ' + primeAt : '') + '. Open it'}
+                onPress={() => router.push('/prime')} hitSlop={8}
+                style={({ pressed }) => [s.signedTag, pressed && s.pressed]}
+              >
+                <Text style={[T.meta, { color: prime.skippedDay ? C.text3 : C.gold, fontWeight: '700' }]}>{prime.skippedDay ? '–' : '✓'}</Text>
+                <Text style={[T.meta, { color: C.text2 }]} numberOfLines={1}>
+                  {prime.skippedDay ? 'Prime skipped' : (primeSig ? 'Signed' : 'Prime') + (primeAt ? ' ' + primeAt : '')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         {minDay ? (
           <>
@@ -380,8 +383,8 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.8 },
   primeCard: { flexDirection: 'row', alignItems: 'center', gap: S[3] },
   slim: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingHorizontal: S[4], minHeight: 44 },
-  slimPart: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 44 },
-  slimSep: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: S[3], marginHorizontal: S[3], backgroundColor: C.line },
+  intentRow: { flexDirection: 'row', alignItems: 'center', gap: S[3], marginTop: S[3], minHeight: 32 },
+  signedTag: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   sigRow: { flexDirection: 'row', alignItems: 'center', gap: S[2], marginTop: 4 },
   primeMark: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.4, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' },
   addBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
