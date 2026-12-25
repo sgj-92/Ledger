@@ -2,7 +2,7 @@
 // focus now as a Live Activity, pinned with no timer or counting down with one. Layouts run in
 // the widget's own runtime, so everything they use is declared inside them.
 import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { containerBackground, font, foregroundStyle, lineLimit, monospacedDigit, padding } from '@expo/ui/swift-ui/modifiers';
+import { containerBackground, font, foregroundStyle, italic, lineLimit, minimumScaleFactor, monospacedDigit, padding } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, createWidget, type LiveActivity, type LiveActivityEnvironment, type WidgetEnvironment } from 'expo-widgets';
 
 import { EMPTY_INTENTION, type FocusActivityProps, type IntentionProps, type LockScreen } from './types';
@@ -13,8 +13,20 @@ const Intention = (props: IntentionProps, environment: WidgetEnvironment) => {
   const pad = (n: number) => (n < 10 ? '0' : '') + n;
   const todayKey = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const text = props.date === todayKey ? props.intention.trim() : '';
+  // no intention yet: the day's quote (core/quotes.ts), then the prompt
+  const q = text ? null : (Array.isArray(props.quotes) ? props.quotes : []).find((x) => x.date === todayKey);
+  const prompt = props.date === todayKey ? 'Set today’s intention' : 'Open Ledger Native';
   if (environment.widgetFamily === 'accessoryInline') {
-    return <Text modifiers={[lineLimit(1)]}>{text ? '“' + text + '”' : 'Set today’s intention'}</Text>;
+    return <Text modifiers={[lineLimit(1)]}>{text ? '“' + text + '”' : q && q.text.length <= 32 ? q.text : prompt}</Text>;
+  }
+  if (q) {
+    return (
+      <VStack alignment="leading" spacing={1} modifiers={[containerBackground('clear', 'widget')]}>
+        <Text modifiers={[font({ size: 13, weight: 'medium', design: 'serif' }), italic(), lineLimit(2), minimumScaleFactor(0.8)]}>{'“' + q.text + '”'}</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle({ type: 'hierarchical', style: 'secondary' }), lineLimit(1)]}>{'— ' + q.by}</Text>
+        <Text modifiers={[font({ size: 11, weight: 'semibold' }), lineLimit(1)]}>{prompt}</Text>
+      </VStack>
+    );
   }
   return (
     <VStack alignment="leading" spacing={2} modifiers={[containerBackground('clear', 'widget')]}>
@@ -66,9 +78,14 @@ let shown = '';
 const lockScreen: LockScreen = {
   showIntention(p) {
     try {
-      const midnight = new Date();
-      midnight.setHours(24, 0, 0, 0);
-      intentionWidget.updateTimeline([{ date: new Date(), props: p }, { date: midnight, props: p }]);
+      // now, then each midnight of the week its quotes cover, so each morning has its own
+      const nights: Date[] = [];
+      for (let i = 1; i < Math.max(2, (p.quotes || []).length); i++) {
+        const d = new Date();
+        d.setHours(24 * i, 0, 0, 0);
+        nights.push(d);
+      }
+      intentionWidget.updateTimeline([{ date: new Date(), props: p }, ...nights.map((date) => ({ date, props: p }))]);
     } catch { /* no widget extension in this build */ }
   },
   showFocus(p) {

@@ -16,6 +16,7 @@ import { syncFocusAlert } from './notify';
 import lockScreen from '../widgets/lockscreen';
 import homeWidgets from '../widgets/home';
 import { EMPTY_DAY, EMPTY_FOCUS, type DayWidgetProps, type FocusWidgetProps } from '../widgets/types';
+import { quoteWeek } from '../core/quotes';
 import { buildDayWidget, dayEntryDates, focusEntryDates, primeLine, WidgetChange, widgetChanges, withChanges } from '../core/widgetModel';
 import { calDoneNext, calEventDone } from '../core/doneEvents';
 import { router } from 'expo-router';
@@ -168,7 +169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const intention = gate === 'ready' && plan && plan.morningPrime && typeof plan.morningPrime.intention === 'string' ? plan.morningPrime.intention : '';
   useEffect(() => {
     if (gate === 'ready' && !loaded) return;   // not yet known: leave what's there
-    lockScreen.showIntention({ date: gate === 'ready' ? today : '', intention: intention.slice(0, 140) });
+    lockScreen.showIntention({ date: gate === 'ready' ? today : '', intention: intention.slice(0, 140), quotes: quoteWeek(today) });
   }, [gate, loaded, today, intention]);
 
   const events = useMemo(() => calEvents(rawEvents), [rawEvents]);

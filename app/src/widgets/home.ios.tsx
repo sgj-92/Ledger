@@ -5,7 +5,7 @@
 // (core/widgetModel.ts: widgetChanges).
 import { Button, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  buttonStyle, containerBackground, font, foregroundStyle, frame, lineLimit, monospacedDigit, strikethrough, tint, widgetURL,
+  buttonStyle, containerBackground, font, foregroundStyle, frame, italic, lineLimit, minimumScaleFactor, monospacedDigit, strikethrough, tint, widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { addUserInteractionListener, createWidget, type WidgetEnvironment } from 'expo-widgets';
 
@@ -23,6 +23,23 @@ const Today = (props: DayWidgetProps, environment: WidgetEnvironment) => {
   const todayKey = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fill = [frame({ maxWidth: 9999, maxHeight: 9999, alignment: 'topLeading' }), containerBackground(bg, 'widget')];
   if (!props.date || props.date !== todayKey) {
+    // waiting for the app: the day's quote, then the prompt to open it (core/quotes.ts)
+    const q = (Array.isArray(props.quotes) ? props.quotes : []).find((x) => x.date === todayKey);
+    const fam = environment.widgetFamily;
+    if (q) {
+      const size = fam === 'systemLarge' ? 22 : fam === 'systemSmall' ? 15 : 17;
+      return (
+        <VStack alignment="leading" spacing={fam === 'systemLarge' ? 8 : 4} modifiers={[...fill, widgetURL('ledgernative://')]}>
+          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(gold)]}>TODAY</Text>
+          <Text modifiers={[font({ size, weight: 'medium', design: 'serif' }), italic(), lineLimit(fam === 'systemLarge' ? 7 : fam === 'systemSmall' ? 5 : 3), minimumScaleFactor(0.8)]}>{'“' + q.text + '”'}</Text>
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(soft), lineLimit(1)]}>{'— ' + q.by}</Text>
+          <Spacer />
+          <Text modifiers={[font({ size: fam === 'systemSmall' ? 12 : 13, weight: 'semibold' }), foregroundStyle(gold), lineLimit(1), minimumScaleFactor(0.85)]}>
+            {!props.date || fam === 'systemSmall' ? 'Open Ledger Native' : 'Open Ledger Native to start today'}
+          </Text>
+        </VStack>
+      );
+    }
     return (
       <VStack alignment="leading" spacing={4} modifiers={[...fill, widgetURL('ledgernative://')]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(gold)]}>TODAY</Text>
@@ -117,6 +134,23 @@ const Flow = (props: DayWidgetProps, environment: WidgetEnvironment) => {
   const todayKey = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fill = [frame({ maxWidth: 9999, maxHeight: 9999, alignment: 'topLeading' }), containerBackground(bg, 'widget')];
   if (!props.date || props.date !== todayKey) {
+    // waiting for the app: the day's quote, then the prompt to open it (core/quotes.ts)
+    const q = (Array.isArray(props.quotes) ? props.quotes : []).find((x) => x.date === todayKey);
+    const fam = environment.widgetFamily;
+    if (q) {
+      const size = fam === 'systemLarge' ? 22 : fam === 'systemSmall' ? 15 : 17;
+      return (
+        <VStack alignment="leading" spacing={fam === 'systemLarge' ? 8 : 4} modifiers={[...fill, widgetURL('ledgernative://?mode=flow')]}>
+          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(gold)]}>FLOW</Text>
+          <Text modifiers={[font({ size, weight: 'medium', design: 'serif' }), italic(), lineLimit(fam === 'systemLarge' ? 7 : fam === 'systemSmall' ? 5 : 3), minimumScaleFactor(0.8)]}>{'“' + q.text + '”'}</Text>
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(soft), lineLimit(1)]}>{'— ' + q.by}</Text>
+          <Spacer />
+          <Text modifiers={[font({ size: fam === 'systemSmall' ? 12 : 13, weight: 'semibold' }), foregroundStyle(gold), lineLimit(1), minimumScaleFactor(0.85)]}>
+            {!props.date || fam === 'systemSmall' ? 'Open Ledger Native' : 'Open Ledger Native to start today'}
+          </Text>
+        </VStack>
+      );
+    }
     return (
       <VStack alignment="leading" spacing={4} modifiers={[...fill, widgetURL('ledgernative://?mode=flow')]}>
         <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(gold)]}>FLOW</Text>

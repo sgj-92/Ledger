@@ -7,6 +7,7 @@ import { Action, Plan } from './types';
 import { addDays, timeToMin } from './dates';
 import { buildFlow, calDur, CalEvent } from './flow';
 import { calShownEvents } from './hiddenEvents';
+import { laterMidnights, quoteWeek } from './quotes';
 import type { DayWidgetProps, FocusWidgetProps, WidgetEntry, WidgetRow } from '../widgets/types';
 
 export const WIDGET_ROWS_MAX = 30;
@@ -39,7 +40,7 @@ export function buildDayWidget(actions: Action[], plan: Plan | null, events: Cal
         done: r.done, star: false, url: 'ledgernative://event?id=' + enc(r.e.id) });
     }
   });
-  return { date: today, label: widgetDayLabel(today), rows: rows.slice(0, WIDGET_ROWS_MAX), prime, toggled: [] };
+  return { date: today, label: widgetDayLabel(today), rows: rows.slice(0, WIDGET_ROWS_MAX), prime, toggled: [], quotes: quoteWeek(today) };
 }
 
 // Morning Prime's line on Today's widget while it isn't done
@@ -49,7 +50,8 @@ export function primeLine(st: { complete: boolean; skippedDay: string | null; re
 }
 
 // When the widgets redraw by themselves: now, each thing's start and end still to come today
-// (the now line moves on), and midnight (the day goes stale until the app writes the next one).
+// (the now line moves on), midnight (the day goes stale until the app writes the next one), and
+// each midnight after it that the week's quotes cover, so each morning shows its own quote.
 export function dayEntryDates(p: DayWidgetProps, now: Date): Date[] {
   const at = now.getTime();
   const midnight = p.date ? new Date(addDays(p.date, 1) + 'T00:00:00') : null;
@@ -67,8 +69,8 @@ export function dayEntryDates(p: DayWidgetProps, now: Date): Date[] {
       if (d.getTime() > at) out.push(d);
     });
   }
-  if (midnight && midnight.getTime() > at) out.push(midnight);
-  return out.slice(0, 60);
+  const later = midnight && midnight.getTime() > at ? [midnight, ...laterMidnights(p.date, 7, 1)] : [];
+  return out.slice(0, 60 - later.length).concat(later);
 }
 
 // The focus redraws now and when its timer ends ("Time's up")

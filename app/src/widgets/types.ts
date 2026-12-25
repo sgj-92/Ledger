@@ -1,10 +1,20 @@
 // What Ledger Native puts on the Lock Screen (docs/NATIVE_EXPO.md §7): the day's intention as a
 // widget, and the focus now as a Live Activity, pinned for as long as it's set.
 
+/** The day's quote (core/quotes.ts), shown while the widgets wait for the app to open. */
+export interface DayQuote {
+  /** the day it's for (YYYY-MM-DD) */
+  date: string;
+  text: string;
+  by: string;
+}
+
 export interface IntentionProps {
   /** The day the intention is for (YYYY-MM-DD). On a later day the widget asks for a new one. */
   date: string;
   intention: string;
+  /** a week of quotes from today: the one for the day shows until there's an intention */
+  quotes?: DayQuote[];
 }
 export const EMPTY_INTENTION: IntentionProps = { date: '', intention: '' };
 
@@ -17,7 +27,7 @@ export interface FocusActivityProps {
 }
 
 export interface LockScreen {
-  /** today's intention, and a fresh day from midnight */
+  /** today's intention, and a fresh day (with its quote) from each midnight of the week */
   showIntention(p: IntentionProps): void;
   /** the focus now, or null to take it off the Lock Screen */
   showFocus(p: FocusActivityProps | null): void;
@@ -57,6 +67,8 @@ export interface DayWidgetProps {
   prime: string;
   /** keys ticked or unticked in the widget since the app last wrote it */
   toggled: string[];
+  /** a week of quotes from the day: on a later day, that day's quote shows until the app opens */
+  quotes?: DayQuote[];
 }
 export const EMPTY_DAY: DayWidgetProps = { date: '', label: '', rows: [], prime: '', toggled: [] };
 

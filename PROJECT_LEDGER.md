@@ -762,6 +762,11 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-25 — The day's quote while the widgets wait (Shaun).** Ledger Native's Lock Screen Intention widget and
+  the Today and Flow widgets show a daily quote (about 60 well-known, named quotes built into the app, one a day) with a
+  prompt to open the app underneath, whenever they're waiting for the app. The app queues a week ahead
+  (`core/quotes.ts`, docs/NATIVE_EXPO.md §7).
+
 - **2026-12-21 — Strength: no Bodyweight; log by type (Shaun).** The Strength form drops Bodyweight (stored values kept,
   not shown) and gains "Just the type" (Upper body, Lower body, Full body, Push, Pull, Legs, Core, plus his own in
   `presets.strengthTypes`), saved as `workoutType` with no exercises needed; summaries read "Strength · Upper body".
@@ -3646,6 +3651,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-25 — Ledger Native widgets: the day's quote on the Lock Screen and the Today and Flow widgets while they wait
+  for the app (over the air; shows after the app opens once with the update).
 - 2026-12-21 — Strength log by type, Bodyweight removed (web, Ledger Native); Ledger Native's Replies Action can add a name
   to a channel.
 - 2026-12-21 — Ledger Native: slim Today top after Prime; Minimum day and Reset sprint in the ⋯ menu.

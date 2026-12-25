@@ -61,9 +61,15 @@ describe('the day on the widgets', () => {
 
 describe('when the widgets redraw', () => {
   const p = buildDayWidget([A('1', { time: '09:00', durationMin: 30 }), A('2', { time: '14:00' }), A('3')], null, [], D, '');
-  test('now, each start and end still to come, and midnight', () => {
+  test('now, each start and end still to come, and each midnight its quotes cover', () => {
     const dates = dayEntryDates(p, at(9, 10));
-    expect(dates.map((d) => d.toString())).toEqual([at(9, 10), at(9, 30), at(14, 0), new Date(2026, 11, 18, 0, 0)].map((d) => d.toString()));
+    const nights = [18, 19, 20, 21, 22, 23].map((d) => new Date(2026, 11, d, 0, 0));
+    expect(dates.map((d) => d.toString())).toEqual([at(9, 10), at(9, 30), at(14, 0), ...nights].map((d) => d.toString()));
+  });
+  test('a week of quotes rides with the day', () => {
+    expect(p.quotes).toHaveLength(7);
+    expect(p.quotes![0].date).toBe(D);
+    expect(p.quotes![6].date).toBe('2026-12-23');
   });
   test('signed out: just now', () => {
     expect(dayEntryDates({ date: '', label: '', rows: [], prime: '', toggled: [] }, at(9, 0))).toHaveLength(1);

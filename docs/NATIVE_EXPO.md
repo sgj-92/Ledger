@@ -292,8 +292,7 @@ Built with `expo-widgets` and Expo UI's SwiftUI components, as aCcountable's wid
 (`app/src/widgets/lockscreen.ios.tsx`; `lockscreen.tsx` does nothing on the web and in tests).
 
 - **Intention:** a Lock Screen widget (rectangular and inline). It shows today's intention
-  from Morning Prime and, from midnight, "Set today's intention" until the app next updates
-  it. Add it: long-press the Lock Screen → Customise → Lock Screen → add widget → Ledger
+  from Morning Prime and, until there is one, the day's quote (below). Add it: long-press the Lock Screen → Customise → Lock Screen → add widget → Ledger
   Native.
 - **The focus, as a Live Activity:** started when a focus is set, updated when it changes,
   ended when it's cleared. With no timer it is pinned and counts up ("On it for"); with one,
@@ -315,8 +314,17 @@ Built with `expo-widgets` and Expo UI's SwiftUI components, as aCcountable's wid
     counting up; "No focus set" when there isn't one.
   - Tapping a row opens it (an Action, the event, the training log, Morning Prime); anywhere else
     opens Today (Flow's opens Today on the Flow, Focus's the focus).
-  - From midnight until the app writes the new day, Today and Flow say "Open Ledger Native for
-    today". Signed out, all three say "Open Ledger Native".
+  - From midnight until the app writes the new day, Today and Flow show the day's quote, who said
+    it, and "Open Ledger Native to start today" (2026-12-25). Signed out, all three say "Open
+    Ledger Native".
+- **The day's quote (2026-12-25, Shaun):** about 60 short, named quotes built into the app
+  (`core/quotes.ts`), one a day (the same all day; picked by date as Ledger's header line is).
+  The app writes a week of them with each widget timeline, plus an entry at each of those
+  midnights, so a new quote is there every morning even if the app hasn't been opened. The
+  Intention widget shows it until there's an intention for the day, with "Open Ledger Native"
+  (or "Set today's intention" once the app has opened that day) underneath; inline, only quotes
+  of 32 characters or fewer, else the prompt. A week with the app never opened runs out on the
+  last day's quote.
 - **Ticking in a widget:** the circle on an Action or event flips at once in the widget, but the
   widget can't reach Ledger: Ledger Native saves the tick the next time it's opened or comes to
   the front (or at once, if it's running), through Today's own paths (an Action as its circle
