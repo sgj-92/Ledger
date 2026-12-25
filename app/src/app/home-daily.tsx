@@ -49,7 +49,7 @@ export default function HomeDailySheet() {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={dailyWhose(c, uid)} sub="Daily tasks" onClose={() => router.back()} />
         <View style={s.step}>
           <Pressable onPress={() => setDate(addDays(date, -1))} accessibilityRole="button" accessibilityLabel="The day before" style={s.arrow}><Text style={s.arrowT}>‹</Text></Pressable>

@@ -12,7 +12,7 @@ export default function TodaysMinimum() {
   const { by } = useLocalSearchParams<{ by?: string }>();
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="What will you commit to today?" sub="Just the smallest version. One is enough." onClose={() => router.back()} closeLabel="Cancel" />
         <MinimumStep by={by === 'prime' ? 'prime' : 'today'} onDone={() => router.back()} />
       </ScrollView>

@@ -69,7 +69,7 @@ export default function SJRecordSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={name} sub={[SJ_KIND[kind].one + (r.status === 'archived' ? ' · archived' : ''), detail].filter(Boolean).join(' · ')} onClose={() => router.back()} />
 
         <SectionHead label="Open actions" value={open.length ? String(open.length) : ''} />

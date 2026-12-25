@@ -113,7 +113,7 @@ function Form({ area, ws, onNext }: { area: string; ws: string; onNext: () => vo
   const more = REVIEW_FIELDS.filter((f, i) => i > 0 && !shown[f.k] && !String(fields[f.k] || '').trim());
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={R0.title} sub={reviewSub(area, ws)} onClose={() => router.back()} />
         {done && done.at ? <Text style={s.done}>{'✓ ' + approvedText(done.at)}</Text> : null}
 

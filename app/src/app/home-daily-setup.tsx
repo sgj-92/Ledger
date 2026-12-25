@@ -107,7 +107,7 @@ function RepeatForm({ uid, repId }: { uid: string; repId: string | null }) {
   const whose = uid === h.me ? 'your' : nameOf(c, uid) + '’s';
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={repId ? 'Repeating task' : 'New repeating task'} sub={'On ' + whose + ' list, each day it falls on'} onClose={() => router.back()} closeLabel="Back" />
         {repId && !loaded ? <Text style={T.meta}>Loading…</Text> : null}
         <Label t="Task" />

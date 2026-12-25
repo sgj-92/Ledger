@@ -762,6 +762,12 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+- **2026-12-25 — The Day Plan inside Morning Prime (Shaun).** Prime's Plan half shows the Day Plan's own sections in
+  place, saved as edited: Actions (key tasks starred in the list, up to three) carrying the key tasks step, Health &
+  fitness carrying the meals step, Constraints, Day notes, then Finish planning carrying the plan review, then the
+  other plan steps. The Day Plan sheet keeps its draft and Save / Finish planning, and gains the stars. Web and Ledger
+  Native, one shared set of sections in each.
+
 - **2026-12-25 — The day's quote while the widgets wait (Shaun).** Ledger Native's Lock Screen Intention widget and
   the Today and Flow widgets show a daily quote (about 60 well-known, named quotes built into the app, one a day) with a
   prompt to open the app underneath, whenever they're waiting for the app. The app queues a week ahead
@@ -3651,6 +3657,8 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-25 — The Day Plan inside Morning Prime, key-task stars on Actions (web, Ledger Native); Ledger Native sheets keep
+  a focused field above the keyboard (Day notes was hidden).
 - 2026-12-25 — Ledger Native widgets: the day's quote on the Lock Screen and the Today and Flow widgets while they wait
   for the app (over the air; shows after the app opens once with the update).
 - 2026-12-21 — Strength log by type, Bodyweight removed (web, Ledger Native); Ledger Native's Replies Action can add a name

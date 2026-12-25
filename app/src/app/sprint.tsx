@@ -32,7 +32,7 @@ export default function SprintSheet() {
   if (s.state === 'active') {
     return (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
-          <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
             <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} /><SprintPanel s={s} inSheet /></ScrollView>
         </KeyboardAvoidingView>
     );
@@ -71,7 +71,7 @@ function Start({ sp }: { sp: Sprints }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
-        <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
           <SheetHead title="Reset sprint" sub="Clear your head." onClose={() => router.back()} />
           <Text style={T.label}>One thing per line</Text>
           <TextInput

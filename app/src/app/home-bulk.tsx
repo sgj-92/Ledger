@@ -103,7 +103,7 @@ export default function HomeBulkSheet() {
   if (stage === 'list') {
     return (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <SheetHead title="Add several tasks" sub="One per line — type them or paste a list." onClose={() => router.back()} />
           <Label t="Tasks" />
           <TextInput
@@ -130,7 +130,7 @@ export default function HomeBulkSheet() {
   const setRow = (id: string, patch: Partial<BulkRow>) => setRows((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Check the list" sub={sum.sub} onClose={() => router.back()} />
         <Label t="For" />
         <Who people={people} me={h.me} value={forUid} onPick={setFor} label="For all" />

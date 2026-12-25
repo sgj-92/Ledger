@@ -49,7 +49,7 @@ export default function SJFormSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title={existing ? 'Edit details' : kind === 'client' ? 'Add a client' : 'Add to the team'}
           sub={existing ? undefined : kind === 'client' ? 'Their actions, conversations and notes, together.' : 'Someone you work with — they don’t sign in.'}

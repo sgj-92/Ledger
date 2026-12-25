@@ -86,7 +86,7 @@ export default function PersonSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title={existing ? 'Keep in touch' : 'Add a person'}
           sub={st && existing ? personWhen(st) + (existing.paused ? ' · paused' : st.due ? ' · time to check in' : ' · next in ' + plural(st.left, 'day')) : 'Someone to check in with, and how often.'}

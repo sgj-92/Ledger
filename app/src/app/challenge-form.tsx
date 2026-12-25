@@ -77,7 +77,7 @@ function Form({ c }: { c: CzChallenge | null }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={c ? 'Edit challenge' : 'Start a challenge'} sub={c ? undefined : 'A named stretch of days. Add its daily tasks next.'} onClose={() => router.back()} />
         <Text style={s.label}>Challenge name</Text>
         <TextInput

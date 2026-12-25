@@ -202,7 +202,7 @@ function Editor({ a }: { a: Action }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Edit action" onClose={cancel} closeLabel="Cancel" />
 
         <Text style={s.label}>Action</Text>

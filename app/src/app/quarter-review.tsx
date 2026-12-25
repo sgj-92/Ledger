@@ -77,7 +77,7 @@ function Form({ q }: { q: string }) {
   const plan = nextQuarterPlan(ctx, q, results, !!done);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Quarter review" sub={quarterSub(q, today)} onClose={() => router.back()} />
         {done && done.at ? <Text style={s.done}>{'✓ ' + closedText(done.at)}</Text> : null}
 

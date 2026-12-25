@@ -49,7 +49,7 @@ export default function Steps() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Steps" sub="One total for the day." onClose={() => router.back()} />
         <View style={s.dateRow}>
           <Text style={[T.body, { flex: 1 }]}>Date</Text>

@@ -55,7 +55,7 @@ export default function HomeRequestSheet() {
   if (mode === 'day') return <ChooseDay r={r} done={() => setMode('view')} />;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={r.text} sub={kicker(c, r) + (r.visibility === 'home' ? ' · everyone at Home' : '')} onClose={() => router.back()} />
         <Detail r={r} setMode={setMode} />
         <Text style={[T.label, { marginTop: S[6] }]}>Updates</Text>
@@ -241,7 +241,7 @@ function Edit({ r, done }: { r: HomeReq; done: () => void }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={own ? 'Edit task' : 'Edit request'} onClose={done} closeLabel="Cancel" />
         <Label t="What’s needed?" />
         <TextInput style={[s.input, s.multi]} value={text} onChangeText={setText} multiline maxLength={280} accessibilityLabel="What’s needed" />
@@ -271,7 +271,7 @@ function CantDo({ r, done }: { r: HomeReq; done: () => void }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Can’t do it" sub={r.text} onClose={done} closeLabel="Back" />
         <Label t="Why" opt />
         <TextInput style={[s.input, s.multi]} value={why} onChangeText={setWhy} multiline maxLength={200} placeholder="e.g. Out until Friday" placeholderTextColor={C.text3} autoFocus accessibilityLabel="Why" />

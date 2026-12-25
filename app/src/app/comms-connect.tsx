@@ -62,7 +62,7 @@ export default function CommsConnect() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Comms sweep channels" sub="The places you check for messages, in the order you go through them." onClose={() => router.back()} />
         <Text style={cs.label}>Channels · one per line</Text>
         <TextInput

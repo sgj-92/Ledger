@@ -118,7 +118,7 @@ function Editor({ r, date, today }: { r: LifeContext | null; date: string; today
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Life context" sub="What affected the day. Private to you." onClose={() => router.back()} />
 
         <Text style={s.label}>What happened</Text>

@@ -38,7 +38,7 @@ export default function Add() {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={pick ? 'Add action' : date === today ? 'Add to today' : 'Add to ' + relativeDayLabel(date, today)} onClose={() => router.back()} />
         <TextInput
           style={s.input} value={title} onChangeText={setTitle} placeholder="What needs doing?" placeholderTextColor={C.text3}

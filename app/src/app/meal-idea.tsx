@@ -26,7 +26,7 @@ export default function MealIdea() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={p.id ? 'Meal idea' : 'New meal idea'} onClose={() => router.back()} />
         <Text style={s.label}>Meal or food</Text>
         <TextInput style={s.input} value={v} onChangeText={setText} multiline autoFocus={!p.id} placeholder={'e.g. Salmon traybake\nwith greens and new potatoes'}

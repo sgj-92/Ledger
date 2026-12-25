@@ -61,7 +61,7 @@ export default function HomeOngoingSheet() {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={o.title} sub={kick} onClose={() => router.back()} />
         {o.why ? <Text style={[T.why, { marginTop: -S[2] }]}>{o.why}</Text> : null}
         <Text style={[s.state, o.status === 'done' && { color: C.good }]}>{state}</Text>

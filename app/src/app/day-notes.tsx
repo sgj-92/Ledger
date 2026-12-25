@@ -50,7 +50,7 @@ export default function DayNotes() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Day notes" sub={shortDayLabel(date) + ' · thoughts and context'} onClose={close} />
         <TextInput
           style={s.input} value={v} onChangeText={onChange} multiline editable={plan !== undefined}

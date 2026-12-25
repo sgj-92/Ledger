@@ -80,7 +80,7 @@ function Form({ date, today, rec, onClosed }: { date: string; today: string; rec
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Nutrition" sub="Food fuels a remarkable you." onClose={() => router.back()} />
         <View style={s.line}>
           <Text style={[T.body, { flex: 1 }]}>Date</Text>

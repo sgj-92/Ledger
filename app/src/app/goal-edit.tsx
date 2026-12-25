@@ -103,7 +103,7 @@ function Form({ existing, opts }: { existing: GoalRec | null; opts: { area?: str
   const quarter = f.horizon === 'quarter';
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={existing ? 'Edit goal' : quarter ? 'New 90-day goal' : 'New goal'} onClose={() => router.back()} />
         <Text style={s.label}>Goal</Text>
         <TextInput

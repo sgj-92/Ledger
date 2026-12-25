@@ -53,7 +53,7 @@ export default function FocusTimer() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.fill}>
-        <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
           <SheetHead title="Focus timer" sub="How long, then what to focus on." onClose={() => router.back()} />
           <View style={st.chips} accessibilityRole="radiogroup" accessibilityLabel="How long">
             {FOCUS_TIMER_CHOICES.map((m) => <Chip key={m} title={m + ' min'} on={min === m} onPress={() => setMin(m)} />)}

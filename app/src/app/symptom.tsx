@@ -61,7 +61,7 @@ function Editor({ rec, date, exposureId, sessions, today }: { rec: Sess | null; 
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Symptoms" sub="Recorded for when you noticed them." onClose={() => router.back()} />
         <View style={s.line}>
           <Text style={[T.body, { flex: 1 }]}>Noticed on</Text>
@@ -125,7 +125,7 @@ function Legacy({ rec, all }: { rec: Sess; all: Sess[] }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={TYPE_LABEL.gluten} sub={sessionDetailText(rec, all)} onClose={() => router.back()} />
         <View style={s.line}>
           <Text style={[T.body, { flex: 1 }]}>Date</Text>

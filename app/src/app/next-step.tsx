@@ -60,7 +60,7 @@ export default function NextStep() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Done" sub={doneTitle} onClose={() => router.back()} />
         <Text style={[T.body, { marginBottom: S[4] }]}>What happens next with <Text style={{ fontWeight: '700' }}>{name}</Text>?</Text>
 

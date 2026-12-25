@@ -91,7 +91,7 @@ export default function HomeMealsSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Meals" sub={admin ? 'Breakfast, lunch and dinner, for each of them.' : 'What’s planned to eat, by Shaun and Abi.'} onClose={() => router.back()} />
         <View style={s.weeks} accessibilityRole="tablist">
           {weeks.map((w, i) => (

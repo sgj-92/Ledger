@@ -58,7 +58,7 @@ function Form({ existing }: { existing: FocusItem | null }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={existing ? 'Edit focus area' : 'New focus area'} onClose={() => router.back()} />
         <Text style={s.label}>Category</Text>
         <View style={s.chips}>{FOCUS_CATEGORIES.map((c) => <Chip key={c.key} title={c.label} on={category === c.key} onPress={() => setCategory(c.key)} />)}</View>

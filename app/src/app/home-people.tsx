@@ -88,7 +88,7 @@ function AddSomeone({ people }: { people: PeopleMember[] }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Add someone" sub="Their account needs its role first: Firebase Console → ledger_users → their Account ID, role: household." onClose={() => router.back()} closeLabel="Back" />
         {loadErr ? <Text style={T.sub}>Couldn’t load accounts — check your connection.</Text>
           : list === null ? <Text style={T.sub}>Looking…</Text>

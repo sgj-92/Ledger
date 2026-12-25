@@ -90,7 +90,7 @@ export default function GoalPage() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={g.title || 'Untitled goal'} sub={goalPageKicker(ctx, g)} onClose={() => router.back()} />
         {st !== 'active' ? (
           <Text style={[T.sub, { color: st === 'achieved' ? C.good : C.text2 }]}>

@@ -82,7 +82,7 @@ export default function OutcomeSheet() {
   const startsOn = startsOnOf(presets as never);
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={editing ? 'Outcome' : 'New outcome'} sub={relativeWeekLabel(ws, today, startsOn) + ' · ' + weekRangeLabel(ws)} onClose={() => router.back()} />
         {editing && !existing && weeks.length ? <Text style={[T.meta, { marginTop: S[3] }]}>This outcome isn’t here any more.</Text> : null}
         <Text style={s.label}>Outcome</Text>

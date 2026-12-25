@@ -43,7 +43,7 @@ export default function WeighIn() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Weigh-in" sub={date !== today ? niceDate(date) + (rec ? ' · logged' : '') : rec ? 'Logged today' : undefined} onClose={() => router.back()} />
         <Text style={s.label}>Weight</Text>
         <View style={s.kgRow}>

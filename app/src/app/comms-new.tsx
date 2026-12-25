@@ -58,7 +58,7 @@ export default function CommsNew() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title={isConv ? 'New conversation' : 'New matter'} sub={isConv ? 'Anyone you’re talking to or waiting on.' : 'The wider thing that is happening.'}
           onClose={() => router.back()}

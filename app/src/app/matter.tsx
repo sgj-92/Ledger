@@ -51,7 +51,7 @@ export default function MatterSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={cur.title || 'Untitled matter'} sub="Matter" onClose={() => router.back()} />
         <Field value={String(cur.title || '')} onSave={(t) => patch({ title: t.trim() })} label="Matter" placeholder="What is happening? e.g. Pinewood sale" maxLength={120} />
         <View style={{ marginTop: S[4] }}>

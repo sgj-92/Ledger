@@ -71,7 +71,7 @@ function CountSheet({ c, t: def, day, d }: { c: CzChallenge; t: CzTask; day: str
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={t.title} sub={(day === today ? 'Today' : shortDayLabel(day)) + (target ? ' · ' + target + ' ' + unit + ' a day' : '')} onClose={() => router.back()} />
         <Text style={s.label}>Total for the day</Text>
         <TextInput style={s.num} value={val} onChangeText={setVal} keyboardType="number-pad" placeholder="0" placeholderTextColor={C.text3}
@@ -109,7 +109,7 @@ function WeekCountSheet({ c, t: def, day, d }: { c: CzChallenge; t: CzWeekly; da
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={t.title} sub={czWeeklyTargetLabel(t)} onClose={() => router.back()} />
         <View style={s.week}>
           <View style={s.weekHead}>
@@ -211,7 +211,7 @@ function TaskSheet({ c, task, day, d }: { c: CzChallenge; task: CzTask | null; d
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={editing ? 'Edit daily task' : 'Add daily task'} sub={editing ? 'Changes can apply to one day or from a day on.' : 'Part of every challenge day you choose.'} onClose={() => router.back()} />
         {offDay ? (
           <View style={s.offBox}>
@@ -332,7 +332,7 @@ function WeeklySheet({ c, target, dateStr, d }: { c: CzChallenge; target: CzWeek
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={editing ? 'Edit weekly target' : 'Add weekly target'} sub="A total for the week, built up across its days." onClose={() => router.back()} />
         {offWeek ? (
           <View style={s.offBox}>

@@ -102,7 +102,7 @@ export default function ConversationSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={convTitle(cur)} sub={'Conversation' + (m ? ' · ' + (m.title || 'Matter') : '')} onClose={() => router.back()} />
         {m ? (
           <Pressable onPress={() => router.push({ pathname: '/matter', params: { id: m.id } })} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', marginTop: -S[3] }}>

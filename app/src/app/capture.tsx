@@ -153,7 +153,7 @@ export default function Capture() {
     const S0 = st.current, c = counts();
     return (
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <SheetHead title="Check the list" sub={[c.add ? c.add + ' new' : '', c.upd ? c.upd + ' to update' : ''].filter(Boolean).join(' · ') || 'Nothing yet'} onClose={() => router.back()} />
           <Text style={cs.label}>From</Text>
           <Chips options={CQ_SOURCES} value={S0.source} onChange={setSource} />
@@ -237,7 +237,7 @@ export default function Capture() {
   const n = lines.length;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Quick capture" sub="Who needs a reply? One per line — a name, then what’s needed." onClose={() => router.back()} />
         <Text style={cs.label}>People</Text>
         <TextInput

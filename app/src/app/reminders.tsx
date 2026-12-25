@@ -51,7 +51,7 @@ export default function Reminders() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title="Reminders"
           sub="A notification on your devices at these times. Morning Prime, Wind-down, the sweep and the reviews stay quiet once they’re done."

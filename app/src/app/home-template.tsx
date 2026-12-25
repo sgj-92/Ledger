@@ -71,7 +71,7 @@ function Form({ t }: { t: Template | null }) {
   const daysOn = sc.freq === 'weekdays' || sc.freq === 'weekly';
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={editing ? 'Edit responsibility' : 'Recurring responsibility'} sub={editing ? 'Changes apply from the next one.' : 'Set it up once; it comes round by itself.'}
           onClose={() => router.back()} closeLabel="Cancel" />
         <Label t="What" />

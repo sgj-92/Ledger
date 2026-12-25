@@ -44,7 +44,7 @@ export default function HomeListSheet() {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={r.text} sub={r.pinned ? 'Pinned list' : 'List'} onClose={() => router.back()} />
         {naming !== null ? (
           <TextInput

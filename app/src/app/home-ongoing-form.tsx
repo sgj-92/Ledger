@@ -79,7 +79,7 @@ function Task({ o, fromReq }: { o: Ongoing | null; fromReq: HomeReq | null }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={ogTitle(editing, !!fromReq)} onClose={() => router.back()} closeLabel="Cancel" />
         {fromReq ? <Text style={[T.meta, { marginBottom: S[2] }]}>{ogFromNote(c, fromReq, a ? a.date : null)}</Text> : null}
         <Label t="What is it?" />
@@ -149,7 +149,7 @@ function Steps({ o }: { o: Ongoing }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title="Add steps" sub={o.title} onClose={() => router.back()} closeLabel="Back" />
         <Label t="Steps · one per line" />
         <TextInput style={[s.input, { minHeight: 110, paddingTop: 12, textAlignVertical: 'top' }]} value={text} onChangeText={setText} multiline maxLength={4000} autoFocus
@@ -190,7 +190,7 @@ function Waiting({ o }: { o: Ongoing }) {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={prev ? 'Waiting on' : 'Waiting on someone'} sub={o.title} onClose={() => router.back()} closeLabel="Back" />
         <Label t="Who, or what" />
         <TextInput style={s.input} value={on} onChangeText={setOn} maxLength={80} autoFocus={!prev} placeholder="e.g. Tara at NAS to reply" placeholderTextColor={C.text3}

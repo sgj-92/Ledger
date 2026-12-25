@@ -55,7 +55,7 @@ export default function HomeNewSheet() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={self ? 'New task' : 'New request'} onClose={() => router.back()} closeLabel="Cancel" />
         <Label t="For" />
         <View style={s.chips}>

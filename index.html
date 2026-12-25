@@ -3328,6 +3328,24 @@
     font-family: var(--sans); font-size: 12px; letter-spacing: 0.01em; color: var(--text-3);
   }
   .mp-skip-toggle[aria-pressed="true"] { color: var(--gold); font-weight: 500; }
+  /* The Day Plan inside Morning Prime (2026-12-25): the sheet's own sections, each with the
+     mark of the step it carries (key tasks, meals), then Finish planning, the plan step */
+  .mpd .dp-sec:last-of-type { border-bottom: none; margin-bottom: 0; }
+  .mpd-head { display: flex; align-items: center; gap: 13px; }
+  .mpd-head .dp-head { flex: 1; min-width: 0; min-height: 48px; }
+  .mpd-mark.mp-tick { margin: 0; cursor: default; }
+  .mpd-mark-none { flex-shrink: 0; width: 22px; }
+  .mpd-head .mp-step-ic.mpd-mark, .mpd-finish-row .mp-step-ic.mpd-mark { width: 22px; justify-content: center; color: var(--text-2); }
+  .mpd-sec.skipped .dp-head-label, .mpd-sec.skipped .dp-head-sum { color: var(--text-3); }
+  .mpd-sec.choosing .dp-head-sum { display: none; }
+  .mpd-finish-row { border-top: 1px solid var(--line); }
+  .mpd-finish-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; }
+  .mpd-finish {
+    min-height: 40px; padding: 9px 18px; border-radius: 100px; cursor: pointer;
+    border: 1px solid rgba(var(--gold-rgb),0.45); background: rgba(var(--gold-rgb),0.08); color: var(--gold);
+    font-family: var(--sans); font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em;
+  }
+  .mpd-finish:active { background: rgba(var(--gold-rgb),0.16); }
 
   .mp-intention-wrap { padding-top: 13px; }
   .mp-intention-wrap textarea {
@@ -4207,13 +4225,13 @@
   .dpa-row.done .dpa-title { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--text-3); }
   .dpa-meta { font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
   .dpa-star {
-    flex-shrink: 0; width: 32px; height: 32px; margin: -4px -4px -4px 0; border-radius: 50%;
+    flex-shrink: 0; width: 44px; height: 44px; margin: -10px -10px -10px -6px; border-radius: 50%;
     background: none; border: none; cursor: pointer; color: var(--text-3); opacity: 0.55;
     display: flex; align-items: center; justify-content: center;
   }
   .dpa-star svg { width: 15px; height: 15px; display: block; }
   .dpa-star.on { color: var(--gold); opacity: 1; }
-  .dpa-star:disabled { opacity: 0.18; cursor: default; }
+  .dpa-star:disabled, .dpa-star[aria-disabled="true"] { opacity: 0.18; cursor: default; }
   .dpa-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .dpa-add-btn {
     display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 100px;
@@ -25121,6 +25139,12 @@
   }
 
   var mpExpanded = {};        // dateStr -> bool, session-only disclosure state
+  // The Day Plan inside Morning Prime (2026-12-25): its form now, which sections are open
+  // (dateStr -> { section: bool }, session-only), a redraw held back while a field in it is
+  // being typed in, and where focus goes after a change redraws the card
+  var mpdForm = null, mpdOpen = {}, mpdPendingRender = false, mpRefocus = null;
+  // a press inside it (finger or mouse still down) also holds the redraw, so the press lands
+  var mpdHold = false;
   var mpSkipMode = {};        // dateStr -> bool, showing Skip on the steps still open
   var mpIntentionDraft = {};  // dateStr -> string, uncommitted edit
 
@@ -25234,6 +25258,169 @@
     if (el && el.scrollIntoView) setTimeout(function(){ el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
 
+  // ---- the Day Plan inside Morning Prime (2026-12-25) ----
+  // Plan shows the Day Plan's own sections in place: Actions carries the key-task step,
+  // Health & fitness the meals step, then Constraints and Day notes, then Finish planning,
+  // which is the plan step. The other plan steps keep their rows, in the routine's order.
+  var MPD_SECS = ['actions', 'health', 'constraints', 'notes'];
+  var MPD_STEP = { actions: 'keys', health: 'meals' };
+  var MPD_KEYS = { keys: 1, meals: 1, plan: 1 };
+  function mpdStepOf(st, key){
+    return st.planSec.items.find(function(x){ return x.item && x.item.key === key; }) || null;
+  }
+  // the step's mark: the tick circle (done, open or skipped), or the clock while it's for later
+  function mpdMark(x){
+    if (!x) return '<span class="mpd-mark mpd-mark-none" aria-hidden="true"></span>';
+    if (x.later) return '<span class="mp-step-ic mpd-mark" aria-hidden="true">' + UI_ICON.clock + '</span>';
+    return '<span class="mp-tick mpd-mark' + (x.done ? ' on' : '') + (x.skipped ? ' skip' : '') + '" aria-hidden="true">' +
+      (x.done ? CHECK_SVG : (x.skipped ? RT_SKIP_SVG : '')) + '</span>';
+  }
+  // Later / Skip while choosing, Undo once it's skipped or for later (wired by wireRoutineRows)
+  function mpdStepActions(x, opts){
+    if (!x) return '';
+    var id = x.item.id;
+    if (x.skipped) return '<button type="button" class="mp-skip-btn" data-rt-unskip="' + id + '">Undo</button>';
+    if (x.later) return '<button type="button" class="mp-skip-btn" data-rt-unlater="' + id + '">Undo</button>';
+    if (opts.skipMode && x.skippable && !x.resolved){
+      return (opts.laterOk ? '<button type="button" class="mp-skip-btn mp-later-btn" data-rt-later="' + id + '">Later</button>' : '') +
+        '<button type="button" class="mp-skip-btn" data-rt-skip="' + id + '">Skip</button>';
+    }
+    return '';
+  }
+  // first shown open while its step is still to do; from then on it stays as it is until
+  // folded, so a section doesn't close under the finger the moment its step resolves
+  function mpdSecOpen(dateStr, st, k){
+    var o = mpdOpen[dateStr] || (mpdOpen[dateStr] = {});
+    if (!Object.prototype.hasOwnProperty.call(o, k)){
+      var x = MPD_STEP[k] ? mpdStepOf(st, MPD_STEP[k]) : null;
+      o[k] = !!(x && !x.resolved);
+    }
+    return !!o[k];
+  }
+  function mpdBlockHtml(dateStr, st, opts){
+    var form = opts.form;
+    var secs = MPD_SECS.map(function(k){
+      var x = MPD_STEP[k] ? mpdStepOf(st, MPD_STEP[k]) : null;
+      var open = mpdSecOpen(dateStr, st, k);
+      var choosing = !!(x && opts.skipMode && x.skippable && !x.resolved);
+      return '<section class="dp-sec mpd-sec' + (open ? ' open' : '') + (x && x.skipped ? ' skipped' : '') + (choosing ? ' choosing' : '') + '" data-mpd-sec="' + k + '">' +
+        '<div class="mpd-head">' + mpdMark(x) +
+          '<button type="button" class="dp-head" data-mpd-toggle="' + k + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="mpdBody_' + k + '">' +
+            '<span class="dp-head-label">' + DP_LABEL[k] + '</span>' +
+            '<span class="dp-head-sum" data-mpd-sum="' + k + '"></span>' +
+            (x ? '<span class="vh" data-mpd-step="' + k + '"></span>' : '') +
+            '<span class="dp-head-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>' +
+          '</button>' + mpdStepActions(x, opts) +
+        '</div>' +
+        '<div class="dp-body" id="mpdBody_' + k + '"><div class="dp-body-inner"><div class="dp-body-pad">' + form.body(k) + '</div></div></div>' +
+      '</section>';
+    }).join('');
+    // Finish planning: the Day Plan's own declaration, and Morning Prime's plan step
+    var px = mpdStepOf(st, 'plan');
+    var planned = !!st.planReviewedAt;
+    var fin = '<div class="mp-step-row mpd-finish-row' + (px && px.skipped ? ' skipped' : '') + (px && px.later ? ' later' : '') + '">' +
+      mpdMark(px || (planned ? { done: true } : null)) +
+      (planned
+        ? '<span class="mp-step static done"><span class="mp-step-label">Planned</span><span class="mp-step-val">Reviewed ' + mpTimeLabel(st.planReviewedAt) + '</span></span>'
+        : '<span class="mpd-finish-wrap"><button type="button" class="mpd-finish" id="mpdFinish">Finish planning</button>' +
+            (px && (px.skipped || px.later) ? '<span class="mp-step-val">' + (px.skipped ? 'Skipped today' : primeLaterLabel(px)) + '</span>' : '') +
+          '</span>') +
+      mpdStepActions(px, opts) +
+    '</div>';
+    return '<div class="mpd" id="mpdForm">' + secs + fin + '</div>';
+  }
+  // Plan's rows: the intention (with its field), the Day Plan block where its first step
+  // falls, and the rest of the steps as rows. Without the form (another day, a minimum day)
+  // every step is its row, as before.
+  function mpPlanRowsHtml(dateStr, st, opts){
+    var items = st.planSec.items, form = opts.form, out = '', placed = !form;
+    var hasStep = items.some(function(x){ return x.item && MPD_KEYS[x.item.key]; });
+    var hasIntention = items.some(function(x){ return x.item && x.item.key === 'intention'; });
+    if (form && !hasStep && !hasIntention){ out += mpdBlockHtml(dateStr, st, opts); placed = true; }
+    items.forEach(function(x, i){
+      var k = x.item && x.item.key;
+      if (form && MPD_KEYS[k]){
+        if (!placed){ out += mpdBlockHtml(dateStr, st, opts); placed = true; }
+        return;
+      }
+      out += routineRowHtml(x, { num: form ? 0 : i + 1, skipMode: opts.skipMode, laterOk: opts.laterOk }) + (k === 'intention' ? opts.intentionHtml : '');
+      if (k === 'intention' && !placed && !hasStep){ out += mpdBlockHtml(dateStr, st, opts); placed = true; }
+    });
+    if (!hasIntention) out += opts.intentionHtml;
+    if (!placed) out += mpdBlockHtml(dateStr, st, opts);
+    return out;
+  }
+  // section summaries are written as text (constraints and notes are his own words)
+  function mpdFillSums(dateStr){
+    var root = document.getElementById('mpdForm');
+    if (!root || !mpdForm) return;
+    var st = mpState(dateStr);
+    MPD_SECS.forEach(function(k){
+      var x = MPD_STEP[k] ? mpdStepOf(st, MPD_STEP[k]) : null;
+      var el = root.querySelector('[data-mpd-sum="' + k + '"]');
+      if (el) el.textContent = x && x.skipped ? 'Skipped today' : x && x.later ? primeLaterLabel(x) : mpdForm.summary(k);
+      var sr = root.querySelector('[data-mpd-step="' + k + '"]');
+      if (sr && x) sr.textContent = ' \u00b7 Morning Prime: ' + x.item.label + (x.done ? ', done' : x.skipped ? ', skipped today' : x.later ? ', later today' : ', still to do');
+    });
+  }
+  function mpdPressHold(){
+    if (!mpdForm) return;
+    mpdHold = true;
+    var up = function(){
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
+      setTimeout(function(){
+        mpdHold = false;
+        var ae = document.activeElement, now = document.getElementById('mpdForm');
+        if (!(now && ae && now.contains(ae) && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT'))){
+          if (mpdForm) mpdForm.flush();
+          if (mpdPendingRender) renderMorningPrime();
+        }
+      }, 0);
+    };
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+  }
+  function mpdWire(wrap, dateStr, st){
+    var root = wrap.querySelector('#mpdForm');
+    if (!root) return;
+    mpdForm.wire(root);
+    mpdFillSums(dateStr);
+    root.querySelectorAll('[data-mpd-toggle]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var k = btn.dataset.mpdToggle;
+        var sec = root.querySelector('[data-mpd-sec="' + k + '"]');
+        var on = !sec.classList.contains('open');
+        sec.classList.toggle('open', on);
+        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        (mpdOpen[dateStr] = mpdOpen[dateStr] || {})[k] = on;
+      });
+    });
+    var fin = root.querySelector('#mpdFinish');
+    if (fin) fin.addEventListener('click', function(){
+      mpdForm.flush();
+      savePlanFields(dateStr, { planReviewedAt: new Date().toISOString() });
+      showPinToast('Today is planned', false, CHECK_SVG);
+    });
+    // a press anywhere on the card is let through before any redraw (Save included): held
+    // from pointer down until just after it's up. The card's box outlives its redraws.
+    if (!wrap.dataset.mpdHold){
+      wrap.dataset.mpdHold = '1';
+      wrap.addEventListener('pointerdown', mpdPressHold, true);
+    }
+    // leaving a field: what's typed is saved now, and a redraw held back while typing happens
+    root.addEventListener('focusout', function(){
+      setTimeout(function(){
+        if (mpdHold) return;              // the press's own release does this
+        var now = document.getElementById('mpdForm');
+        var ae = document.activeElement;
+        if (now && ae && now.contains(ae) && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
+        if (mpdForm) mpdForm.flush();
+        if (mpdPendingRender) renderMorningPrime();
+      }, 0);
+    });
+  }
+
   function renderMorningPrime(){
     var wrap = document.getElementById('morningPrime');
     if (!wrap) return;
@@ -25241,6 +25428,12 @@
     if (mpSigDrawing && document.getElementById('sigPad')){ mpSigPendingRender = true; return; }
     mpSigDrawing = false;
     mpSigPendingRender = false;
+    // nor is typing in the Day Plan's fields: it redraws once the field is left
+    var typing = document.activeElement;
+    if (mpdHold || (typing && typing.closest && typing.closest('#mpdForm') && (typing.tagName === 'TEXTAREA' || typing.tagName === 'INPUT'))){
+      mpdPendingRender = true; return;
+    }
+    mpdPendingRender = false;
     var dateStr = viewedDate;
     var isToday = dateStr === todayStr();
     var st = mpState(dateStr);
@@ -25267,6 +25460,11 @@
           '<span class="mp-count" id="mpCount"></span>' +
         '</div>'
       : '';
+    // today, a normal day: the Day Plan's own sections, saved as they're edited
+    mpdForm = isToday && st.planSec.total && !st.planSec.minimumDay && !st.skippedDay
+      ? dayPlanForm(dateStr, { live: true, pfx: 'mpd_', noKeysLink: mpdStepOf(st, 'keys') && !mpdStepOf(st, 'keys').resolved,
+          hooks: { onChange: function(){ mpdFillSums(dateStr); }, beforeSave: function(sel){ mpRefocus = sel; } } })
+      : null;
     var html = '<div class="mp-card' + (st.completedAt ? ' done' : '') + (st.skippedDay ? ' skipped-day' : '') + '">' +
       '<button type="button" class="mp-head' + (headSig ? ' has-sig' : '') + '" id="mpHead" aria-expanded=""' + (expanded ? 'true' : 'false') + '" aria-controls="mpBody">' +
         '<span class="mp-mark' + (st.completedAt && !st.skippedDay ? ' filled' : '') + '">' + (st.skippedDay ? RT_SKIP_SVG : st.completedAt ? CHECK_SVG : UI_ICON.sun) + '</span>' +
@@ -25284,10 +25482,7 @@
         (isToday ? minimumAskHtml(dateStr) : '') +
         (st.planSec.total
           ? '<div class="mp-group mp-group-plan">' + mpSectionHead('Plan', st.planSec) + mpItemsOpen('plan') +
-            st.planSec.items.map(function(x, i){
-              return routineRowHtml(x, { num: i + 1, skipMode: skipMode, laterOk: isToday }) + (x.item && x.item.key === 'intention' ? intentionHtml : '');
-            }).join('') +
-            (st.planSec.items.some(function(x){ return x.item && x.item.key === 'intention'; }) ? '' : intentionHtml) + '</div></div>'
+            mpPlanRowsHtml(dateStr, st, { skipMode: skipMode, laterOk: isToday, intentionHtml: intentionHtml, form: mpdForm }) + '</div></div>'
           : intentionHtml) +
         (st.moveSec.total
           ? '<div class="mp-group mp-group-move">' + mpSectionHead('Move', st.moveSec) + mpItemsOpen('move') +
@@ -25340,6 +25535,7 @@
     wireSignature(wrap, dateStr);
     wireRoutineRows(wrap, 'plan', dateStr, st.planSec.items, renderMorningPrime);
     wireRoutineRows(wrap, 'move', dateStr, st.moveSec.items, renderMorningPrime);
+    if (mpdForm) mpdWire(wrap, dateStr, st);
     wireMinimumAsk(wrap, dateStr, 'prime');
     if (st.planSec.minimumDay){
       wireMinimumRest(wrap, 'mp');
@@ -25377,6 +25573,13 @@
       });
     }
 
+    // a choice in the Day Plan redrew the card: focus stays on what was pressed
+    if (mpRefocus){
+      var back = wrap.querySelector(mpRefocus);
+      mpRefocus = null;
+      if (back){ try { back.focus({ preventScroll: true }); } catch(e){ back.focus(); } }
+    }
+
     document.getElementById('mpHead').addEventListener('click', function(){
       mpExpanded[dateStr] = !mpExpanded[dateStr];
       mpSkipMode[dateStr] = false;
@@ -25411,6 +25614,7 @@
     if (mpBacklogBtn) mpBacklogBtn.addEventListener('click', openBacklogSheet);
     var mpLaterAll = document.getElementById('mpLaterAll');
     if (mpLaterAll) mpLaterAll.addEventListener('click', async function(){
+      if (mpdForm) mpdForm.flush();
       mpLaterAll.disabled = true;
       var el = document.getElementById('mpIntention');
       var text = el ? (el.value || '').trim() : mpIntentionValue(dateStr);
@@ -25454,6 +25658,7 @@
     schedulePrimeLater();
 
     document.getElementById('mpSaveBtn').addEventListener('click', async function(){
+      if (mpdForm) mpdForm.flush();
       var el = document.getElementById('mpIntention');
       var text = el ? (el.value || '').trim() : mpIntentionValue(dateStr);
       mpIntentionDraft[dateStr] = text;
@@ -25637,6 +25842,15 @@
     if (on && !c.isKeyTask && keyTaskCount(c.date) >= KEY_TASK_MAX) return false;
     saveCommitment(Object.assign({}, c, { isKeyTask: !!on }));
     return true;
+  }
+  // the key-task decision recorded for Morning Prime (keysReviewedAt), once, and only today
+  function keyTasksReviewed(dateStr){
+    var plan = getPlanForDate(dateStr);
+    return !!(plan && plan.morningPrime && plan.morningPrime.keysReviewedAt);
+  }
+  function markKeyTasksReviewed(dateStr){
+    if (dateStr !== todayStr() || keyTasksReviewed(dateStr)) return;
+    patchMorningPrime(dateStr, { keysReviewedAt: new Date().toISOString() });
   }
 
   // ---- step 2: key tasks. Ordinary actions flagged isKeyTask — no parallel task type. ----
@@ -33380,7 +33594,7 @@
         '</button>' +
         '<button type="button" class="dpa-star' + (c.isKeyTask ? ' on' : '') + '" data-dpa-key="' + c.id + '"' +
           ' aria-pressed="' + (c.isKeyTask ? 'true' : 'false') + '"' +
-          (!c.isKeyTask && atCap ? ' disabled title="Three key tasks already"' : '') +
+          (!c.isKeyTask && atCap ? ' aria-disabled="true" title="Three key tasks already"' : '') +
           ' aria-label="' + (c.isKeyTask ? 'Remove key task' : 'Make key task') + '">' + STAR_SVG + '</button>' +
         // past and present days can be ticked; a future day's action is intent
         (canTick ? '<button type="button" class="commitment-status-dot ' + c.status + '" data-dpa-done="' + c.id + '" aria-label="' + (done ? 'Reopen' : 'Complete') + '"></button>' : '') +
@@ -33406,8 +33620,11 @@
     if (!acts.length){
       html += '<p class="dp-quiet">Nothing yet. A day can be planned loosely — Morning Prime settles the key three on the day.</p>';
     }
+    // Morning Prime's key-task step, still open with none starred: none is a valid answer
+    var noKeys = !!opts.noKeysLink && !key.length && !keyTasksReviewed(dateStr);
     html += '<div class="dpa-add">' +
       '<button type="button" class="dpa-add-btn" data-dpa-add>' + BK_PLUS_SVG + 'Add action</button>' +
+      (noKeys ? '<button type="button" class="dpa-add-btn quiet" data-dpa-nokeys>No key tasks today</button>' : '') +
       (backlogN ? '<button type="button" class="dpa-add-btn quiet" data-dpa-backlog>' + UI_ICON.box + 'From backlog (' + backlogN + ')</button>' : '') +
     '</div>';
     wrap.innerHTML = html;
@@ -33447,9 +33664,15 @@
     wrap.querySelectorAll('[data-dpa-key]').forEach(function(el){
       el.addEventListener('click', function(){
         var c = commitments.find(function(x){ return x.id === el.dataset.dpaKey; });
-        if (c) setKeyTask(c, !c.isKeyTask);
+        if (!c) return;
+        // a fourth is refused, and says why
+        if (!setKeyTask(c, !c.isKeyTask)){ showPinToast('Up to three key tasks', true); return; }
+        // starring or unstarring today is the key-task decision Morning Prime asks for
+        markKeyTasksReviewed(c.date);
       });
     });
+    var noKeysBtn = wrap.querySelector('[data-dpa-nokeys]');
+    if (noKeysBtn) noKeysBtn.addEventListener('click', function(){ markKeyTasksReviewed(dateStr); });
     var addBtn = wrap.querySelector('[data-dpa-add]');
     if (addBtn) addBtn.addEventListener('click', function(){ if (opts.onAdd) opts.onAdd(); });
     var bkBtn = wrap.querySelector('[data-dpa-backlog]');
@@ -33471,54 +33694,451 @@
     });
   }
 
-  // ---- the Day Plan sheet (the inspector on desktop) ----
-  // opts.sections: which sections open expanded; opts.focus: the one to land on.
-  // Health & fitness keeps its explicit
-  // Save (it marks the plan reviewed for Morning Prime); the intention and Day Notes save
-  // as you type, exactly as they do on Today; actions are records and save themselves.
-  function openPlanSheet(dateStr, existing, opts){
-    opts = opts || {};
-    editingId = null;
-    if (dateStr >= todayStr()) ensureChallengeActions(dateStr);   // a challenge's Actions for the day, if any
-    var p = existing || {};
-    var d = new Date(dateStr + 'T00:00:00');
+  // ---- the Day Plan's sections, as one form (2026-12-25) ----
+  // The Day Plan sheet and Morning Prime's Plan half are built from this one form: the same
+  // fields, summaries and rules. cfg.live: each change is saved as it's made (Morning Prime:
+  // choices at once, text a beat after typing stops and on leaving the field); otherwise the
+  // sheet holds them until Save draft or Finish planning (collect()). The intention and Day
+  // Notes save themselves either way. cfg.pfx prefixes every id, so the sheet can open over
+  // Morning Prime. cfg.hooks:
+  //   rerender()     redraw the host after a change that reshapes the form (sheet only)
+  //   onChange()     the summaries need refreshing
+  //   leave()        about to open another editor: keep what's typed
+  //   back(saved)    come back from that editor (the sheet reopens; Morning Prime is still there)
+  //   beforeSave(s)  a live change is about to redraw the host; s is where focus belongs after
+  // cfg.noKeysLink: offer "No key tasks today" under the Actions.
+  function dayPlanForm(dateStr, cfg){
+    cfg = cfg || {};
+    var live = !!cfg.live, pfx = cfg.pfx || '', hooks = cfg.hooks || {};
+    var p = cfg.existing || getPlanForDate(dateStr) || {};
     var restDay = !!p.restDay;
     var trainingTypes = (p.trainingTypes || []).slice();
     var carbLevel = p.carbLevel || null;
     // "TBD by aCcountable": the day's carbs are aCcountable's to decide, and show as its
     // answer once that has come (carbSource). A level chosen here is Shaun's, and stays.
     var carbBy = carbsByAcc(p), carbSrc = p.carbSource || null;
-    function nutritionPlanOptions(){
-      var decided = carbBy && carbSrc === 'accountable' && nutritionPlanLabel({ fasting: fasting, carbLevel: carbLevel });
-      return NUTRITION_PLAN_OPTIONS.concat([{ value: 'acc', label: decided ? 'aCcountable: ' + decided : 'TBD by aCcountable' }]);
-    }
     var fasting = !!p.fasting;
     var trainingDetailsState = Object.assign({}, p.trainingDetails || {});
-    var mealsState = getPlanMeals(existing);
-    if (!mealsState.length) mealsState = [{ id: uid(), text: '', completed: false, completedAt: null, nutritionEntryId: null }];
+    var mealsState = getPlanMeals(p).map(function(m){ return Object.assign({}, m); });
+    if (!mealsState.length) mealsState = [blankMeal()];
     var roadblocksVal = p.roadblocks || '';
     var intentionVal = mpIntentionValue(dateStr) || '';
     var notesVal = getDayNotes(dateStr);
-    var open = {};
-    (opts.sections || ['actions']).forEach(function(k){ open[k] = true; });
+    var root = null;
+
+    function id(n){ return pfx + n; }
+    function q(n){ return root ? root.querySelector('#' + pfx + n) : null; }
 
     var intentionSaver = autosaver(function(v){ saveDayIntention(dateStr, v); });
     var notesSaver = autosaver(function(v){
       saveDayNotes(dateStr, v).then(function(){
-        var el = document.getElementById('dpNotesSaved');
+        var el = q('dpNotesSaved');
         if (el) el.textContent = 'Saved';
       });
     });
-    function flushText(){ intentionSaver.flush(); notesSaver.flush(); }
+    // live only: the fields the sheet otherwise keeps until it's saved
+    var roadblocksSaver = autosaver(function(v){ savePlanFields(dateStr, { roadblocks: v }); });
+    var mealsSaver = autosaver(function(){ savePlanFields(dateStr, { meals: cleanMeals() }); });
+    function flushText(){
+      intentionSaver.flush(); notesSaver.flush();
+      if (live){ roadblocksSaver.flush(); mealsSaver.flush(); }
+    }
+    function persist(patch, refocus){
+      if (hooks.beforeSave) hooks.beforeSave(refocus || null);
+      savePlanFields(dateStr, patch);
+    }
+    function leave(){ if (hooks.leave) hooks.leave(); else flushText(); }
+    function changed(){ refreshClear(); if (hooks.onChange) hooks.onChange(); }
 
-    function secHtml(key, body){
+    function nutritionPlanOptions(){
+      var decided = carbBy && carbSrc === 'accountable' && nutritionPlanLabel({ fasting: fasting, carbLevel: carbLevel });
+      return NUTRITION_PLAN_OPTIONS.concat([{ value: 'acc', label: decided ? 'aCcountable: ' + decided : 'TBD by aCcountable' }]);
+    }
+
+    function bodyHtml(key){
+      if (key === 'direction'){
+        return '<div class="field"><label for="' + id('dpIntention') + '">Intention</label>' +
+            '<textarea id="' + id('dpIntention') + '" class="dp-intention" rows="2" maxlength="' + MP_INTENTION_MAX + '" placeholder="Focused, consistent and calm."></textarea></div>' +
+          '<div class="dp-sublabel">Supports</div><div id="' + id('dpSupport') + '"></div>';
+      }
+      if (key === 'actions') return '<div id="' + id('dpActions') + '"></div>';
+      if (key === 'health'){
+        return '<button type="button" class="rest-day-toggle' + (restDay ? ' sel' : '') + '" id="' + id('restDayToggle') + '" aria-pressed="' + (restDay ? 'true' : 'false') + '">' + (restDay ? '✓ Rest day' : 'Mark as rest day') + '</button>' +
+          '<div style="' + (restDay ? 'display:none' : '') + '">' +
+            '<div class="field"><label>Training planned</label><div class="plan-type-grid" id="' + id('planTypeGrid') + '">' +
+              planTypeGridHtml() +
+            '</div><div class="plan-type-hint">Tap to select. Use Details to add more.</div></div>' +
+          '</div>' +
+          fieldSelect(id('f_nutritionPlan'), 'Nutrition Plan', nutritionPlanOptions(), carbBy ? 'acc' : nutritionPlanValue({ fasting: fasting, carbLevel: carbLevel })) +
+          '<div class="field"><label>Food Plan</label><div id="' + id('planMealRows') + '"></div>' +
+            '<button type="button" class="add-exercise-btn" id="' + id('addPlanMealBtn') + '">+ Add meal</button></div>' +
+          '<button type="button" class="dp-clear" id="' + id('deletePlanBtn') + '"' + (healthHasState() ? '' : ' hidden') + '>Clear health &amp; fitness</button>';
+      }
+      if (key === 'constraints'){
+        return '<div class="field"><label for="' + id('f_roadblocks') + '">Constraints &amp; roadblocks</label>' +
+            '<textarea id="' + id('f_roadblocks') + '" placeholder="Client meeting 14:00–16:00, dinner out, kids home early, travel day"></textarea></div>' +
+          '<div id="' + id('dpRoadblockActions') + '"></div>';
+      }
+      if (key === 'notes'){
+        return '<div class="field"><textarea id="' + id('dpNotes') + '" class="dn-sheet-area dp-notes" placeholder="Anything worth remembering about this day" aria-label="Day notes"></textarea></div>' +
+          '<span class="dn-saved" id="' + id('dpNotesSaved') + '"></span>';
+      }
+      return '';
+    }
+
+    function currentPlanish(){
+      return { restDay: restDay, trainingTypes: restDay ? [] : trainingTypes, trainingDetails: trainingDetailsState,
+               meals: mealsState, carbLevel: carbLevel, fasting: fasting, carbByAccountable: carbBy, carbSource: carbSrc };
+    }
+    function summary(key){
+      if (key === 'direction') return dpDirectionSummary(intentionVal.trim(), dayPrioritySupport(dateStr, restDay ? [] : trainingTypes));
+      if (key === 'actions') return dpActionsSummary(dateStr);
+      if (key === 'health') return dpHealthSummary(currentPlanish());
+      if (key === 'constraints') return dpConstraintsSummary(roadblocksVal, dateStr);
+      return dpNotesSummary(notesVal);
+    }
+
+    // anything Clear would actually remove — an intention, actions or notes alone are not it
+    function healthHasState(){
+      return restDay || trainingTypes.length > 0 ||
+        Object.keys(trainingDetailsState).length > 0 || !!carbLevel || fasting ||
+        mealsState.some(function(m){ return (m.text || '').trim(); });
+    }
+    function refreshClear(){
+      var btn = q('deletePlanBtn');
+      if (btn) btn.hidden = !healthHasState();
+    }
+
+    function editorBack(){ return hooks.back ? function(){ hooks.back(); } : null; }
+    function refreshLive(){
+      var acts = q('dpActions');
+      if (acts){
+        var back = editorBack();
+        renderDayActions(acts, dateStr, {
+          onOpen: function(c){ leave(); openCommitmentSheet(c, back ? { onDone: back } : {}); },
+          onAdd: function(){ leave(); openCommitmentSheet(null, back ? { date: dateStr, onDone: back } : { date: dateStr }); },
+          onBacklog: function(){ leave(); openBacklogSheet(back ? { targetDate: dateStr, onClose: back } : { targetDate: dateStr }); },
+          noKeysLink: !!cfg.noKeysLink
+        });
+      }
+      var sup = q('dpSupport');
+      if (sup) renderDaySupport(sup, dateStr, restDay ? [] : trainingTypes);
+      var rba = q('dpRoadblockActions');
+      if (rba) renderDayRoadblockActions(rba, dateStr, function(c){
+        var back = editorBack();
+        leave(); openCommitmentSheet(c, back ? { onDone: back } : {});
+      });
+      changed();
+    }
+
+    // The card itself is the toggle; "Details" is a separate affordance so a
+    // selected activity can always be removed again.
+    function planTypeGridHtml(){
+      return PLAN_TRAINING_TYPES.map(function(t){
+        var isSel = trainingTypes.indexOf(t) > -1;
+        return '<div class="plan-type-cell">' +
+          '<button type="button" class="plan-type-btn ' + t + (isSel ? ' sel' : '') + '" data-t="' + t + '"' +
+            ' aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
+            '<span class="chip-icon">' + TRAINING_ICON_SVG[t] + '</span>' +
+            '<span class="chip-label">' + TYPE_LABEL[t] + '</span>' +
+            '<span class="chip-check">' + CHECK_SVG + '</span>' +
+          '</button>' +
+          (isSel
+            ? '<button type="button" class="plan-type-details" data-details="' + t + '">Details' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9.5 6 15.5 12 9.5 18"/></svg>' +
+              '</button>'
+            : '') +
+        '</div>';
+      }).join('');
+    }
+
+    function refreshTypeGrid(){
+      var grid = q('planTypeGrid');
+      if (!grid) return;
+      // the redraw replaces the buttons; a keyboard user stays on the card they toggled
+      var had = grid.contains(document.activeElement) ? document.activeElement.dataset.t : null;
+      grid.innerHTML = planTypeGridHtml();
+      wireTypeGrid();
+      if (had){ var again = grid.querySelector('.plan-type-btn[data-t="' + had + '"]'); if (again) again.focus(); }
+      changed();
+      var sup = q('dpSupport');
+      if (sup) renderDaySupport(sup, dateStr, restDay ? [] : trainingTypes);
+    }
+
+    function plannedDetailSummary(t){
+      var det = trainingDetailsState[t];
+      if (!det) return '';
+      var bits = [];
+      if (det.activityTime) bits.push(det.activityTime);
+      if (det.venue) bits.push(det.venue);
+      if (det.focus) bits.push(det.focus);
+      if (det.outline) bits.push('outline');
+      if (det.cardioType) bits.push(det.cardioType);
+      if (det.distance) bits.push(det.distance + ' ' + (det.distanceUnit || 'km'));
+      if (det.className) bits.push(det.className);
+      else if (cleanWorkoutType(det.workoutType)) bits.push(cleanWorkoutType(det.workoutType));
+      else if (det.exercises && det.exercises.length) bits.push(det.exercises.length + ' exercise' + (det.exercises.length===1?'':'s'));
+      if (det.durationMin) bits.push(det.durationMin + ' min');
+      if (det.notes) bits.push('notes');
+      return bits.join(', ');
+    }
+
+    function confirmRemoveTraining(t, el){
+      var det = trainingDetailsState[t];
+      if (!det) return true;
+      if (det.completed){
+        return cfOk(el, TYPE_LABEL[t] + ' is already logged for this day.\n\nRemove it from the plan? The recorded activity itself is kept.', { yes: 'Remove from plan' });
+      }
+      var summary = plannedDetailSummary(t);
+      if (!summary) return true;
+      return cfOk(el, 'Remove ' + TYPE_LABEL[t] + ' from the plan?\n\nIts planned details (' + summary + ') will be cleared.', { yes: 'Remove' });
+    }
+    // details only for the types still planned
+    function prunedDetails(types){
+      var out = {};
+      types.forEach(function(t){ if (trainingDetailsState[t]) out[t] = trainingDetailsState[t]; });
+      return out;
+    }
+
+    function wireTypeGrid(){
+      var grid = q('planTypeGrid');
+      if (!grid) return;
+      grid.querySelectorAll('.plan-type-btn').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var t = btn.dataset.t;
+          var idx = trainingTypes.indexOf(t);
+          if (idx === -1){
+            trainingTypes.push(t);
+          } else {
+            if (!confirmRemoveTraining(t, btn)) return;
+            trainingTypes.splice(idx, 1);
+            delete trainingDetailsState[t];
+          }
+          if (live){
+            persist({ trainingTypes: trainingTypes.slice(), trainingDetails: prunedDetails(trainingTypes) },
+              '#' + id('planTypeGrid') + ' .plan-type-btn[data-t="' + t + '"]');
+            return;
+          }
+          refreshTypeGrid();
+        });
+      });
+      grid.querySelectorAll('.plan-type-details').forEach(function(btn){
+        btn.addEventListener('click', function(e){
+          e.stopPropagation();
+          var t = btn.dataset.details;
+          leave();
+          openTrainingDetailSheet(t, dateStr, function(saved){
+            if (hooks.back) hooks.back(saved); else closeSheet();
+          });
+        });
+      });
+    }
+
+    function cleanMeals(){
+      return mealsState
+        .map(function(m){ return Object.assign({}, m, { text: (m.text||'').trim() }); })
+        .filter(function(m){ return m.text; });
+    }
+    function collectPlanData(){
+      var finalTypes = restDay ? [] : trainingTypes;
+      // Morning Prime, Day Notes, the orders and anything else already on this date's
+      // plan travel with it — this form owns only the fields it actually shows.
+      return Object.assign({}, getPlanForDate(dateStr) || {}, {
+        restDay: restDay,
+        trainingTypes: finalTypes,
+        trainingDetails: prunedDetails(finalTypes),
+        carbLevel: carbLevel,
+        carbByAccountable: carbBy,
+        carbSource: carbBy ? carbSrc : null,
+        fasting: fasting,
+        meals: cleanMeals(),
+        roadblocks: roadblocksVal
+      });
+    }
+
+    // Meals are typed as a list: Return keeps this meal and opens the next row, with the
+    // keyboard staying up. Rows are added and removed in place — never redrawn — so the
+    // focused field is never destroyed under the keyboard. Blank rows are never saved.
+    function blankMeal(){ return { id: uid(), text: '', completed: false, completedAt: null, nutritionEntryId: null }; }
+    function mealRowEl(m){
+      var row = document.createElement('div');
+      row.className = 'simple-row';
+      row.dataset.mealId = m.id;
+      row.innerHTML =
+        '<input type="text" placeholder="…" enterkeyhint="enter" autocomplete="off" aria-label="Meal">' +
+        '<button type="button" class="ex-rm" aria-label="Remove meal">✕</button>';
+      var input = row.querySelector('input');
+      input.value = m.text || '';
+      input.addEventListener('input', function(){ m.text = input.value; if (live) mealsSaver.schedule(true); changed(); });
+      input.addEventListener('keydown', function(e){
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+        if (e.metaKey || e.ctrlKey) return;   // Cmd/Ctrl+Enter still finishes the plan
+        e.preventDefault();
+        if (!input.value.trim()) return;      // a blank row is already the next one
+        var next = mealsState[mealsState.indexOf(m) + 1];
+        if (next && !(next.text || '').trim()) focusMeal(next);
+        else addMealAfter(m);
+      });
+      row.querySelector('.ex-rm').addEventListener('click', function(){
+        var i = mealsState.indexOf(m);
+        var hadFocus = row.contains(document.activeElement);
+        mealsState.splice(i, 1);
+        row.remove();
+        if (!mealsState.length) addMealAfter(null, true);
+        // a keyboard user lands on the neighbouring remove control, not in a field
+        if (hadFocus){
+          var near = mealRowFor(mealsState[Math.min(i, mealsState.length - 1)]);
+          if (near) near.querySelector('.ex-rm').focus();
+        }
+        if (live){ mealsSaver.schedule(true); mealsSaver.flush(); }
+        changed();
+      });
+      return row;
+    }
+    function mealRowFor(m){
+      var wrap = q('planMealRows');
+      return m && wrap ? wrap.querySelector('[data-meal-id="' + m.id + '"]') : null;
+    }
+    function focusMeal(m){
+      var row = mealRowFor(m);
+      if (row) row.querySelector('input').focus();
+    }
+    // insert a blank meal under `after` (or at the end) and, unless told not to, type into it
+    function addMealAfter(after, noFocus){
+      var wrap = q('planMealRows');
+      var m = blankMeal();
+      var i = after ? mealsState.indexOf(after) : -1;
+      if (i === -1) mealsState.push(m); else mealsState.splice(i + 1, 0, m);
+      var el = mealRowEl(m);
+      var afterRow = mealRowFor(after);
+      if (afterRow) afterRow.parentNode.insertBefore(el, afterRow.nextSibling); else wrap.appendChild(el);
+      if (!noFocus) el.querySelector('input').focus();
+      return m;
+    }
+    function renderMealRows(){
+      var wrap = q('planMealRows');
+      wrap.innerHTML = '';
+      mealsState.forEach(function(m){ wrap.appendChild(mealRowEl(m)); });
+    }
+
+    function wire(r){
+      root = r;
+      // user text is set as values, never as markup
+      var intentionEl = q('dpIntention');
+      if (intentionEl){
+        intentionEl.value = intentionVal;
+        intentionEl.addEventListener('input', function(){
+          intentionVal = intentionEl.value;
+          intentionSaver.schedule(intentionVal);
+          changed();
+        });
+      }
+      var rbEl = q('f_roadblocks');
+      if (rbEl){
+        rbEl.value = roadblocksVal;
+        rbEl.addEventListener('input', function(){
+          roadblocksVal = rbEl.value;
+          if (live) roadblocksSaver.schedule(roadblocksVal);
+          changed();
+        });
+      }
+      var notesEl = q('dpNotes');
+      if (notesEl){
+        var notesSaved = q('dpNotesSaved');
+        notesEl.value = notesVal;
+        notesEl.addEventListener('input', function(){
+          notesVal = notesEl.value;
+          if (notesSaved) notesSaved.textContent = '';
+          notesSaver.schedule(notesVal);
+          changed();
+        });
+      }
+
+      var restBtn = q('restDayToggle');
+      if (restBtn) restBtn.addEventListener('click', function(){
+        if (!live){ restDay = !restDay; if (hooks.rerender) hooks.rerender(); return; }
+        // saved at once, so planned training comes off the plan now (the sheet does it on save)
+        if (!restDay && trainingTypes.length && !cfOk(restBtn, 'Make it a rest day?\n\nPlanned training (' +
+            trainingTypes.map(function(t){ return TYPE_LABEL[t]; }).join(', ') + ') comes off the plan, with its details. Recorded activity is not deleted.', { yes: 'Rest day' })) return;
+        restDay = !restDay;
+        if (restDay){ trainingTypes = []; trainingDetailsState = {}; }
+        persist({ restDay: restDay, trainingTypes: trainingTypes.slice(), trainingDetails: prunedDetails(trainingTypes) }, '#' + id('restDayToggle'));
+      });
+      // one choice sets both stored fields; until it changes, an older record keeps both as they were
+      var npSel = q('f_nutritionPlan');
+      if (npSel) npSel.addEventListener('change', function(){
+        if (this.value === 'acc'){
+          // aCcountable's to decide: what it decided stays shown; anything chosen here goes
+          carbBy = true;
+          if (carbSrc !== 'accountable'){ fasting = false; carbLevel = null; }
+        } else {
+          var f = nutritionPlanFields(this.value);
+          fasting = f.fasting;
+          carbLevel = f.carbLevel;
+          carbBy = false; carbSrc = null;
+        }
+        if (live) persist({ carbLevel: carbLevel, fasting: fasting, carbByAccountable: carbBy, carbSource: carbBy ? carbSrc : null }, '#' + id('f_nutritionPlan'));
+        else changed();
+      });
+      wireTypeGrid();
+      if (q('planMealRows')) renderMealRows();
+      // a blank last row is already the next meal — Add meal goes there rather than adding another
+      var addMeal = q('addPlanMealBtn');
+      if (addMeal) addMeal.addEventListener('click', function(){
+        var last = mealsState[mealsState.length - 1];
+        if (last && !(last.text || '').trim()) { focusMeal(last); return; }
+        addMealAfter(last);
+      });
+      // clears what this section plans, never the day: notes, intention, Morning Prime,
+      // constraints and the action orders all live on the same record, and recorded
+      // sessions and food entries are records of their own
+      var delBtn = q('deletePlanBtn');
+      if (delBtn) delBtn.addEventListener('click', function(){
+        var weekday = new Date(dateStr + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long' });
+        if (!cfOk(this, 'Clear health & fitness for ' + weekday + '?\n\nThis removes planned training, meals and the Nutrition Plan for this day. Recorded activity is not deleted.', { yes: 'Clear' })) return;
+        flushText();
+        restDay = false; trainingTypes = []; trainingDetailsState = {}; carbLevel = null; fasting = false; carbBy = false; carbSrc = null;
+        mealsState = [blankMeal()];
+        if (getPlanForDate(dateStr)){
+          if (hooks.beforeSave) hooks.beforeSave(null);
+          savePlanFields(dateStr, { restDay: false, trainingTypes: [], trainingDetails: {}, carbLevel: null, fasting: false, carbByAccountable: false, carbSource: null, meals: [] });
+        }
+        if (!live && hooks.rerender) hooks.rerender();
+      });
+      refreshLive();
+    }
+
+    return { body: bodyHtml, summary: summary, wire: wire, refreshLive: refreshLive, collect: collectPlanData, flush: flushText };
+  }
+
+  // ---- the Day Plan sheet (the inspector on desktop) ----
+  // opts.sections: which sections open expanded; opts.focus: the one to land on.
+  // Health & fitness keeps its explicit
+  // Save (it marks the plan reviewed for Morning Prime); the intention and Day Notes save
+  // as you type, exactly as they do on Today; actions are records and save themselves.
+  // The sections themselves are dayPlanForm's, shared with Morning Prime.
+  function openPlanSheet(dateStr, existing, opts){
+    opts = opts || {};
+    editingId = null;
+    if (dateStr >= todayStr()) ensureChallengeActions(dateStr);   // a challenge's Actions for the day, if any
+    var d = new Date(dateStr + 'T00:00:00');
+    var open = {};
+    (opts.sections || ['actions']).forEach(function(k){ open[k] = true; });
+    var form = dayPlanForm(dateStr, { existing: existing, hooks: {
+      rerender: function(){ render(true); },
+      onChange: refreshSummaries,
+      leave: stash,
+      back: function(saved){ reopen(saved); }
+    } });
+
+    function secHtml(key){
       return '<section class="dp-sec' + (open[key] ? ' open' : '') + '" data-dp-sec="' + key + '">' +
         '<button type="button" class="dp-head" data-dp-toggle="' + key + '" aria-expanded="' + (open[key] ? 'true' : 'false') + '">' +
           '<span class="dp-head-label">' + DP_LABEL[key] + '</span>' +
           '<span class="dp-head-sum" data-dp-sum="' + key + '"></span>' +
           '<span class="dp-head-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>' +
         '</button>' +
-        '<div class="dp-body"><div class="dp-body-inner"><div class="dp-body-pad">' + body + '</div></div></div>' +
+        '<div class="dp-body"><div class="dp-body-inner"><div class="dp-body-pad">' + form.body(key) + '</div></div></div>' +
       '</section>';
     }
 
@@ -33526,29 +34146,7 @@
       var html = '<div class="sheet-handle"></div>' +
         sheetHead('', niceDate(d), '<span class="dp-readiness" id="dpReadiness">' + readinessLineHtml(dateStr) + '</span>' +
           '<span class="dp-challenge" id="dpChallenge" hidden></span>', '') +
-        secHtml('direction',
-          '<div class="field"><label for="dpIntention">Intention</label>' +
-            '<textarea id="dpIntention" class="dp-intention" rows="2" maxlength="' + MP_INTENTION_MAX + '" placeholder="Focused, consistent and calm."></textarea></div>' +
-          '<div class="dp-sublabel">Supports</div><div id="dpSupport"></div>') +
-        secHtml('actions', '<div id="dpActions"></div>') +
-        secHtml('health',
-          '<button type="button" class="rest-day-toggle' + (restDay ? ' sel' : '') + '" id="restDayToggle">' + (restDay ? '✓ Rest day' : 'Mark as rest day') + '</button>' +
-          '<div id="trainingSection" style="' + (restDay ? 'display:none' : '') + '">' +
-            '<div class="field"><label>Training planned</label><div class="plan-type-grid" id="planTypeGrid">' +
-              planTypeGridHtml() +
-            '</div><div class="plan-type-hint">Tap to select. Use Details to add more.</div></div>' +
-          '</div>' +
-          fieldSelect('f_nutritionPlan', 'Nutrition Plan', nutritionPlanOptions(), carbBy ? 'acc' : nutritionPlanValue({ fasting: fasting, carbLevel: carbLevel })) +
-          '<div class="field"><label>Food Plan</label><div id="planMealRows"></div>' +
-            '<button type="button" class="add-exercise-btn" id="addPlanMealBtn">+ Add meal</button></div>' +
-          '<button type="button" class="dp-clear" id="deletePlanBtn"' + (healthHasState() ? '' : ' hidden') + '>Clear health &amp; fitness</button>') +
-        secHtml('constraints',
-          '<div class="field"><label for="f_roadblocks">Constraints &amp; roadblocks</label>' +
-            '<textarea id="f_roadblocks" placeholder="Client meeting 14:00–16:00, dinner out, kids home early, travel day"></textarea></div>' +
-          '<div id="dpRoadblockActions"></div>') +
-        secHtml('notes',
-          '<div class="field"><textarea id="dpNotes" class="dn-sheet-area dp-notes" placeholder="Anything worth remembering about this day" aria-label="Day notes"></textarea></div>' +
-          '<span class="dn-saved" id="dpNotesSaved"></span>') +
+        DP_SECTIONS.map(secHtml).join('') +
         // declaring the day planned is its own act — editing alone never does it.
         // Intention, notes and actions save themselves; this commits the rest.
         // a day still being shaped can be saved as a draft, without declaring it planned
@@ -33592,30 +34190,24 @@
       }
     }
     // actions and priorities are live records: when they change, refresh those parts in place
-    activeSheetRefresh = refreshLive;
+    activeSheetRefresh = function(){
+      if (!document.getElementById('dpActions')) return;
+      var rd = document.getElementById('dpReadiness');
+      if (rd) rd.innerHTML = readinessLineHtml(dateStr);
+      form.refreshLive();
+    };
 
     // where a sub-editor comes back to: this day plan, same sections open, nothing lost
-    function reopen(sections){
-      openPlanSheet(dateStr, getPlanForDate(dateStr), Object.assign({}, opts, {
-        sections: sections || DP_SECTIONS.filter(function(k){ return open[k]; }),
+    function reopen(saved){
+      openPlanSheet(dateStr, saved || getPlanForDate(dateStr), Object.assign({}, opts, {
+        sections: DP_SECTIONS.filter(function(k){ return open[k]; }),
         focus: null
       }));
     }
     // before leaving for another editor, keep what has been typed here
     function stash(){
-      flushText();
-      savePlanForDate(dateStr, collectPlanData());
-    }
-
-    // anything Clear would actually remove — an intention, actions or notes alone are not it
-    function healthHasState(){
-      return restDay || trainingTypes.length > 0 ||
-        Object.keys(trainingDetailsState).length > 0 || !!carbLevel || fasting ||
-        mealsState.some(function(m){ return (m.text || '').trim(); });
-    }
-    function refreshClear(){
-      var btn = document.getElementById('deletePlanBtn');
-      if (btn) btn.hidden = !healthHasState();
+      form.flush();
+      savePlanForDate(dateStr, form.collect());
     }
 
     // Opening a section leaves its header where it was. Only when the start of the new
@@ -33658,212 +34250,11 @@
       body.addEventListener('transitionend', body.dpReveal);
     }
 
-    function currentPlanish(){
-      return { restDay: restDay, trainingTypes: restDay ? [] : trainingTypes, trainingDetails: trainingDetailsState,
-               meals: mealsState, carbLevel: carbLevel, fasting: fasting, carbByAccountable: carbBy, carbSource: carbSrc };
-    }
-    function setSum(key, text){
-      var el = sheetEl.querySelector('[data-dp-sum="' + key + '"]');
-      if (el) el.textContent = text;
-    }
     function refreshSummaries(){
-      var support = dayPrioritySupport(dateStr, restDay ? [] : trainingTypes);
-      setSum('direction', dpDirectionSummary(intentionVal.trim(), support));
-      setSum('actions', dpActionsSummary(dateStr));
-      setSum('health', dpHealthSummary(currentPlanish()));
-      setSum('constraints', dpConstraintsSummary(roadblocksVal, dateStr));
-      setSum('notes', dpNotesSummary(notesVal));
-      refreshClear();
-    }
-    function refreshLive(){
-      if (!document.getElementById('dpActions')) return;
-      var rd = document.getElementById('dpReadiness');
-      if (rd) rd.innerHTML = readinessLineHtml(dateStr);
-      renderDayActions(document.getElementById('dpActions'), dateStr, {
-        onOpen: function(c){ stash(); openCommitmentSheet(c, { onDone: function(){ reopen(); } }); },
-        onAdd: function(){ stash(); openCommitmentSheet(null, { date: dateStr, onDone: function(){ reopen(); } }); },
-        onBacklog: function(){ stash(); openBacklogSheet({ targetDate: dateStr, onClose: function(){ reopen(); } }); }
+      DP_SECTIONS.forEach(function(key){
+        var el = sheetEl.querySelector('[data-dp-sum="' + key + '"]');
+        if (el) el.textContent = form.summary(key);
       });
-      renderDaySupport(document.getElementById('dpSupport'), dateStr, restDay ? [] : trainingTypes);
-      renderDayRoadblockActions(document.getElementById('dpRoadblockActions'), dateStr, function(c){
-        stash(); openCommitmentSheet(c, { onDone: function(){ reopen(); } });
-      });
-      refreshSummaries();
-    }
-
-    // The card itself is the toggle; "Details" is a separate affordance so a
-    // selected activity can always be removed again.
-    function planTypeGridHtml(){
-      return PLAN_TRAINING_TYPES.map(function(t){
-        var isSel = trainingTypes.indexOf(t) > -1;
-        return '<div class="plan-type-cell">' +
-          '<button type="button" class="plan-type-btn ' + t + (isSel ? ' sel' : '') + '" data-t="' + t + '"' +
-            ' aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
-            '<span class="chip-icon">' + TRAINING_ICON_SVG[t] + '</span>' +
-            '<span class="chip-label">' + TYPE_LABEL[t] + '</span>' +
-            '<span class="chip-check">' + CHECK_SVG + '</span>' +
-          '</button>' +
-          (isSel
-            ? '<button type="button" class="plan-type-details" data-details="' + t + '">Details' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9.5 6 15.5 12 9.5 18"/></svg>' +
-              '</button>'
-            : '') +
-        '</div>';
-      }).join('');
-    }
-
-    function refreshTypeGrid(){
-      var grid = document.getElementById('planTypeGrid');
-      if (!grid) return;
-      // the redraw replaces the buttons; a keyboard user stays on the card they toggled
-      var had = grid.contains(document.activeElement) ? document.activeElement.dataset.t : null;
-      grid.innerHTML = planTypeGridHtml();
-      wireTypeGrid();
-      if (had){ var again = grid.querySelector('.plan-type-btn[data-t="' + had + '"]'); if (again) again.focus(); }
-      refreshSummaries();
-      renderDaySupport(document.getElementById('dpSupport'), dateStr, restDay ? [] : trainingTypes);
-    }
-
-    function plannedDetailSummary(t){
-      var det = trainingDetailsState[t];
-      if (!det) return '';
-      var bits = [];
-      if (det.activityTime) bits.push(det.activityTime);
-      if (det.venue) bits.push(det.venue);
-      if (det.focus) bits.push(det.focus);
-      if (det.outline) bits.push('outline');
-      if (det.cardioType) bits.push(det.cardioType);
-      if (det.distance) bits.push(det.distance + ' ' + (det.distanceUnit || 'km'));
-      if (det.className) bits.push(det.className);
-      else if (cleanWorkoutType(det.workoutType)) bits.push(cleanWorkoutType(det.workoutType));
-      else if (det.exercises && det.exercises.length) bits.push(det.exercises.length + ' exercise' + (det.exercises.length===1?'':'s'));
-      if (det.durationMin) bits.push(det.durationMin + ' min');
-      if (det.notes) bits.push('notes');
-      return bits.join(', ');
-    }
-
-    function confirmRemoveTraining(t, el){
-      var det = trainingDetailsState[t];
-      if (!det) return true;
-      if (det.completed){
-        return cfOk(el, TYPE_LABEL[t] + ' is already logged for this day.\n\nRemove it from the plan? The recorded activity itself is kept.', { yes: 'Remove from plan' });
-      }
-      var summary = plannedDetailSummary(t);
-      if (!summary) return true;
-      return cfOk(el, 'Remove ' + TYPE_LABEL[t] + ' from the plan?\n\nIts planned details (' + summary + ') will be cleared.', { yes: 'Remove' });
-    }
-
-    function wireTypeGrid(){
-      document.querySelectorAll('#planTypeGrid .plan-type-btn').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          var t = btn.dataset.t;
-          var idx = trainingTypes.indexOf(t);
-          if (idx === -1){
-            trainingTypes.push(t);
-          } else {
-            if (!confirmRemoveTraining(t, btn)) return;
-            trainingTypes.splice(idx, 1);
-            delete trainingDetailsState[t];
-          }
-          refreshTypeGrid();
-        });
-      });
-      document.querySelectorAll('#planTypeGrid .plan-type-details').forEach(function(btn){
-        btn.addEventListener('click', function(e){
-          e.stopPropagation();
-          var t = btn.dataset.details;
-          stash();
-          openTrainingDetailSheet(t, dateStr, function(saved){
-            openPlanSheet(dateStr, saved || getPlanForDate(dateStr), Object.assign({}, opts, {
-              sections: DP_SECTIONS.filter(function(k){ return open[k]; })
-            }));
-          });
-        });
-      });
-    }
-
-    function collectPlanData(){
-      var finalTypes = restDay ? [] : trainingTypes;
-      var prunedDetails = {};
-      finalTypes.forEach(function(t){ if (trainingDetailsState[t]) prunedDetails[t] = trainingDetailsState[t]; });
-      // Morning Prime, Day Notes, the orders and anything else already on this date's
-      // plan travel with it — this form owns only the fields it actually shows.
-      return Object.assign({}, getPlanForDate(dateStr) || {}, {
-        restDay: restDay,
-        trainingTypes: finalTypes,
-        trainingDetails: prunedDetails,
-        carbLevel: carbLevel,
-        carbByAccountable: carbBy,
-        carbSource: carbBy ? carbSrc : null,
-        fasting: fasting,
-        meals: mealsState
-          .map(function(m){ return Object.assign({}, m, { text: (m.text||'').trim() }); })
-          .filter(function(m){ return m.text; }),
-        roadblocks: roadblocksVal
-      });
-    }
-
-    // Meals are typed as a list: Return keeps this meal and opens the next row, with the
-    // keyboard staying up. Rows are added and removed in place — never redrawn — so the
-    // focused field is never destroyed under the keyboard. Blank rows are never saved.
-    function blankMeal(){ return { id: uid(), text: '', completed: false, completedAt: null, nutritionEntryId: null }; }
-    function mealRowEl(m){
-      var row = document.createElement('div');
-      row.className = 'simple-row';
-      row.dataset.mealId = m.id;
-      row.innerHTML =
-        '<input type="text" placeholder="…" enterkeyhint="enter" autocomplete="off" aria-label="Meal">' +
-        '<button type="button" class="ex-rm" aria-label="Remove meal">✕</button>';
-      var input = row.querySelector('input');
-      input.value = m.text || '';
-      input.addEventListener('input', function(){ m.text = input.value; refreshSummaries(); });
-      input.addEventListener('keydown', function(e){
-        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
-        if (e.metaKey || e.ctrlKey) return;   // Cmd/Ctrl+Enter still finishes the plan
-        e.preventDefault();
-        if (!input.value.trim()) return;      // a blank row is already the next one
-        var next = mealsState[mealsState.indexOf(m) + 1];
-        if (next && !(next.text || '').trim()) focusMeal(next);
-        else addMealAfter(m);
-      });
-      row.querySelector('.ex-rm').addEventListener('click', function(){
-        var i = mealsState.indexOf(m);
-        var hadFocus = row.contains(document.activeElement);
-        mealsState.splice(i, 1);
-        row.remove();
-        if (!mealsState.length) addMealAfter(null, true);
-        // a keyboard user lands on the neighbouring remove control, not in a field
-        if (hadFocus){
-          var near = mealRowFor(mealsState[Math.min(i, mealsState.length - 1)]);
-          if (near) near.querySelector('.ex-rm').focus();
-        }
-        refreshSummaries();
-      });
-      return row;
-    }
-    function mealRowFor(m){
-      return m ? document.querySelector('#planMealRows [data-meal-id="' + m.id + '"]') : null;
-    }
-    function focusMeal(m){
-      var row = mealRowFor(m);
-      if (row) row.querySelector('input').focus();
-    }
-    // insert a blank meal under `after` (or at the end) and, unless told not to, type into it
-    function addMealAfter(after, noFocus){
-      var wrap = document.getElementById('planMealRows');
-      var m = blankMeal();
-      var i = after ? mealsState.indexOf(after) : -1;
-      if (i === -1) mealsState.push(m); else mealsState.splice(i + 1, 0, m);
-      var el = mealRowEl(m);
-      var afterRow = mealRowFor(after);
-      if (afterRow) afterRow.parentNode.insertBefore(el, afterRow.nextSibling); else wrap.appendChild(el);
-      if (!noFocus) el.querySelector('input').focus();
-      return m;
-    }
-    function renderMealRows(){
-      var wrap = document.getElementById('planMealRows');
-      wrap.innerHTML = '';
-      mealsState.forEach(function(m){ wrap.appendChild(mealRowEl(m)); });
     }
 
     function finishToMorningPrime(){
@@ -33875,64 +34266,16 @@
     }
 
     function wireSheet(){
-      document.getElementById('sheetCloseBtn').addEventListener('click', function(){ flushText(); closeSheet(); });
+      document.getElementById('sheetCloseBtn').addEventListener('click', function(){ form.flush(); closeSheet(); });
       sheetEl.querySelectorAll('[data-dp-toggle]').forEach(function(btn){
         btn.addEventListener('click', function(){ toggleSection(btn); });
       });
-
-      // user text is set as values, never as markup
-      var intentionEl = document.getElementById('dpIntention');
-      intentionEl.value = intentionVal;
-      intentionEl.addEventListener('input', function(){
-        intentionVal = intentionEl.value;
-        intentionSaver.schedule(intentionVal);
-        refreshSummaries();
-      });
-      var rbEl = document.getElementById('f_roadblocks');
-      rbEl.value = roadblocksVal;
-      rbEl.addEventListener('input', function(){ roadblocksVal = rbEl.value; refreshSummaries(); });
-      var notesEl = document.getElementById('dpNotes');
-      var notesSaved = document.getElementById('dpNotesSaved');
-      notesEl.value = notesVal;
-      notesEl.addEventListener('input', function(){
-        notesVal = notesEl.value;
-        if (notesSaved) notesSaved.textContent = '';
-        notesSaver.schedule(notesVal);
-        refreshSummaries();
-      });
-
-      document.getElementById('restDayToggle').addEventListener('click', function(){
-        restDay = !restDay;
-        render(true);
-      });
-      // one choice sets both stored fields; until it changes, an older record keeps both as they were
-      var npSel = document.getElementById('f_nutritionPlan');
-      if (npSel) npSel.addEventListener('change', function(){
-        if (this.value === 'acc'){
-          // aCcountable's to decide: what it decided stays shown; anything chosen here goes
-          carbBy = true;
-          if (carbSrc !== 'accountable'){ fasting = false; carbLevel = null; }
-        } else {
-          var f = nutritionPlanFields(this.value);
-          fasting = f.fasting;
-          carbLevel = f.carbLevel;
-          carbBy = false; carbSrc = null;
-        }
-        refreshSummaries();
-      });
-      wireTypeGrid();
-      renderMealRows();
-      // a blank last row is already the next meal — Add meal goes there rather than adding another
-      document.getElementById('addPlanMealBtn').addEventListener('click', function(){
-        var last = mealsState[mealsState.length - 1];
-        if (last && !(last.text || '').trim()) { focusMeal(last); return; }
-        addMealAfter(last);
-      });
+      form.wire(sheetEl);
       document.getElementById('savePlanBtn').addEventListener('click', function(){
         // reviewing and saving the plan is the completion signal — it doesn't demand
         // that every section be filled, only that the day has been thought about
-        flushText();
-        var out = collectPlanData();
+        form.flush();
+        var out = form.collect();
         out.planReviewedAt = new Date().toISOString();
         savePlanForDate(dateStr, out);
         closeSheet();
@@ -33940,8 +34283,8 @@
       });
       var draftBtn = document.getElementById('saveDraftBtn');
       if (draftBtn) draftBtn.addEventListener('click', function(){
-        flushText();
-        savePlanForDate(dateStr, collectPlanData());     // saved, not declared planned
+        form.flush();
+        savePlanForDate(dateStr, form.collect());     // saved, not declared planned
         closeSheet();
         showPinToast('Saved as a draft', false, CHECK_SVG);
         if (opts.returnToMorningPrime) finishToMorningPrime();
@@ -33952,21 +34295,6 @@
         closeSheet();
         finishToMorningPrime();
       });
-      // clears what this section plans, never the day: notes, intention, Morning Prime,
-      // constraints and the action orders all live on the same record, and recorded
-      // sessions and food entries are records of their own
-      document.getElementById('deletePlanBtn').addEventListener('click', function(){
-        var weekday = d.toLocaleDateString('en-GB', { weekday: 'long' });
-        if (!cfOk(this, 'Clear health & fitness for ' + weekday + '?\n\nThis removes planned training, meals and the Nutrition Plan for this day. Recorded activity is not deleted.', { yes: 'Clear' })) return;
-        flushText();
-        if (getPlanForDate(dateStr)){
-          savePlanFields(dateStr, { restDay: false, trainingTypes: [], trainingDetails: {}, carbLevel: null, fasting: false, carbByAccountable: false, carbSource: null, meals: [] });
-        }
-        restDay = false; trainingTypes = []; trainingDetailsState = {}; carbLevel = null; fasting = false; carbBy = false; carbSrc = null;
-        mealsState = [blankMeal()];
-        render(true);
-      });
-      refreshLive();
     }
   }
 

@@ -1,5 +1,7 @@
-// Morning Prime: Plan and Move. The intention, key tasks, the focus block, meals, the Comms
-// sweep, the plan review, the weigh-in and the body photo are done here.
+// Morning Prime: Plan and Move. Plan holds the intention and the Day Plan's own sections
+// (ui/DayPlan.tsx: key tasks starred on Actions, meals on Health & fitness, Constraints, Day
+// notes), Finish planning, the focus block and the Comms sweep; Move the weigh-in, the body photo
+// and the rest.
 // A step can wait for later (it becomes one of today's Actions), be skipped, or the whole of
 // Prime skipped for the day. Plan and Move each fold once they're resolved, and open with a tap.
 // Completion is earned when both halves are resolved — never asserted by tapping.
@@ -20,6 +22,9 @@ import { commitLines, primeNeedsSignature, primeSignatureOf, sigCommitList, sigF
 import { plannedTrainingTypes, TYPE_LABEL } from '../core/flow';
 import { sortByOrderHint } from '../core/actions';
 import { openSignPage, SignatureMark, SignaturePreview } from '../ui/Signature';
+import { DaySections, Sec, useLiveDayForm } from '../ui/DayPlan';
+import * as fb from '../data/firebase';
+import { keyTasks } from '../core/prime';
 
 export default function Prime() {
   const { plan, presets, actions, today, sessionTypes, patchPrime, setFocus, focus, sendLater, undoLater, say, toggle } = useStore();
@@ -64,6 +69,12 @@ export default function Prime() {
     navigation.setOptions({ gestureEnabled: ink.length === 0 });
   }, [navigation, ink.length]);
   const primeFocused = !!(focus && focus.status === 'active' && focus.type === 'prime' && focus.sourceId === today);
+  // the Day Plan's sections in Prime's Plan half (ui/DayPlan.tsx), saved as you go
+  const day = useLiveDayForm(today, plan);
+  const stepOf = (key: string) => st.plan.items.find((x) => x.item.key === key);
+  const [secOpen, setSecOpen] = useState<Record<string, boolean>>(() => ({
+    actions: !(stepOf('keys')?.resolved ?? true), health: !(stepOf('meals')?.resolved ?? true),
+  }));
 
   function open(x: ItemState) {
     const k = x.item.key;
@@ -123,9 +134,73 @@ export default function Prime() {
     ));
   }
 
+  // Plan: the intention, then the Day Plan's sections (key tasks on Actions, meals on Health &
+  // fitness), Finish planning (the plan review), then the other steps in routine order
+  const ATTACHED = ['keys', 'meals', 'plan'];
+  function planHalf(sec: SectionState) {
+    const keysX = stepOf('keys');
+    const mealsX = stepOf('meals');
+    const planX = stepOf('plan');
+    const stepSum = (x?: ItemState) => (!x ? undefined : x.skipped ? 'Skipped today' : x.later ? 'Later today' : undefined);
+    const stepRight = (x?: ItemState) => (x ? <StepActions x={x} skipMode={skipMode} {...handlers(x)} /> : null);
+    const sum: Partial<Record<Sec, string>> = {};
+    const right: Partial<Record<Sec, React.ReactNode>> = {};
+    if (stepSum(keysX)) sum.actions = stepSum(keysX);
+    if (stepSum(mealsX)) sum.health = stepSum(mealsX);
+    if (keysX && hasStepActions(keysX, skipMode)) right.actions = stepRight(keysX);
+    if (mealsX && hasStepActions(mealsX, skipMode)) right.health = stepRight(mealsX);
+    const first = sec.items.filter((x) => x.item.key === 'intention');
+    const rest = sec.items.filter((x) => x.item.key !== 'intention' && !ATTACHED.includes(String(x.item.key)));
+    const reviewed = plan && plan.planReviewedAt ? new Date(String(plan.planReviewedAt)) : null;
+    const hhmm = (d: Date) => ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return (
+      <>
+        {rows({ ...sec, items: first })}
+        <DaySections
+          date={today} plan={plan} acts={actions} v={day.v} set={day.set} secs={['actions', 'health', 'constraints', 'notes']}
+          open={secOpen} onFold={(k) => setSecOpen({ ...secOpen, [k]: !secOpen[k] })}
+          mark={{ actions: keysX ? <StepMark x={keysX} /> : null, health: mealsX ? <StepMark x={mealsX} /> : null }}
+          sum={sum} right={right} onBlurText={day.flush}
+          onNoKeys={keysX && !keysX.resolved && !keyTasks(actions, today).length ? () => { patchPrime({ keysReviewedAt: now() }); } : undefined}
+        />
+        <View style={[s.row, planX && planX.skipped && { opacity: 0.6 }]}>
+          {planX ? <StepMark x={planX} /> : null}
+          {reviewed ? (
+            <View style={s.rowMain}>
+              <Text style={[T.body, { color: C.text2 }]}>Planned</Text>
+              <Text style={T.meta}>{'Reviewed ' + hhmm(reviewed)}</Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button" disabled={!!(planX && (planX.skipped || planX.later))} onPress={finishPlanning}
+              style={({ pressed }) => [s.rowMain, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={[T.body, { color: C.gold, fontWeight: '600' }]}>Finish planning</Text>
+              <Text style={T.meta}>{planX && stepSum(planX) ? stepSum(planX) : 'When the sections above look right'}</Text>
+            </Pressable>
+          )}
+          {planX && hasStepActions(planX, skipMode) ? stepRight(planX) : null}
+        </View>
+        {rows({ ...sec, items: rest })}
+      </>
+    );
+  }
+  function handlers(x: ItemState) {
+    return {
+      onSkip: (on: boolean) => { patchPrime(skipPatch(rec, x.item.id, on, now())); },
+      onLater: () => { sendLater([{ section: x.section, item: x.item }]); say('Added to today · ' + x.item.label); },
+      onUnlater: () => { undoLater(x.item.id); },
+    };
+  }
+  async function finishPlanning() {
+    await day.flush();
+    await fb.setPlanFields(today, plan, { planReviewedAt: now() });
+    say('Today is planned');
+  }
+
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title="Morning Prime"
           sub={st.skippedDay ? 'Skipped today' : st.completedAt ? 'Complete' : remaining ? remaining + ' still to go' : 'Every step resolved — save to complete'}
@@ -184,7 +259,7 @@ export default function Prime() {
                 value={sec.complete ? 'Complete' : sec.resolved + ' of ' + sec.total}
                 onPress={() => setFold({ ...fold, [k]: !open })}
               />
-              {open ? rows(sec) : null}
+              {open ? (k === 'plan' ? planHalf(sec) : rows(sec)) : null}
             </View>
           );
         })}
@@ -259,6 +334,32 @@ function FoldHead({ label, value, open, onPress }: { label: string; value: strin
         right={<Text style={[s.chev, { transform: [{ rotate: open ? '90deg' : '0deg' }] }]}>›</Text>}
       />
     </Pressable>
+  );
+}
+
+// a step's state as a mark: done, skipped, or still to do
+function StepMark({ x }: { x: ItemState }) {
+  return (
+    <View style={[s.mark, x.done && { backgroundColor: C.gold, borderColor: C.gold }]} accessibilityLabel={x.item.label + (x.done ? ', done' : x.skipped ? ', skipped' : '')}>
+      <Text style={{ color: x.done ? C.ink : C.text3, fontSize: 12 }}>{x.done ? '✓' : x.skipped ? '–' : '•'}</Text>
+    </View>
+  );
+}
+function hasStepActions(x: ItemState, skipMode: boolean) {
+  return x.skipped || x.later || (skipMode && !x.resolved);
+}
+// Undo on a skipped or later step; Later / Skip while choosing
+function StepActions({ x, skipMode, onSkip, onLater, onUnlater }: {
+  x: ItemState; skipMode: boolean; onSkip: (on: boolean) => void; onLater: () => void; onUnlater: () => void;
+}) {
+  if (x.skipped) return <Pressable accessibilityRole="button" accessibilityLabel={'Undo skip: ' + x.item.label} hitSlop={10} onPress={() => onSkip(false)}><Text style={s.small}>Undo</Text></Pressable>;
+  if (x.later) return <Pressable accessibilityRole="button" accessibilityLabel={'Undo later: ' + x.item.label} hitSlop={10} onPress={onUnlater}><Text style={s.small}>Undo</Text></Pressable>;
+  if (!skipMode || x.resolved) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: S[3] }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Do ' + x.item.label + ' later today'} hitSlop={8} onPress={onLater}><Text style={s.small}>Later</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Skip ' + x.item.label + ' for today'} hitSlop={8} onPress={() => onSkip(true)}><Text style={s.small}>Skip</Text></Pressable>
+    </View>
   );
 }
 

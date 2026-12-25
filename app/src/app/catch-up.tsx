@@ -202,7 +202,7 @@ function Review({ date, today, rec, recs, pending, sessions, actions, lifeContex
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead
           title={isToday ? 'Review today' : 'Catch-up'}
           sub={snap.windDownAt ? 'This day is already reviewed. Nothing here needs answering again.'
