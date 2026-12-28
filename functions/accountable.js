@@ -149,7 +149,10 @@ function createAccountable(deps) {
     // the day's carbs, as aCcountable decides them (2026-11-23): one of Ledger's Nutrition Plans
     const cl = String(payload.carbLevel != null ? payload.carbLevel : (n && n.carbLevel) || '').toLowerCase();
     const carbLevel = ['fasting', 'low', 'normal', 'high'].indexOf(cl) > -1 ? cl : null;
-    return { date: payload.date, training, meals, nutrition, carbLevel, weightKg: w != null && w > 20 && w < 400 ? w : null };
+    // the day's steps, from Apple Health through aCcountable (2026-12-28): a whole number, or none
+    const st = num(payload.steps);
+    const steps = st != null && st >= 0 && st <= 200000 ? Math.round(st) : null;
+    return { date: payload.date, training, meals, nutrition, carbLevel, weightKg: w != null && w > 20 && w < 400 ? w : null, steps };
   }
   function mealText(m) {
     const foods = m.foods.map((f) => f.name + (f.amount ? ' ' + f.amount : '')).join(', ');
@@ -168,7 +171,7 @@ function createAccountable(deps) {
     const plan = planSnap.exists ? planSnap.data() : null;
     const base = plan || { date: d.date, restDay: false, trainingTypes: [], meals: [] };
     const next = Object.assign({}, base);
-    const changed = { training: false, meals: false, carbs: false, nutrition: false, weight: false };
+    const changed = { training: false, meals: false, carbs: false, nutrition: false, weight: false, steps: false };
 
     // training: the day's list as aCcountable has it. A type it no longer lists goes only if
     // aCcountable had it before (it carries syncSessions) — one planned in Ledger that hasn't
@@ -294,6 +297,23 @@ function createAccountable(deps) {
         batch.set(ref, rec, { merge: true });
         weightsAfter = w ? weights.map((x) => (x.id === w.id ? Object.assign({}, x, rec) : x)) : weights.concat([Object.assign({ id: ref.id }, rec)]);
         changed.weight = true;
+      }
+    }
+
+    // steps (2026-12-28, Shaun: "should auto-sync so I don't need to update it"): aCcountable reads
+    // them from Apple Health, so its count is the day's. The day's latest Steps record takes it (or
+    // acc-steps-<date> is made); a day without steps in aCcountable never deletes Ledger's. One way:
+    // Ledger doesn't send steps back.
+    if (d.steps != null) {
+      const ss = nutQ.docs.map((x) => Object.assign({ id: x.id }, x.data()))
+        .filter((x) => x.type === 'steps' && parseInt(x.steps, 10) >= 0)
+        .sort((a, b) => String(a.updatedAt || a.loggedAt || a.createdAt || '').localeCompare(String(b.updatedAt || b.loggedAt || b.createdAt || '')));
+      const cur = ss.length ? ss[ss.length - 1] : null;
+      if (!cur || parseInt(cur.steps, 10) !== d.steps) {
+        const ref = db.collection('ledger_sessions').doc(cur ? cur.id : 'acc-steps-' + d.date);
+        batch.set(ref, cur ? { steps: d.steps, updatedAt: now, syncSource: 'accountable', syncedAt: now }
+          : { type: 'steps', date: d.date, steps: d.steps, loggedAt: now, updatedAt: now, createdAt: now, syncSource: 'accountable', syncedAt: now }, { merge: true });
+        changed.steps = true;
       }
     }
 

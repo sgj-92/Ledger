@@ -169,6 +169,32 @@ const day = (over) => Object.assign({
     && p25.meals[0].name.length <= 80 && p25.meals[0].time === null && !(await get('ledger_sessions/acc-weight-2026-11-25')),
     'unknown types, bad times, long names and impossible weights are cleaned, not stored', p25);
 
+  // ---- steps, from Apple Health through aCcountable (2026-12-28) ----
+  NOW = new Date('2026-11-27T09:00:00Z');
+  const s1 = await acc().applyDay(day({ date: '2026-11-27', steps: 6412.4 }));
+  const st1 = await get('ledger_sessions/acc-steps-2026-11-27');
+  check(s1.body.changed.steps && st1 && st1.type === 'steps' && st1.date === '2026-11-27' && st1.steps === 6412 && st1.syncSource === 'accountable' && st1.updatedAt,
+    'steps: a Steps record for the day', st1);
+  NOW = new Date('2026-11-27T18:00:00Z');
+  const s2 = await acc().applyDay(day({ date: '2026-11-27', steps: 11250 }));
+  check(s2.body.changed.steps && (await get('ledger_sessions/acc-steps-2026-11-27')).steps === 11250, 'steps: later in the day, the count goes up');
+  const s3 = await acc().applyDay(day({ date: '2026-11-27', steps: 11250 }));
+  check(!s3.body.changed.steps, 'steps: the same count again changes nothing');
+  const s4 = await acc().applyDay(day({ date: '2026-11-27', steps: null }));
+  check(!s4.body.changed.steps && (await get('ledger_sessions/acc-steps-2026-11-27')).steps === 11250, 'steps: none from aCcountable never deletes Ledger\'s');
+  await db.doc('ledger_sessions/mine').set({ type: 'steps', date: '2026-11-28', steps: 4000, loggedAt: '2026-11-28T08:00:00Z', updatedAt: '2026-11-28T08:00:00Z', createdAt: '2026-11-28T08:00:00Z' });
+  NOW = new Date('2026-11-28T20:00:00Z');
+  await acc().applyDay(day({ date: '2026-11-28', steps: 9100 }));
+  const mine = await get('ledger_sessions/mine');
+  check(mine.steps === 9100 && mine.updatedAt === NOW.toISOString() && !(await get('ledger_sessions/acc-steps-2026-11-28')), 'steps: one typed in Ledger takes Health\'s count, no second record', mine);
+  await acc().applyDay(day({ date: '2026-11-29', steps: 999999 }));
+  await acc().applyDay(day({ date: '2026-11-30', steps: 'lots' }));
+  check(!(await get('ledger_sessions/acc-steps-2026-11-29')) && !(await get('ledger_sessions/acc-steps-2026-11-30')), 'steps: impossible counts are ignored');
+  sent.length = 0;
+  NOW = new Date('2026-11-27T18:05:00Z');
+  const e2 = await acc().pushDay('2026-11-27');
+  check(e2.skipped === 'unchanged' && sent.length === 0, 'steps: never sent back', e2);
+
   // ---- text only: nothing aCcountable sends can become markup in Ledger ----
   NOW = new Date('2026-11-26T09:00:00Z');
   await acc().applyDay(day({ date: '2026-11-26', training: [{ ref: 'acc:z', type: 'cardio', title: '<img src=x onerror=alert(1)>Run', startTime: '07:00' }],

@@ -762,6 +762,9 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-28 — Steps sync from aCcountable (Shaun)
+- Shaun: challenge Steps "should auto-sync from aCcountable so I don't need to manually update it". aCcountable's day gains a top-level `steps` (from Apple Health's `daily_steps`); Ledger's `accountableSync` writes it into the day's latest Steps record (or `acc-steps-<date>`), so challenge Steps tasks and weekly targets fill themselves. One way; a day without steps never deletes Ledger's. Needs the functions deploy, and aCcountable's half (note handed to its session).
+
 ### 2026-12-28 — Recipes on standing lists; drag between shops (Shaun)
 - An item on a standing list can carry `recipes` (up to eight names, 60 characters each; rules `recipesOk`, tested). Names are typed or taken from the list's own and from Meals this week and next; nothing else is stored. Filter chips above the list (per device, per session), a Recipe row while editing, and "Add a recipe" (paste ingredients; what's already open is marked rather than added twice; the rest go under their remembered shops). While filtered, adding and "Clear ticked" act on that recipe only.
 - Rows drag within a shop and under another shop (which sets the shop and its memory), on the web and in Ledger Native (PanResponder, no new native modules, so it ships over the air).
@@ -3662,6 +3665,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-28 — aCcountable sync: steps in (Ledger's half), 8 new emulator checks (83 pass). Awaiting `accountableSync` deploy and aCcountable sending `steps`.
 - 2026-12-28 — Home lists: recipes (tag, filter, add a recipe in one go) and dragging between shops, web and Ledger Native; rules `recipesOk` with 8 new rules tests (855 pass); web emulator e2e 109/109 at 390 and 1200px; native 460 tests. Rules deploy outstanding.
 - 2026-12-25 — The Day Plan inside Morning Prime, key-task stars on Actions (web, Ledger Native); Ledger Native sheets keep
   a focused field above the keyboard (Day notes was hidden).

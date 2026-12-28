@@ -20,6 +20,7 @@ aCcountable's `docs/ledger-sync.md` is the contract. This page covers Ledger's h
 | The day's food (eaten, macros, targets, diary, day type) | aCcountable → Ledger | the day's `ledger_sessions` nutrition record: `accountable`, `foodDiary`, `foodDiarySource: 'accountable'` |
 | The day's Nutrition Plan (carbs) | aCcountable → Ledger, on days marked "TBD by aCcountable" or left unset | `ledger_plans/<date>`: `carbLevel` / `fasting`, with `carbSource: 'accountable'` |
 | Weight | both ways; the last change wins | a `ledger_sessions` weight record (`acc-weight-<date>` when aCcountable made it) |
+| Steps (2026-12-28) | aCcountable → Ledger (from Apple Health) | the day's latest `ledger_sessions` Steps record takes aCcountable's count, or `acc-steps-<date>` is made; challenges' Steps tasks and weekly targets read it. Never sent back; a day without steps never deletes Ledger's |
 
 ### Shaun's choices (2026-11-23)
 
@@ -199,3 +200,20 @@ Until the secret exists and is 32 characters or more:
   - bounds;
   - that nothing aCcountable sends is stored as markup.
 - `tests/firestore-rules/rules.test.js` checks that no client can reach `ledger_sync`.
+
+### Steps (Shaun, 2026-12-28)
+
+Shaun: challenges' Steps (The Belly Must Go) "should auto-sync from aCcountable so I don't need to
+manually update it". aCcountable already reads the last week's steps from Apple Health into its
+`daily_steps` table.
+
+- **In aCcountable's day** this is a top-level `"steps": 9412`: a whole number, or `null` / left
+  out when Health has none for the day. Ledger takes 0 to 200,000 and ignores anything else.
+- **Ledger keeps one Steps record a day.** aCcountable's count replaces the day's latest record
+  (a count typed in Ledger included), so the day never has two. A day sent without steps leaves
+  Ledger's as it is.
+- **One way.** Ledger doesn't send steps back, so a steps change never echoes.
+- **aCcountable's half:** put `steps` on the day from `daily_steps`, and send the days whose steps
+  changed after each Health sync (they rise through the day). This is an addition to the
+  contract, still `v: 1`.
+
