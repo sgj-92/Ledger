@@ -9,9 +9,12 @@ import * as hd from '../data/home';
 import { useHome } from '../data/homeStore';
 import { Check, Tick } from './parts';
 import { DayPicker } from './Pickers';
-import { ItemBell, ItemMoveTools, MoveLeft, ShopHead, ShopPick, useShopMemory, useWatches } from './HomeLists';
+import { ItemBell, ItemMoveTools, MoveLeft, RecipeFilter, RecipePick, ShopHead, ShopPick, useRecipeFilter, useShopMemory, useWatches } from './HomeLists';
+import type { DragGroup } from './ListDrag';
+import { DragList } from './ListDrag';
+import { hasRecipe, liveFilter, mealDishes, recipeCounts, recipeNames, recipesOf, toggled } from '../core/homeRecipes';
 import * as hs from '../data/homeShops';
-import { groupByShop, isGrouped, shopOf, shopsOf } from '../core/homeShops';
+import { groupByShop, isGrouped, orderBetween, shopOf, shopsOf } from '../core/homeShops';
 import { carriedLabel } from '../core/homeLists';
 import { C, R, S, T } from './theme';
 import type { HomeCtx, HomeEntry, HomeItem, HomeReq } from '../core/home';
@@ -117,9 +120,10 @@ export function Opt({ title, sub, on, onPress }: { title: string; sub?: string; 
 }
 
 // a checklist, live: its own listener, so it shows on any day, made or not
-export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
+export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty, onDragging }: {
   rid: string; r: HomeReq | null; title: string; addPlaceholder: string; empty?: string;
   onAdd?: (lines: string[], top: number) => void;
+  onDragging?: (on: boolean) => void;
 }) {
   const h = useHome(), c = h.ctx;
   const [items, setItems] = useState<HomeItem[] | null>(r ? null : []);
@@ -136,12 +140,28 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
   const editor = r ? isItemEditor(c, r) : true;
   const list = items || [];
   const open = sortItems(list.filter((x) => !x.done)), done = sortItems(list.filter((x) => x.done));
-  const groups = standing ? groupByShop(open) : null;
+  // recipes (2026-12-28): the list filtered by one, still under its shops
+  const [chosen, setChosen] = useRecipeFilter(rid);
+  const active = standing ? liveFilter(chosen, list) : null;
+  const counts = standing ? recipeCounts(open) : [];
+  const names = standing ? recipeNames(list, mealDishes(h.meals)) : [];
+  const shownOpen = active ? open.filter((x) => hasRecipe(x, active)) : open;
+  const shownDone = active ? done.filter((x) => hasRecipe(x, active)) : done;
+  const groups = standing ? groupByShop(shownOpen) : null;
+  const grouped = !!groups && isGrouped(groups);
+  const dragGroups: DragGroup[] = grouped && groups
+    ? groups.map((g) => ({ key: g.shop ? 's:' + g.shop.toLowerCase() : 'any', shop: g.shop, items: g.items }))
+    : [{ key: 'all', shop: null, items: shownOpen }];
+  function dropped(it: HomeItem, g: DragGroup, prev: HomeItem | null, next: HomeItem | null) {
+    const order = orderBetween(prev, next);
+    if (grouped && (g.shop || null) !== shopOf(it)) { hs.setItemShop(rid, it, g.shop, h.me, order == null ? undefined : order); return; }
+    if (order != null) hd.updateItem(rid, it.id, { order, updatedByUid: h.me, updatedAt: new Date().toISOString() });
+  }
   function add() {
     const lines = listLines(text).slice(0, 60);
     if (!lines.length) return;
     if (onAdd) onAdd(lines, topOrder(list));
-    else if (standing) hs.addListItems(rid, h.me, lines, topOrder(list), memory);
+    else if (standing) hs.addListItems(rid, h.me, lines, topOrder(list), memory, null, active);
     else hd.addItems(rid, h.me, lines, topOrder(list), !!r && !r.hasChecklist);
     setText('');
   }
@@ -160,8 +180,12 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
     if (!t || (shop || null) === shopOf(it)) return;
     hs.setItemShop(rid, { id: it.id, text: t }, shop, h.me);
   }
-  const row = (it: HomeItem) => (
+  function toggleRecipe(it: HomeItem, name: string) {
+    hs.setItemRecipes(rid, it.id, toggled(it, name), h.me);
+  }
+  const row = (it: HomeItem, grip?: React.ReactNode) => (
     <View key={it.id} style={s.item}>
+      {grip}
       <Tick done={it.done} label={(it.done ? 'Untick: ' : 'Tick: ') + it.text} disabled={!editor}
         onPress={() => hd.updateItem(rid, it.id, tickPatch(h.me, !it.done, new Date().toISOString()))} />
       {editing === it.id ? (
@@ -172,11 +196,13 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
           />
           {r && !it.done ? <ItemMoveTools r={r} it={it} text={draft} onMoved={() => { ended.current = it.id; setEditing(null); }} /> : null}
           {standing && !it.done ? <ShopPick shops={shopsOf(list, memory)} current={shopOf(it)} onPick={(v) => pickShop(it, v)} /> : null}
+          {standing && !it.done ? <RecipePick names={names} current={recipesOf(it)} onToggle={(v) => toggleRecipe(it, v)} /> : null}
         </View>
       ) : (
         <Pressable style={{ flex: 1, paddingVertical: S[2] }} disabled={!editor} onPress={() => { ended.current = null; setEditing(it.id); setDraft(it.text); }} accessibilityRole="button" accessibilityLabel={'Rename: ' + it.text}>
           <Text style={[T.body, it.done && { color: C.text3, textDecorationLine: 'line-through' }]}>{it.text}</Text>
           {it.carriedFrom && !it.done ? <Text style={[T.meta, { fontSize: 12 }]}>{carriedLabel(it.carriedFrom, c.today)}</Text> : null}
+          {standing && recipesOf(it).length ? <Text style={[T.meta, { fontSize: 12 }]} numberOfLines={1}>{recipesOf(it).join(' · ')}</Text> : null}
         </Pressable>
       )}
       {editor && !it.done ? (
@@ -188,7 +214,7 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
       <ItemBell r={r} it={it} watches={watches} />
     </View>
   );
-  const count = !list.length ? '' : r && r.kind === 'list' ? (open.length ? open.length + ' left' : 'All ticked') : done.length + ' of ' + list.length;
+  const count = !list.length ? '' : r && r.kind === 'list' ? (shownOpen.length ? shownOpen.length + ' left' : 'All ticked') : done.length + ' of ' + list.length;
   return (
     <View>
       <View style={s.secHead}>
@@ -198,39 +224,45 @@ export function Checklist({ rid, r, title, addPlaceholder, onAdd, empty }: {
       </View>
       {items === null ? <Text style={T.meta}>Loading…</Text> : null}
       {items && !list.length && empty ? <Text style={[T.sub, { marginBottom: S[2] }]}>{empty}</Text> : null}
-      {groups && isGrouped(groups)
-        ? groups.map((g) => (
-          <View key={g.shop ? 's:' + g.shop.toLowerCase() : 'any'}>
-            <ShopHead rid={rid} shop={g.shop} count={g.items.length} top={topOrder(list)} memory={memory} editor={editor} />
-            {g.items.map(row)}
-          </View>
-        ))
-        : open.map(row)}
+      {standing && (counts.length || active) ? <RecipeFilter counts={counts} active={active} onPick={setChosen} /> : null}
+      {active && !shownOpen.length ? <Text style={[T.sub, { marginVertical: S[2] }]}>{'Everything for ' + active + ' is ticked'}</Text> : null}
+      <DragList
+        groups={dragGroups} enabled={standing && editor && !editing} onDragging={onDragging}
+        heads={grouped ? (g, hot) => (
+          <ShopHead rid={rid} shop={g.shop} count={g.items.length} top={topOrder(list)} memory={memory} editor={editor} hot={hot} recipe={active} />
+        ) : null}
+        row={(it, grip) => row(it, grip)} onDrop={dropped}
+      />
       {editor ? (
         <View style={s.addRow}>
           <TextInput
-            style={[s.input, { flex: 1, minWidth: 0 }]} value={text} onChangeText={setText} placeholder={addPlaceholder} placeholderTextColor={C.text3}
-            multiline blurOnSubmit returnKeyType="done" onSubmitEditing={add} accessibilityLabel={addPlaceholder}
+            style={[s.input, { flex: 1, minWidth: 0 }]} value={text} onChangeText={setText} placeholder={active ? 'Add to ' + active : addPlaceholder} placeholderTextColor={C.text3}
+            multiline blurOnSubmit returnKeyType="done" onSubmitEditing={add} accessibilityLabel={active ? 'Add to ' + active : addPlaceholder}
           />
           <Pressable onPress={add} disabled={!text.trim()} accessibilityRole="button" style={[s.addBtn, !text.trim() && { opacity: 0.4 }]}>
             <Text style={{ color: C.ink, fontWeight: '600' }}>Add</Text>
           </Pressable>
         </View>
       ) : null}
+      {standing && editor && r ? (
+        <Pressable onPress={() => router.push({ pathname: '/home-recipe', params: { id: r.id, name: active || '' } })} accessibilityRole="button" style={s.fold}>
+          <Text style={s.link}>+ Add a recipe</Text>
+        </Pressable>
+      ) : null}
       <MoveLeft r={r && !r.deletedAt ? r : null} open={open} editor={editor} />
-      {done.length ? (
+      {shownDone.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable onPress={() => setShowDone(!showDone)} accessibilityRole="button" accessibilityState={{ expanded: showDone }} style={s.fold}>
-            <Text style={s.link}>{(showDone ? '▾ ' : '▸ ') + 'Ticked · ' + done.length}</Text>
+            <Text style={s.link}>{(showDone ? '▾ ' : '▸ ') + 'Ticked · ' + shownDone.length}</Text>
           </Pressable>
           {editor && r && r.kind === 'list' ? (
-            <Pressable onPress={() => hd.deleteItems(rid, done.map((x) => x.id))} accessibilityRole="button" style={s.fold}>
-              <Text style={[s.link, { color: C.text2 }]}>{'Clear ' + done.length + (done.length === 1 ? ' ticked item' : ' ticked items')}</Text>
+            <Pressable onPress={() => hd.deleteItems(rid, shownDone.map((x) => x.id))} accessibilityRole="button" style={s.fold}>
+              <Text style={[s.link, { color: C.text2 }]}>{'Clear ' + shownDone.length + (shownDone.length === 1 ? ' ticked item' : ' ticked items')}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-      {showDone ? done.map(row) : null}
+      {showDone ? shownDone.map((it) => row(it)) : null}
     </View>
   );
 }

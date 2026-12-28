@@ -44,7 +44,8 @@ const it = (id: string, text: string, order: number, done = false, extra: Partia
   ({ id, text, order, done, createdByUid: ABI, createdAt: ago(10), doneByUid: done ? MAGDA : null, doneAt: done ? ago(2) : null, ...extra });
 const items: Record<string, HomeItem[]> = {
   r4: [it('i1', 'Bikes to the shed', 1, true), it('i2', 'Paint tins to the tip', 2), it('i3', 'Sort the boxes', 3)],
-  L1: [it('f1', 'Milk', 1), it('f2', 'Bananas', 2), it('f3', 'Bread', 3, false, { starred: true }), it('f4', 'Coffee', 4), it('f5', 'Eggs', 5, true), it('f6', 'Pasta', 6)],
+  L1: [it('f1', 'Milk', 1, false, { shop: 'Aldi' }), it('f2', 'Bananas', 2, false, { shop: 'Aldi', recipes: ['Banana bread'] }), it('f3', 'Bread', 3, false, { starred: true, shop: 'Tesco' }),
+    it('f4', 'Coffee', 4), it('f5', 'Eggs', 5, true, { recipes: ['Banana bread'] }), it('f6', 'Pasta', 6, false, { shop: 'Tesco', recipes: ['Lasagne'] }), it('f7', 'Onions', 7, false, { shop: 'Aldi', recipes: ['Lasagne', 'Curry'] })],
   L2: [],
   [dailyId(MAGDA, T0)]: [it('d1', 'Kids’ washing', 1, true), it('d2', 'Hoover upstairs', 2), it('d3', 'Change the beds', 3, false, { carriedFrom: D(-1) })],
 };

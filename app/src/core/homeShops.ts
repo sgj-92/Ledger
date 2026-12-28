@@ -118,3 +118,27 @@ export function notifyEntry(uids: string[], note: string): { text: string; metad
   const n = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   return { text: n || 'Updated the list', metadata: { kind: 'list_notify', notify: uids.slice(0, 20), note: !!n } };
 }
+
+// ---- dragging on a standing list (2026-12-28, Shaun; index.html hlShopDrag) ----
+// where a dragged row would land: the group whose heading (or first row) is the last at or above
+// the row's middle, and the place in it before the first other row whose middle is below. Each
+// group is its heading's top (null when the list isn't grouped) and its rows, as laid out.
+export interface DragGroupLayout { top: number | null; rows: { id: string; y: number; h: number }[] }
+export interface DropSpot { g: number; i: number }
+export function dropSpot(groups: DragGroupLayout[], dragId: string, mid: number): DropSpot {
+  let g = 0;
+  groups.forEach((x, k) => {
+    const top = x.top != null ? x.top : x.rows.length ? x.rows[0].y : null;
+    if (top != null && top <= mid) g = k;
+  });
+  const rows = (groups[g] ? groups[g].rows : []).filter((r) => r.id !== dragId);
+  const i = rows.findIndex((r) => r.y + r.h / 2 > mid);
+  return { g, i: i < 0 ? rows.length : i };
+}
+// the order between two neighbours (either may be missing); null with neither, so it's kept
+export function orderBetween(prev: { order: number } | null, next: { order: number } | null): number | null {
+  if (!prev && !next) return null;
+  const a = prev ? prev.order : (next as { order: number }).order - 1;
+  const z = next ? next.order : a + 2;
+  return (a + z) / 2;
+}

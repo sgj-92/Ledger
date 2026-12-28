@@ -885,14 +885,24 @@ service cloud.firestore {
     }
     function itemShape(d) {
       return d.keys().hasOnly(['text', 'done', 'order', 'createdByUid', 'createdAt', 'doneByUid', 'doneAt', 'updatedByUid', 'updatedAt', 'starred',
-                               'carriedFrom', 'repeatId', 'shop'])
+                               'carriedFrom', 'repeatId', 'shop', 'recipes'])
           && d.text is string && d.text.size() > 0 && d.text.size() <= 200
           && d.done is bool && d.order is number
           && d.get('starred', false) is bool
           && (d.get('carriedFrom', null) == null || recurDate(d.carriedFrom))
           && (d.get('repeatId', null) == null || (d.repeatId is string && d.repeatId.size() <= 40))
           && (d.get('shop', null) == null || (d.shop is string && d.shop.size() > 0 && d.shop.size() <= 40))
+          && (d.get('recipes', null) == null || recipesOk(d.recipes))
           && d.createdAt is string && d.updatedAt is string;
+    }
+    // the recipes an item on a standing list is for (2026-12-28): up to eight short names
+    function recipeOk(l, i) {
+      return l.size() <= i || (l[i] is string && l[i].size() > 0 && l[i].size() <= 60);
+    }
+    function recipesOk(l) {
+      return l is list && l.size() <= 8
+          && recipeOk(l, 0) && recipeOk(l, 1) && recipeOk(l, 2) && recipeOk(l, 3)
+          && recipeOk(l, 4) && recipeOk(l, 5) && recipeOk(l, 6) && recipeOk(l, 7);
     }
     // a standing list's memory of where an item is bought (2026-12-16): the item's name, the
     // shop, and who last set it, as themselves

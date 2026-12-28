@@ -2,7 +2,7 @@
 // to tomorrow or another day, "Move what's left to tomorrow", the bell that says "tell me when
 // it's ticked" (or done), and a request's or a day's photos. Text from Home is shown as text.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 
@@ -20,6 +20,7 @@ import { canMoveLeft, listFor, moveComment, moveLeftLabel, moveToast, reqDay, wa
 import { addDays } from '../core/dates';
 import type { ShopMemory } from '../core/homeShops';
 import { cleanShop, shopCount } from '../core/homeShops';
+import { cleanRecipe } from '../core/homeRecipes';
 import { askText } from './choose';
 import type { ActionPhoto } from '../core/media';
 import { ACTION_PHOTO_STEPS, jpegDataUrl, PHOTO_MAX } from '../core/media';
@@ -89,16 +90,18 @@ export function useShopMemory(rid: string, on: boolean): ShopMemory[] {
   return m;
 }
 // a shop's heading over its items: the name, what's left, and "+" to add straight under it
-export function ShopHead({ rid, shop, count, top, memory, editor }: { rid: string; shop: string | null; count: number; top: number; memory: ShopMemory[]; editor: boolean }) {
+export function ShopHead({ rid, shop, count, top, memory, editor, hot, recipe }: {
+  rid: string; shop: string | null; count: number; top: number; memory: ShopMemory[]; editor: boolean; hot?: boolean; recipe?: string | null;
+}) {
   const h = useHome();
   async function add() {
     if (!shop) return;
-    const v = await askText('Add to ' + shop, 'What do you need from ' + shop + '?');
+    const v = await askText('Add to ' + shop, recipe ? 'What do you need from ' + shop + ' for ' + recipe + '?' : 'What do you need from ' + shop + '?');
     const lines = listLines(v).slice(0, 60);
-    if (lines.length) hs.addListItems(rid, h.me, lines, top, memory, shop);
+    if (lines.length) hs.addListItems(rid, h.me, lines, top, memory, shop, recipe);
   }
   return (
-    <View style={s.shopHead}>
+    <View style={[s.shopHead, hot && s.shopHot]}>
       <Text style={s.shopT} numberOfLines={1}>{shop || 'Any shop'}</Text>
       <Text style={s.shopN}>{shopCount(count)}</Text>
       <View style={{ flex: 1 }} />
@@ -135,6 +138,65 @@ export function ShopPick({ shops, current, onPick }: { shops: string[]; current:
     </View>
   );
 }
+// ---- recipes on a standing list (2026-12-28, Shaun; core/homeRecipes.ts) ----
+// the recipe a list is filtered by: per list, on this phone, until the app closes
+const filters: Record<string, string | null> = {};
+const filterSubs = new Set<() => void>();
+export function setRecipeFilter(rid: string, name: string | null) { filters[rid] = name; filterSubs.forEach((f) => f()); }
+export function useRecipeFilter(rid: string): [string | null, (v: string | null) => void] {
+  const [v, setV] = useState<string | null>(filters[rid] || null);
+  useEffect(() => {
+    const f = () => setV(filters[rid] || null);
+    filterSubs.add(f);
+    f();
+    return () => { filterSubs.delete(f); };
+  }, [rid]);
+  return [v, (x) => setRecipeFilter(rid, x)];
+}
+// the filter: All, then each recipe on what's left, with how many
+export function RecipeFilter({ counts, active, onPick }: { counts: { name: string; n: number }[]; active: string | null; onPick: (v: string | null) => void }) {
+  const cur = active ? active.toLowerCase() : null;
+  const chip = (key: string, label: string, n: number | null, on: boolean, press: () => void) => (
+    <Pressable key={key} onPress={press} accessibilityRole="radio" accessibilityState={{ selected: on }}
+      accessibilityLabel={label + (n != null ? ', ' + n + ' left' : '')} style={[s.fchip, on && s.chipOn]}>
+      <Text style={[s.chipT, on && { color: C.ink }]} numberOfLines={1}>{label}</Text>
+      {n != null ? <Text style={[s.fN, on && { color: C.ink }]}>{n}</Text> : null}
+    </Pressable>
+  );
+  const shown = cur && !counts.some((x) => x.name.toLowerCase() === cur) && active ? [...counts, { name: active, n: 0 }] : counts;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filter} keyboardShouldPersistTaps="handled">
+      {chip('all', 'All', null, !cur, () => onPick(null))}
+      {shown.map((x) => chip('r:' + x.name.toLowerCase(), x.name, x.n, cur === x.name.toLowerCase(), () => onPick(cur === x.name.toLowerCase() ? null : x.name)))}
+    </ScrollView>
+  );
+}
+// while an open item on a standing list is being edited: the recipes it's for, several at once
+export function RecipePick({ names, current, onToggle }: { names: string[]; current: string[]; onToggle: (name: string) => void }) {
+  const on = (x: string) => current.some((y) => y.toLowerCase() === x.toLowerCase());
+  const all = [...current.filter((x) => !names.some((y) => y.toLowerCase() === x.toLowerCase())), ...names];
+  async function fresh() {
+    const v = cleanRecipe(await askText('New recipe', 'Which recipe is it for?'));
+    if (v) onToggle(v);
+  }
+  return (
+    <View style={s.shopRow}>
+      <Text style={s.shopLabel}>Recipe</Text>
+      <View style={s.chips}>
+        {all.slice(0, Math.max(12, current.length)).map((x) => (
+          <Pressable key={'r:' + x.toLowerCase()} onPress={() => onToggle(x)} accessibilityRole="checkbox" accessibilityState={{ checked: on(x) }}
+            accessibilityLabel={x} style={[s.chip, on(x) && s.chipOn]}>
+            <Text style={[s.chipT, on(x) && { color: C.ink }]} numberOfLines={1}>{(on(x) ? '✓ ' : '') + x}</Text>
+          </Pressable>
+        ))}
+        <Pressable onPress={fresh} accessibilityRole="button" style={s.chip}>
+          <Text style={[s.chipT, { color: C.gold }]}>New recipe…</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 // what I've asked to hear about at Home (mine only)
 export function useWatches(): Record<string, true> {
   const h = useHome();
@@ -250,7 +312,11 @@ const s = StyleSheet.create({
   thumb: { width: 76, height: 76, borderRadius: R.sm, overflow: 'hidden', backgroundColor: C.surface2 },
   add: { alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderColor: C.line2, borderStyle: 'dashed' },
   addText: { color: C.text2, fontSize: 11, fontWeight: '500' },
-  shopHead: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 40, marginTop: S[3], paddingBottom: S[1], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line2 },
+  shopHead: { flexDirection: 'row', alignItems: 'center', gap: S[2], minHeight: 40, marginTop: S[3], paddingBottom: S[1], paddingHorizontal: S[1], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line2, borderTopLeftRadius: R.sm, borderTopRightRadius: R.sm },
+  shopHot: { backgroundColor: C.goldSoft, borderBottomColor: C.gold },
+  filter: { flexDirection: 'row', gap: S[2], paddingVertical: S[1], marginBottom: S[1] },
+  fchip: { minHeight: 36, maxWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: S[3], borderRadius: 18, backgroundColor: C.surface3 },
+  fN: { color: C.text3, fontSize: 13, fontWeight: '600' },
   shopT: { color: C.text2, fontSize: 13, fontWeight: '700', letterSpacing: 0.3, flexShrink: 1 },
   shopN: { color: C.text3, fontSize: 12 },
   shopAdd: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },

@@ -929,6 +929,15 @@ async function check(name, fn){
   await check('list: …or to no shop', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/s1').update({ shop: null, updatedByUid: 'nanny1', updatedAt: 'now' })));
   await check('list: a shop is a short name', () => assertFails(nanny.doc(HR + '/Lshop/items/s2').set(item('nanny1', { text: 'Eggs', shop: 'x'.repeat(41) }))));
   await check('list: …never empty', () => assertFails(nanny.doc(HR + '/Lshop/items/s3').set(item('nanny1', { text: 'Eggs', shop: '' }))));
+  // recipes on a list (2026-12-28)
+  await check('list: the nanny adds an item for two recipes', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/r1').set(item('nanny1', { text: 'Onions', shop: 'Aldi', recipes: ['Lasagne', 'Curry'] }))));
+  await check('list: …and changes its recipes', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/r1').update({ recipes: ['Curry'], updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: …or clears them', () => assertSucceeds(nanny.doc(HR + '/Lshop/items/r1').update({ recipes: [], updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('list: up to eight recipes', () => assertFails(nanny.doc(HR + '/Lshop/items/r2').set(item('nanny1', { text: 'Salt', recipes: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] }))));
+  await check('list: a recipe is a short name', () => assertFails(nanny.doc(HR + '/Lshop/items/r3').set(item('nanny1', { text: 'Salt', recipes: ['x'.repeat(61)] }))));
+  await check('list: …never empty', () => assertFails(nanny.doc(HR + '/Lshop/items/r4').set(item('nanny1', { text: 'Salt', recipes: ['Soup', ''] }))));
+  await check('list: …and a name, not a number', () => assertFails(nanny.doc(HR + '/Lshop/items/r5').set(item('nanny1', { text: 'Salt', recipes: [5] }))));
+  await check('list: recipes are a list', () => assertFails(nanny.doc(HR + '/Lshop/items/r6').set(item('nanny1', { text: 'Salt', recipes: 'Soup' }))));
   await check('list: the nanny remembers where butter is bought', () => assertSucceeds(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now' })));
   await check('list: …as herself only', () => assertFails(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'partner1', updatedAt: 'now' })));
   await check('list: …with nothing else on it', () => assertFails(nanny.doc(HR + '/Lshop/shops/butter').set({ text: 'Butter', shop: 'Aldi', updatedByUid: 'nanny1', updatedAt: 'now', note: 'x' })));

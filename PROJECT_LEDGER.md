@@ -762,6 +762,11 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-28 — Recipes on standing lists; drag between shops (Shaun)
+- An item on a standing list can carry `recipes` (up to eight names, 60 characters each; rules `recipesOk`, tested). Names are typed or taken from the list's own and from Meals this week and next; nothing else is stored. Filter chips above the list (per device, per session), a Recipe row while editing, and "Add a recipe" (paste ingredients; what's already open is marked rather than added twice; the rest go under their remembered shops). While filtered, adding and "Clear ticked" act on that recipe only.
+- Rows drag within a shop and under another shop (which sets the shop and its memory), on the web and in Ledger Native (PanResponder, no new native modules, so it ships over the air).
+- **Needs a Firebase rules deploy** before recipes save in production.
+
 - **2026-12-25 — The Day Plan inside Morning Prime (Shaun).** Prime's Plan half shows the Day Plan's own sections in
   place, saved as edited: Actions (key tasks starred in the list, up to three) carrying the key tasks step, Health &
   fitness carrying the meals step, Constraints, Day notes, then Finish planning carrying the plan review, then the
@@ -3657,6 +3662,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-28 — Home lists: recipes (tag, filter, add a recipe in one go) and dragging between shops, web and Ledger Native; rules `recipesOk` with 8 new rules tests (855 pass); web emulator e2e 109/109 at 390 and 1200px; native 460 tests. Rules deploy outstanding.
 - 2026-12-25 — The Day Plan inside Morning Prime, key-task stars on Actions (web, Ledger Native); Ledger Native sheets keep
   a focused field above the keyboard (Day notes was hidden).
 - 2026-12-25 — Ledger Native widgets: the day's quote on the Lock Screen and the Today and Flow widgets while they wait

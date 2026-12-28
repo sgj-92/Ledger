@@ -6222,18 +6222,37 @@
   .hl-move-left { margin-top: 12px; min-height: 40px; font-size: 13px; }
   /* shops on a standing list (2026-12-16): what's left, under each shop's name */
   .hl-shop + .hl-shop { margin-top: 6px; }
+  .hl-shop { border-radius: 12px; transition: background-color 0.15s ease; }
+  .hl-shop.hl-drop { background: rgba(var(--gold-rgb),0.07); }
   .hl-shop-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 10px 2px 4px; }
   .hl-shop-name { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text); }
   .hl-shop-count { flex-shrink: 0; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
   .hl-shop-plus { margin-left: auto; }
   .hl-shop-add { padding: 8px 0 4px; }
-  .hl-shop-add-in { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 12px;
+  .hl-shop-add-in, .hl-recipe-name { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 12px;
     background: var(--surface); color: var(--text); font-family: var(--sans); font-size: 15px; }
   .hl-shop-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
   .hl-shop-pick .bk-filter-chip { margin: 0; min-height: 34px; }
   .hl-shop-pick-label { font-size: 11.5px; color: var(--text-3); margin-right: 2px; }
   .hl-edit.hl-shop-new { width: 140px; margin-left: 0; min-height: 34px; font-size: 13px; border-radius: 17px; padding: 5px 12px; }
+  /* recipes on a standing list (2026-12-28): filters above it, a quiet line on a row */
+  .hl-recipes { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+  .hl-recipes .bk-filter-chip { margin: 0; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+  .hl-recipe-n { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .hl-recipes .bk-filter-chip.sel .hl-recipe-n { color: inherit; opacity: 0.75; }
+  .hl-recipe-meta { overflow-wrap: anywhere; }
+  .hl-recipe-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .hl-recipe-pick .bk-filter-chip { margin: 0; min-height: 34px; }
+  .hl-recipe-add { margin-top: 6px; }
+  .hl-recipe-link { padding: 8px 0; font-size: 12.5px; color: var(--gold); }
+  html[data-theme="light"] .hl-recipe-link { color: var(--gold-2); }
+  .hl-recipe-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+  .hl-recipe-form .hl-recipe-pick { margin: 0; }
+  .hl-recipe-form textarea { width: 100%; min-height: 96px; resize: vertical; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line-2);
+    background: var(--surface); color: var(--text); font-family: var(--sans); font-size: 14.5px; line-height: 1.4; }
+  .hl-recipe-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  .hl-recipe-acts .bk-btn { min-height: 40px; }
   /* daily tasks (2026-10-30): one list a day */
   .dl-row .chev { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-3); display: flex; }
   .dl-row .chev svg { width: 100%; height: 100%; }
@@ -19802,11 +19821,12 @@
   // add several items at once (a pasted list is split by line, like Add several tasks)
   // On a standing list (2026-12-16) an item may be put under a shop: it goes in with the
   // shop the list remembers for that name, unless `shop` says where (the + on a shop's heading).
-  function hrAddItems(r, lines, shop){
+  function hrAddItems(r, lines, shop, recipe){
     lines = lines.map(function(t){ return t.slice(0, 200); }).filter(Boolean).slice(0, 60);
     if (!lines.length || !hrIsListEditor(r)) return Promise.resolve();
     var isList = r.kind === 'list';
     shop = isList ? shopClean(shop) : '';
+    recipe = isList ? recipeClean(recipe) : '';
     return (isList && !shop ? shopMemoryFor(r.id) : Promise.resolve({})).then(function(mem){
       var list = hrItems(r.id), top = list.length ? Math.max.apply(null, list.map(function(x){ return x.order || 0; })) : 0, b = dbRef.batch();
       var me = homeMe(), now = new Date().toISOString();
@@ -19818,6 +19838,7 @@
         } else if (k && mem[k] && shopClean(mem[k].shop)){
           d.shop = shopClean(mem[k].shop);
         }
+        if (recipe) d.recipes = [recipe];
         b.set(hrItemsRef(r.id).doc(), d);
       });
       if (!r.hasChecklist) b.update(homeRef(r.id), { hasChecklist: true, updatedAt: now });
@@ -19878,16 +19899,130 @@
   }
   // put an item under a shop (or none), and the list remembers it for that name
   function hrSetItemShop(r, it, shop){
+    if ((shopClean(it.shop) || null) === (shopClean(shop) || null)) return Promise.resolve();
+    return hrMoveItemToShop(r, it, shop, null, null);
+  }
+  // the same, dropped between two of that shop's items (2026-12-28): the shop, the order and
+  // the list's memory in one write
+  function hrMoveItemToShop(r, it, shop, before, after){
     shop = shopClean(shop);
     if (!hrIsListEditor(r) || r.kind !== 'list') return Promise.resolve();
-    if ((shopClean(it.shop) || null) === (shop || null)) return Promise.resolve();
     var me = homeMe(), now = new Date().toISOString(), k = shopKey(it.text), b = dbRef.batch();
-    b.update(hrItemsRef(r.id).doc(it.id), { shop: shop || null, updatedByUid: me, updatedAt: now });
+    var d = { shop: shop || null, updatedByUid: me, updatedAt: now };
+    if (before || after){ var a = before ? before.order : after.order - 1, z = after ? after.order : a + 2; d.order = (a + z) / 2; }
+    b.update(hrItemsRef(r.id).doc(it.id), d);
     if (k){
       if (shop) b.set(hrShopsRef(r.id).doc(k), { text: String(it.text).slice(0, 200), shop: shop, updatedByUid: me, updatedAt: now });
       else b.delete(hrShopsRef(r.id).doc(k));
     }
     return b.commit().catch(hrFail('change the shop'));
+  }
+  // ---- recipes on a standing list (2026-12-28) ----
+  // An item's `recipes` are short names, several at once ("Lasagne", "Curry"), so what one
+  // recipe needs can be picked out across the shops. The names to choose from are the list's
+  // own, then the dishes in Meals this week and next; nothing new is stored for them.
+  var RECIPES_MAX = 8;
+  function recipeClean(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 60); }
+  // an item's recipes, cleaned, each once (the first spelling wins)
+  function recipesOf(it){
+    var seen = {}, out = [];
+    (it && Array.isArray(it.recipes) ? it.recipes : []).forEach(function(x){
+      var n = recipeClean(x);
+      if (!n || seen[n.toLowerCase()] || out.length >= RECIPES_MAX) return;
+      seen[n.toLowerCase()] = true; out.push(n);
+    });
+    return out;
+  }
+  function hasRecipe(it, name){
+    var k = String(name || '').toLowerCase();
+    return !!k && recipesOf(it).some(function(n){ return n.toLowerCase() === k; });
+  }
+  // the dishes in Meals this week and next, each once
+  function mealDishes(){
+    var out = [];
+    (typeof mealsWeeks === 'function' ? mealsWeeks() : []).forEach(function(ws){
+      var d = mealsDoc(ws), days = d && d.days && typeof d.days === 'object' ? d.days : {};
+      Object.keys(days).forEach(function(day){
+        var m = days[day] && days[day].meals;
+        if (!m || typeof m !== 'object') return;
+        Object.keys(m).forEach(function(pid){
+          var slots = m[pid];
+          if (!slots || typeof slots !== 'object') return;
+          Object.keys(slots).forEach(function(sl){ if (typeof slots[sl] === 'string') out.push(slots[sl]); });
+        });
+      });
+    });
+    return out;
+  }
+  // the names to choose from: the list's (A–Z), then the meals' not already there (A–Z)
+  function recipeNames(items){
+    var seen = {}, own = [], dishes = [];
+    function add(arr, x){ var n = recipeClean(x); if (!n || seen[n.toLowerCase()]) return; seen[n.toLowerCase()] = true; arr.push(n); }
+    (items || []).forEach(function(it){ recipesOf(it).forEach(function(n){ add(own, n); }); });
+    mealDishes().forEach(function(x){ add(dishes, x); });
+    return own.sort(shopCmp).concat(dishes.sort(shopCmp));
+  }
+  // the recipes on what's still to get, with how many each: [{ name, n }], A–Z
+  function recipeCounts(open){
+    var by = {}, out = [];
+    open.forEach(function(it){
+      recipesOf(it).forEach(function(n){
+        var k = n.toLowerCase();
+        if (!by[k]){ by[k] = { name: n, n: 0 }; out.push(by[k]); }
+        by[k].n++;
+      });
+    });
+    return out.sort(function(a, b){ return shopCmp(a.name, b.name); });
+  }
+  function hrSetItemRecipes(r, it, list){
+    if (!hrIsListEditor(r) || r.kind !== 'list') return Promise.resolve();
+    var clean = recipesOf({ recipes: list });
+    return hrItemsRef(r.id).doc(it.id).update({ recipes: clean, updatedByUid: homeMe(), updatedAt: new Date().toISOString() })
+      .catch(hrFail('change its recipes'));
+  }
+  // the recipe chosen to filter a list (this device, this session): null for All, and back to
+  // All once no item on the list is for it any more
+  home.recipeFilter = null;
+  function hlRecipeOn(rid){
+    var f = home.recipeFilter;
+    if (!f || f.rid !== rid) return null;
+    if (!hrItems(rid).some(function(it){ return hasRecipe(it, f.name); })){ home.recipeFilter = null; return null; }
+    return f.name;
+  }
+  // "Add a recipe": its ingredients onto the list. One already on it (by the same name key as
+  // shops use) gets the recipe added instead of a second one; the rest go in for the recipe,
+  // under the shop each was last bought at. Then the list shows that recipe.
+  function hrAddRecipe(r, name, lines){
+    name = recipeClean(name);
+    lines = (lines || []).map(function(t){ return String(t).slice(0, 200); }).filter(Boolean).slice(0, 60);
+    if (!name || !lines.length || !hrIsListEditor(r) || r.kind !== 'list') return Promise.resolve(false);
+    var openByKey = {};
+    hrItems(r.id).forEach(function(it){ var k = shopKey(it.text); if (!it.done && k && !openByKey[k]) openByKey[k] = it; });
+    var me = homeMe(), now = new Date().toISOString(), seen = {}, fresh = [], have = 0, b = dbRef.batch(), writes = 0;
+    lines.forEach(function(t){
+      var k = shopKey(t) || ('#' + t.toLowerCase());
+      if (seen[k]) return;
+      seen[k] = true;
+      var it = openByKey[k];
+      if (!it){ fresh.push(t); return; }
+      have++;
+      if (hasRecipe(it, name)) return;
+      var list = recipesOf(it);
+      if (list.length >= RECIPES_MAX) return;
+      b.update(hrItemsRef(r.id).doc(it.id), { recipes: list.concat([name]), updatedByUid: me, updatedAt: now });
+      writes++;
+    });
+    return (writes ? b.commit() : Promise.resolve()).then(function(){
+      return fresh.length ? hrAddItems(r, fresh, '', name) : null;
+    }).then(function(){
+      home.recipeFilter = { rid: r.id, name: name };
+      var bits = [];
+      if (fresh.length) bits.push(fresh.length + ' added');
+      if (have) bits.push(have + ' already on the list');
+      showPinToast(name + ': ' + bits.join(', '), false, CHECK_SVG);
+      homeChanged();
+      return true;
+    }).catch(hrFail('add the recipe'));
   }
   function hrTickItem(r, it){
     var now = new Date().toISOString(), me = homeMe(), done = !it.done;
@@ -19992,11 +20127,18 @@
     if (!r) return;
     var editor = hrIsListEditor(r) && !r.deletedAt;
     var active = document.activeElement;
-    if (active && wrap.contains(active) && active.classList.contains('hl-edit')) return;   // never under someone typing
+    if (active && wrap.contains(active) && (active.classList.contains('hl-edit') || !!active.closest('.hl-recipe-form'))) return;   // never under someone typing
     var keepDraft = wrap.querySelector('#hlAdd') ? wrap.querySelector('#hlAdd').value : '';
     var hadFocus = active && active.id === 'hlAdd';
     var shopDraft = wrap.querySelector('.hl-shop-add-in'), saDraft = shopDraft ? shopDraft.value : '', saFocus = !!(shopDraft && (active === shopDraft || shopDraft.dataset.wantFocus));
-    var items = hrItems(rid), open = items.filter(function(i){ return !i.done; }), done = items.filter(function(i){ return i.done; });
+    var rfName = wrap.querySelector('#hlRecipeName'), rfIngr = wrap.querySelector('#hlRecipeIngr');
+    var rfDraft = { name: rfName ? rfName.value : (home.recipeAddDraft && home.recipeAddDraft.rid === rid ? home.recipeAddDraft.name : ''),
+      ingr: rfIngr ? rfIngr.value : (home.recipeAddDraft && home.recipeAddDraft.rid === rid ? home.recipeAddDraft.ingr : '') };
+    var items = hrItems(rid), allOpen = items.filter(function(i){ return !i.done; }), allDone = items.filter(function(i){ return i.done; });
+    // a recipe chosen (2026-12-28): only what's for it, open and ticked
+    var rf = r.kind === 'list' ? hlRecipeOn(rid) : null;
+    var open = rf ? allOpen.filter(function(it){ return hasRecipe(it, rf); }) : allOpen;
+    var done = rf ? allDone.filter(function(it){ return hasRecipe(it, rf); }) : allDone;
     if (!r.hasChecklist && !editor){ wrap.innerHTML = ''; return; }
     wrap.innerHTML = '';
     var head = document.createElement('div'); head.className = 'hs-sec-head hl-head';
@@ -20005,30 +20147,51 @@
     head.querySelector('.cz-sec-count').textContent = !items.length ? '' : (r.kind === 'list' ? (open.length ? open.length + ' left' : 'All ticked')
       : done.length + ' of ' + items.length + (!open.length ? ' · all ticked' : ''));
     if (r.hasChecklist || items.length) wrap.appendChild(head);
+    // the recipes on what's still to get, as filters: All, then each with its count
+    var counts = r.kind === 'list' ? recipeCounts(allOpen) : [];
+    if (rf && !counts.some(function(c){ return c.name.toLowerCase() === rf.toLowerCase(); })) counts.push({ name: rf, n: 0 });
+    if (counts.length){
+      var rbar = document.createElement('div'); rbar.className = 'hl-recipes'; rbar.setAttribute('role', 'group'); rbar.setAttribute('aria-label', 'Recipes');
+      var rchip = function(label, n, sel, name){
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'bk-filter-chip' + (sel ? ' sel' : '');
+        c.setAttribute('aria-pressed', sel ? 'true' : 'false');
+        var l = document.createElement('span'); l.textContent = label; c.appendChild(l);
+        if (n != null){ var k = document.createElement('span'); k.className = 'hl-recipe-n'; k.textContent = String(n); c.appendChild(k); }
+        c.addEventListener('click', function(){
+          home.recipeFilter = name ? { rid: rid, name: name } : null;
+          hrChecklistInto(wrap, rid);
+        });
+        rbar.appendChild(c);
+      };
+      rchip('All', null, !rf, null);
+      counts.forEach(function(c){ rchip(c.name, c.n, !!rf && c.name.toLowerCase() === rf.toLowerCase(), c.name); });
+      wrap.appendChild(rbar);
+    }
     var list = document.createElement('div'); list.className = 'hl-list'; list.id = 'hlList';
     // a standing list with shops: what's left under each shop, A–Z, then "Any shop"
-    var groups = r.kind === 'list' && open.some(function(it){ return !!shopClean(it.shop); }) ? groupByShop(open) : null;
+    var groups = r.kind === 'list' && allOpen.some(function(it){ return !!shopClean(it.shop); }) && open.length ? groupByShop(open) : null;
     if (groups){
       var sa = home.shopAdd && home.shopAdd.rid === rid ? home.shopAdd : null;
       list.className = 'hl-groups';
-      groups.forEach(function(g){ list.appendChild(hlShopGroup(r, g, editor, sa, saDraft, saFocus)); });
+      groups.forEach(function(g){ list.appendChild(hlShopGroup(r, g, editor, sa, saDraft, saFocus, open.length, rf)); });
     } else {
       open.forEach(function(it, idx){ list.appendChild(hlRow(r, it, editor, open, idx)); });
     }
     if (r.hasChecklist && !items.length && home.items[rid]){ var em = document.createElement('p'); em.className = 'hs-empty'; em.textContent = 'Nothing on it yet.'; list.appendChild(em); }
+    if (rf && !open.length){ var re = document.createElement('p'); re.className = 'hs-empty hl-recipe-empty'; re.textContent = 'Everything for ' + rf + ' is ticked.'; list.appendChild(re); }
     if (r.hasChecklist || items.length) wrap.appendChild(list);
     if (editor){
       var add = document.createElement('div'); add.className = 'hl-add';
       add.innerHTML = '<textarea id="hlAdd" rows="1" maxlength="4000" aria-label="Add to the checklist"></textarea><button type="button" class="rq-send" id="hlAddBtn" disabled>Add</button>';
       var ta = add.querySelector('#hlAdd'), btn = add.querySelector('#hlAddBtn');
-      ta.placeholder = r.hasChecklist ? 'Add an item — or paste a list' : 'Add a checklist — one item per line';
+      ta.placeholder = rf ? 'Add to ' + rf : (r.hasChecklist ? 'Add an item — or paste a list' : 'Add a checklist — one item per line');
       ta.value = keepDraft;
       function size(){ ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; btn.disabled = !ta.value.trim(); }
       function go(){
         var lines = hbParse(ta.value);
         if (!lines.length) return;
         ta.value = ''; size();
-        hrAddItems(homeReq(rid) || r, lines);
+        hrAddItems(homeReq(rid) || r, lines, '', rf);
       }
       ta.addEventListener('input', size);
       ta.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); go(); } });
@@ -20036,6 +20199,7 @@
       wrap.appendChild(add);
       size();
       if (hadFocus) setTimeout(function(){ try { ta.focus(); } catch(e){} }, 0);
+      if (r.kind === 'list') wrap.appendChild(hlRecipeAdd(r, rfDraft, rf));
     }
     // a day's list not finished: what's left goes to tomorrow's, in one tap
     var tmw = fmtDate(addDays(todayStr(), 1));
@@ -20072,8 +20236,8 @@
   }
   // one shop's part of a standing list: its name, how many are left, a + to add under it
   // (which the list then remembers), and its items in the list's own order
-  function hlShopGroup(r, g, editor, sa, saDraft, saFocus){
-    var key = g.shop ? g.shop.toLowerCase() : '', box = document.createElement('div'); box.className = 'hl-shop';
+  function hlShopGroup(r, g, editor, sa, saDraft, saFocus, total, rf){
+    var key = g.shop ? g.shop.toLowerCase() : '', box = document.createElement('div'); box.className = 'hl-shop'; box.dataset.shop = g.shop || '';
     var head = document.createElement('div'); head.className = 'hl-shop-head';
     var name = document.createElement('h4'); name.className = 'hl-shop-name'; name.textContent = g.shop || 'Any shop';
     var count = document.createElement('span'); count.className = 'hl-shop-count'; count.textContent = g.items.length + ' left';
@@ -20092,12 +20256,12 @@
     }
     box.appendChild(head);
     var rows = document.createElement('div'); rows.className = 'hl-list';
-    g.items.forEach(function(it, idx){ rows.appendChild(hlRow(r, it, editor, g.items, idx)); });
+    g.items.forEach(function(it, idx){ rows.appendChild(hlRow(r, it, editor, g.items, idx, total)); });
     box.appendChild(rows);
     if (editor && adding){
       var f = document.createElement('div'); f.className = 'hl-shop-add';
       var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hl-shop-add-in'; inp.maxLength = 4000; inp.enterKeyHint = 'done';
-      inp.placeholder = 'Add to ' + g.shop; inp.setAttribute('aria-label', 'Add to ' + g.shop); inp.value = saDraft || '';
+      inp.placeholder = 'Add to ' + g.shop + (rf ? ' · ' + rf : ''); inp.setAttribute('aria-label', 'Add to ' + g.shop); inp.value = saDraft || '';
       inp.addEventListener('keydown', function(e){
         if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.blur(); return; }   // the field, not the sheet
         if (e.key !== 'Enter' || e.isComposing) return;
@@ -20105,7 +20269,7 @@
         var lines = hbParse(inp.value);
         if (!lines.length) return;
         inp.value = '';
-        hrAddItems(homeReq(r.id) || r, lines, g.shop);
+        hrAddItems(homeReq(r.id) || r, lines, g.shop, rf);
       });
       // left empty: the field goes (a re-render that replaces it keeps it open)
       inp.addEventListener('blur', function(){
@@ -20126,6 +20290,147 @@
       }
     }
     return box;
+  }
+  // "Add a recipe" (2026-12-28): a quiet link by the add field, opening a short form — the
+  // recipe's name (the names as chips to tap) and its ingredients, one per line or pasted
+  home.recipeAdd = null; home.recipeAddDraft = null;
+  function hlRecipeAdd(r, draft, rf){
+    var box = document.createElement('div'); box.className = 'hl-recipe-add';
+    var openNow = home.recipeAdd === r.id;
+    if (!openNow){
+      var link = document.createElement('button'); link.type = 'button'; link.className = 'btn-link hl-recipe-link'; link.id = 'hlRecipeLink';
+      link.textContent = 'Add a recipe';
+      link.addEventListener('click', function(){
+        home.recipeAdd = r.id;
+        home.recipeAddDraft = { rid: r.id, name: rf || '', ingr: '' };
+        var w = box.closest('.hl-wrap, #commitList');
+        if (w){ hrChecklistInto(w, r.id); var n = w.querySelector('#hlRecipeName'); if (n) n.focus(); }
+      });
+      box.appendChild(link);
+      return box;
+    }
+    var f = document.createElement('div'); f.className = 'hl-recipe-form'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Add a recipe');
+    var title = document.createElement('h4'); title.className = 'hl-shop-name'; title.textContent = 'Add a recipe';
+    f.appendChild(title);
+    var name = document.createElement('input'); name.type = 'text'; name.id = 'hlRecipeName'; name.className = 'hl-recipe-name'; name.maxLength = 60;
+    name.placeholder = 'Recipe name'; name.setAttribute('aria-label', 'Recipe name'); name.value = draft.name || '';
+    f.appendChild(name);
+    var names = recipeNames(hrItems(r.id)).slice(0, 16);
+    var chips = null;
+    if (names.length){
+      chips = document.createElement('div'); chips.className = 'hl-recipe-pick'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Recipes to choose from');
+      names.forEach(function(n){
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'bk-filter-chip'; c.textContent = n;
+        c.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+        c.addEventListener('click', function(){ name.value = n; mark(); ingr.focus(); });
+        chips.appendChild(c);
+      });
+      f.appendChild(chips);
+    }
+    var ingr = document.createElement('textarea'); ingr.id = 'hlRecipeIngr'; ingr.rows = 4; ingr.maxLength = 4000;
+    ingr.placeholder = 'Ingredients — one per line, or paste a list'; ingr.setAttribute('aria-label', 'Ingredients');
+    ingr.value = draft.ingr || '';
+    f.appendChild(ingr);
+    var acts = document.createElement('div'); acts.className = 'hl-recipe-acts';
+    var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'bk-btn'; cancel.textContent = 'Cancel';
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'rq-send'; go.id = 'hlRecipeGo'; go.textContent = 'Add';
+    [cancel, go].forEach(function(x){ x.addEventListener('pointerdown', function(e){ e.preventDefault(); }); });   // the form keeps focus
+    acts.appendChild(cancel); acts.appendChild(go);
+    f.appendChild(acts);
+    function mark(){
+      var k = recipeClean(name.value).toLowerCase();
+      if (chips) [].slice.call(chips.children).forEach(function(c){ var on = c.textContent.toLowerCase() === k; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      go.disabled = !recipeClean(name.value) || !hbParse(ingr.value).length;
+      home.recipeAddDraft = { rid: r.id, name: name.value, ingr: ingr.value };
+    }
+    function close(){
+      home.recipeAdd = null; home.recipeAddDraft = null;
+      var w = box.closest('.hl-wrap, #commitList');
+      if (w){ var a = document.activeElement; if (a && f.contains(a)) a.blur(); hrChecklistInto(w, r.id); }
+    }
+    name.addEventListener('input', mark); ingr.addEventListener('input', mark);
+    [name, ingr].forEach(function(x){
+      x.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); } });
+    });
+    name.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); ingr.focus(); } });
+    // leaving the form: a redraw that waited for it happens now
+    f.addEventListener('focusout', function(){
+      setTimeout(function(){ if (document.body.contains(f) && !f.contains(document.activeElement)) homeChanged(); }, 0);
+    });
+    cancel.addEventListener('click', close);
+    go.addEventListener('click', function(){
+      var n = recipeClean(name.value), lines = hbParse(ingr.value);
+      if (!n || !lines.length) return;
+      go.disabled = true;
+      hrAddRecipe(homeReq(r.id) || r, n, lines).then(function(ok){
+        if (ok === false){ go.disabled = false; return; }
+        home.recipeAdd = null; home.recipeAddDraft = null;
+        var w = box.closest('.hl-wrap, #commitList');
+        if (w){ var a = document.activeElement; if (a && f.contains(a)) a.blur(); hrChecklistInto(w, r.id); }
+      });
+    });
+    mark();
+    box.appendChild(f);
+    return box;
+  }
+  // while editing an item on a standing list: the recipes it's for, several at once; a tap
+  // writes at once and editing carries on
+  function hlRecipePicker(r, it, after){
+    var row = document.createElement('div'); row.className = 'hl-recipe-pick hl-recipe-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Recipe');
+    var lab = document.createElement('span'); lab.className = 'hl-shop-pick-label'; lab.textContent = 'Recipe';
+    row.appendChild(lab);
+    var cur = recipesOf(it);
+    function has(n){ return cur.some(function(x){ return x.toLowerCase() === n.toLowerCase(); }); }
+    function save(){ hrSetItemRecipes(homeReq(r.id) || r, it, cur); }
+    function chip(text){
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'bk-filter-chip';
+      c.textContent = text;
+      function paint(){ var on = has(text); c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+      paint();
+      c.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+      c.addEventListener('click', function(){
+        if (has(text)) cur = cur.filter(function(x){ return x.toLowerCase() !== text.toLowerCase(); });
+        else if (cur.length < RECIPES_MAX) cur = cur.concat([text]);
+        else { showPinToast('Up to ' + RECIPES_MAX + ' recipes on one item', true); return; }
+        paint(); save();
+      });
+      return c;
+    }
+    var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'bk-filter-chip hl-recipe-new-chip'; nb.textContent = 'New recipe…';
+    nb.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+    recipeNames(hrItems(r.id)).forEach(function(n){ row.appendChild(chip(n)); });
+    row.appendChild(nb);
+    nb.addEventListener('click', function(){
+      var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hl-edit hl-shop-new hl-recipe-new'; inp.maxLength = 60; inp.enterKeyHint = 'done';
+      inp.placeholder = 'Recipe name'; inp.setAttribute('aria-label', 'New recipe');
+      row.replaceChild(inp, nb); inp.focus();
+      var ended = false;
+      function end(add){
+        if (ended) return; ended = true;
+        var n = recipeClean(inp.value);
+        if (add && n){
+          if (!has(n)){
+            if (cur.length >= RECIPES_MAX){ showPinToast('Up to ' + RECIPES_MAX + ' recipes on one item', true); }
+            else {
+              cur = cur.concat([n]); save();
+              var known = [].slice.call(row.querySelectorAll('.bk-filter-chip')).some(function(c){ return c.textContent.toLowerCase() === n.toLowerCase(); });
+              if (!known) row.insertBefore(chip(n), inp);
+              [].slice.call(row.querySelectorAll('.bk-filter-chip')).forEach(function(c){
+                if (c.textContent.toLowerCase() === n.toLowerCase()){ c.classList.add('sel'); c.setAttribute('aria-pressed', 'true'); }
+              });
+            }
+          }
+        }
+        if (document.body.contains(inp)) row.replaceChild(nb, inp);
+        after(add === 'blur' ? 'left' : 'back');
+      }
+      inp.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); end(true); }
+        else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); end(false); }
+      });
+      inp.addEventListener('blur', function(){ setTimeout(function(){ if (!ended) end('blur'); }, 0); });
+    });
+    return row;
   }
   // while editing an item on a standing list: the shop it's under, chosen with one tap
   function hlShopPicker(r, it, pick){
@@ -20156,7 +20461,7 @@
     chip('Any shop', !cur, function(){ pick(''); });
     return row;
   }
-  function hlRow(r, it, editor, open, idx){
+  function hlRow(r, it, editor, open, idx, total){
     var row = document.createElement('div'); row.className = 'hl-row' + (it.done ? ' done' : ''); row.dataset.item = it.id;
     var tick = document.createElement('button'); tick.type = 'button'; tick.className = 'commitment-status-dot' + (it.done ? ' completed' : '');
     tick.setAttribute('aria-label', it.done ? 'Untick ' + it.text : 'Tick ' + it.text);
@@ -20165,6 +20470,8 @@
     var body = document.createElement('div'); body.className = 'hl-body';
     var t = document.createElement('span'); t.className = 'hl-text'; t.textContent = it.text;
     body.appendChild(t);
+    var recs = r.kind === 'list' ? recipesOf(it) : [];
+    if (recs.length){ var rm = document.createElement('span'); rm.className = 'hl-meta hl-recipe-meta'; rm.textContent = recs.join(' · '); body.appendChild(rm); }
     if (it.done && it.doneByUid){ var m = document.createElement('span'); m.className = 'hl-meta'; m.textContent = homeWho(it.doneByUid) + ' · ' + rqAgo(it.doneAt); body.appendChild(m); }
     else if (it.carriedFrom){ var cf = document.createElement('span'); cf.className = 'hl-meta hl-carried'; cf.textContent = 'From ' + (it.carriedFrom === yesterdayStr() ? 'yesterday' : shortDayLabel(it.carriedFrom)); body.appendChild(cf); }
     if (editor){
@@ -20193,6 +20500,13 @@
           // a standing list: which shop it's under (2026-12-16)
           if (r.kind === 'list'){
             tools.insertBefore(hlShopPicker(r, it, pickShop), tools.firstChild);
+            // the recipe field done with: back to the item's text, or, focus gone elsewhere, editing ends
+            tools.insertBefore(hlRecipePicker(r, it, function(how){
+              if (doneEdit || !document.body.contains(inp)) return;
+              if (how === 'back'){ try { inp.focus(); } catch(e){} return; }
+              var a = document.activeElement;
+              if (a !== inp && !(tools && tools.contains(a))) commit();
+            }), tools.children[1] || null);
             tools.addEventListener('focusout', function(){
               setTimeout(function(){ if (!doneEdit && document.activeElement !== inp && !tools.contains(document.activeElement)) commit(); }, 0);
             });
@@ -20242,9 +20556,10 @@
       bell.addEventListener('click', function(){ hrSetWatch(homeReq(r.id) || r, it.id, !hrWatching(r.id, it.id)); });
       row.appendChild(bell);
     }
-    if (editor && !it.done && open && open.length > 1){
+    // under shops, a row drags to any shop's place (total: every open item on the list)
+    if (editor && !it.done && (total ? total > 1 : open && open.length > 1)){
       var h = document.createElement('span'); h.className = 'hl-grip'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = UI_ICON.grip;
-      hlDrag(h, row, r, it);
+      if (total) hlShopDrag(h, row, r, it); else hlDrag(h, row, r, it);
       row.appendChild(h);
     }
     return row;
@@ -20255,6 +20570,55 @@
       var at = ids.indexOf(it.id), byId = {};
       hrItems(r.id).forEach(function(x){ byId[x.id] = x; });
       hrMoveItem(homeReq(r.id) || r, it, at > 0 ? byId[ids[at - 1]] : null, at < ids.length - 1 ? byId[ids[at + 1]] : null);
+    });
+  }
+  // On a list with shops (2026-12-28): the row drags across the shops too. Dropped under
+  // another shop, the item moves to that shop (the list remembers it, as choosing the shop
+  // does), placed between its new neighbours; one write either way.
+  function hlShopDrag(handle, row, r, it){
+    handle.addEventListener('pointerdown', function(e){
+      if (e.button != null && e.button !== 0) return;
+      var wrap = row.closest('.hl-groups');
+      if (!wrap) return;
+      e.preventDefault();
+      var from = row.parentNode, grab = e.clientY - row.getBoundingClientRect().top, moved = false;
+      var fromBox = from.closest('.hl-shop');
+      var before = [].slice.call(from.querySelectorAll('.hl-row')).map(function(x){ return x.dataset.item; }).join();
+      row.classList.add('dragging');
+      function onMove(ev){
+        if (ev.pointerId !== e.pointerId) return;
+        var y = ev.clientY, boxes = [].slice.call(wrap.querySelectorAll('.hl-shop')), box = boxes[boxes.length - 1];
+        for (var b = 0; b < boxes.length; b++){ if (y < boxes[b].getBoundingClientRect().bottom){ box = boxes[b]; break; } }
+        var list = box.querySelector('.hl-list'), target = null;
+        var sibs = [].slice.call(list.querySelectorAll('.hl-row')).filter(function(x){ return x !== row; });
+        for (var i = 0; i < sibs.length; i++){
+          var sr = sibs[i].getBoundingClientRect();
+          if (y < sr.top + sr.height / 2){ target = sibs[i]; break; }
+        }
+        if (row.parentNode !== list || row.nextElementSibling !== target){ if (target) list.insertBefore(row, target); else list.appendChild(row); }
+        boxes.forEach(function(x){ x.classList.toggle('hl-drop', x === box && x !== fromBox); });
+        row.style.transform = '';
+        var natural = row.getBoundingClientRect().top;
+        row.style.transform = 'translateY(' + (y - grab - natural) + 'px)';
+        moved = true;
+      }
+      function onUp(ev){
+        if (ev && ev.pointerId !== e.pointerId) return;
+        document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp);
+        row.classList.remove('dragging'); row.style.transform = '';
+        if (!document.body.contains(row)) return;   // redrawn under the finger: nothing to save
+        [].slice.call(wrap.querySelectorAll('.hl-drop')).forEach(function(x){ x.classList.remove('hl-drop'); });
+        var list = row.parentNode, box = list.closest('.hl-shop');
+        var ids = [].slice.call(list.querySelectorAll('.hl-row')).map(function(x){ return x.dataset.item; });
+        if (!moved || (list === from && ids.join() === before)) return;
+        var at = ids.indexOf(it.id), byId = {}, x = homeReq(r.id) || r;
+        hrItems(r.id).forEach(function(y){ byId[y.id] = y; });
+        var prev = at > 0 ? byId[ids[at - 1]] : null, next = at < ids.length - 1 ? byId[ids[at + 1]] : null;
+        if (list === from) hrMoveItem(x, it, prev, next);
+        else hrMoveItemToShop(x, it, box ? box.dataset.shop : '', prev, next);
+      }
+      // on the document: moving the row into another shop's list loses the handle's capture
+      document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp);
     });
   }
   // the same for any list of rows (checklist items, an ongoing task's steps): onDrop gets

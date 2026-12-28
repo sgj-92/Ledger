@@ -3,7 +3,7 @@
 // removes it.
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 
 import { useStore } from '../data/store';
 import { useHome } from '../data/homeStore';
@@ -19,6 +19,10 @@ export default function HomeListSheet() {
   const h = useHome();
   const { watchExtra } = h;
   const [naming, setNaming] = useState<string | null>(null);
+  // while a row is dragged, the list and the sheet hold still
+  const [dragging, setDragging] = useState(false);
+  const nav = useNavigation();
+  useEffect(() => { nav.setOptions({ gestureEnabled: !dragging }); }, [nav, dragging]);
   useEffect(() => { watchExtra(String(id)); return () => watchExtra(null); }, [id, watchExtra]);
   const r = h.find(String(id));
   if (!r || r.deletedAt) {
@@ -44,7 +48,7 @@ export default function HomeListSheet() {
   }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+      <ScrollView automaticallyAdjustKeyboardInsets scrollEnabled={!dragging} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
         <SheetHead title={r.text} sub={r.pinned ? 'Pinned list' : 'List'} onClose={() => router.back()} />
         {naming !== null ? (
           <TextInput
@@ -52,7 +56,7 @@ export default function HomeListSheet() {
             onSubmitEditing={rename} onBlur={rename} accessibilityLabel="Name of the list"
           />
         ) : null}
-        <Checklist rid={r.id} r={r} title="On the list" addPlaceholder="Add an item — or paste a list" empty="Nothing on it yet." />
+        <Checklist rid={r.id} r={r} title="On the list" addPlaceholder="Add an item — or paste a list" empty="Nothing on it yet." onDragging={setDragging} />
         {r.kind === 'list' && notifyPeople(h.ctx.members, r, h.me).length ? (
           <Button kind="quiet" title="Let people know" style={{ marginTop: S[4] }}
             onPress={() => router.push({ pathname: '/home-list-notify', params: { id: r.id } })} />
