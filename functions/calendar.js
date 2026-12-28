@@ -32,7 +32,7 @@ const G_SCOPES = 'openid email https://www.googleapis.com/auth/calendar';
 const MS_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const MS_CAL = 'Calendars.ReadWrite';
-const CONN = 'ledger_connections', SYNC = 'ledger_sync', DAYS = 'ledger_calendar_days';
+const CONN = 'ledger_connections', SYNC = 'ledger_sync', DAYS = 'ledger_calendar_days', HOME_EVENTS = 'ledger_home_events';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const PAST_DAYS = 7, AHEAD_DAYS = 60, OUT_PAST_DAYS = 1;
 const LEDGER_NAME = 'Ledger';
@@ -539,6 +539,66 @@ function createCalendar(deps) {
     }
   }
 
+  // ---- calendars shared with Home (2026-12-28, Shaun) ----
+  // One event as Home's calendar keeps it: its title and when, nothing else (no place, no link,
+  // no attendees). All day: its first day, and its last when it runs longer. Timed: its start,
+  // and its end that day; over midnight, the day it ends.
+  function homeEventOf(homeId, src, cal, ev, tz) {
+    const id = 'c' + crypto.createHash('sha1').update(src + '|' + cal.id + '|' + ev.id).digest('hex').slice(0, 24);
+    const out = { homeId, title: clip(ev.title, 120) || 'Busy', note: null, source: 'calendar', calendarKey: src + ':' + cal.id, calendarName: clip(cal.name, 60) || null };
+    if (ev.allDay) {
+      const d = String(ev.start || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+      const endEx = String(ev.end || '').slice(0, 10) || addDays(d, 1), last = addDays(endEx, -1);
+      return Object.assign(out, { id, date: d, endDate: last > d ? last : null, time: null, endTime: null });
+    }
+    const st = new Date(ev.start), en = new Date(ev.end || ev.start);
+    if (isNaN(st)) return null;
+    const a = utcToLocal(st, tz), b = utcToLocal(isNaN(en) ? st : en, tz);
+    const sameDay = a.date === b.date, toMidnight = b.time === '00:00' && b.date === addDays(a.date, 1);
+    return Object.assign(out, { id, date: a.date, endDate: sameDay || toMidnight ? null : b.date, time: a.time, endTime: sameDay ? b.time : null });
+  }
+  // Home's copies made to match: written only where they changed; one whose calendar is no
+  // longer shared, or whose event is gone, is removed. A provider that failed this time keeps
+  // its copies as they were, so a bad sync never empties Home's calendar.
+  async function shareWithHome(homeId, want, failed, fromD) {
+    const have = await db.collection(HOME_EVENTS).where('homeId', '==', homeId).where('source', '==', 'calendar').get();
+    const now = clock().toISOString(), ops = [];
+    const seen = {};
+    have.docs.forEach((d) => {
+      const x = d.data() || {}, w = want[d.id];
+      seen[d.id] = true;
+      if (w) {
+        const same = ['title', 'date', 'endDate', 'time', 'endTime', 'calendarKey', 'calendarName'].every((k) => (x[k] == null ? null : x[k]) === (w[k] == null ? null : w[k]));
+        if (!same) ops.push(['set', d.ref, w]);
+        return;
+      }
+      const prov = String(x.calendarKey || '').split(':')[0];
+      const stillShared = want.__keys[x.calendarKey];
+      if (stillShared && failed[prov]) return;
+      // an event before the window is left to age out quietly; one in it that's gone, goes
+      if (stillShared && String(x.endDate || x.date || '') < fromD) return;
+      ops.push(['delete', d.ref]);
+    });
+    Object.keys(want).forEach((id) => { if (id !== '__keys' && !seen[id]) ops.push(['set', db.collection(HOME_EVENTS).doc(id), want[id]]); });
+    for (let i = 0; i < ops.length; i += 400) {
+      const b = db.batch();
+      ops.slice(i, i + 400).forEach((o) => {
+        if (o[0] === 'delete') b.delete(o[1]);
+        else { const v = Object.assign({}, o[2], { updatedAt: now }); delete v.id; b.set(o[1], v); }
+      });
+      await b.commit();
+    }
+    return ops.length;
+  }
+  async function ownerHome() {
+    const s = await db.collection('ledger_users').where('role', '==', 'owner').limit(2).get();
+    if (s.size !== 1) return null;
+    const m = await db.collection('ledger_home_members').doc(s.docs[0].id).get();
+    const x = m.exists ? (m.data() || {}) : {};
+    return x.homeId && x.status === 'active' ? x.homeId : null;
+  }
+
   // ---- Sync now / every five minutes ----
   async function sync(opts) {
     opts = opts || {};
@@ -549,6 +609,9 @@ function createCalendar(deps) {
     const from = localToUtc(fromD, '00:00', tz), to = localToUtc(addDays(toD, 1), '00:00', tz);
     const prefsSnap = await db.collection('ledger_meta').doc('calendarPrefs').get();
     const hidden = (prefsSnap.exists && (prefsSnap.data() || {}).hidden) || {};
+    const homeShared = (prefsSnap.exists && (prefsSnap.data() || {}).homeShared) || {};
+    const homeId = Object.keys(homeShared).some((k) => homeShared[k]) ? await ownerHome() : null;
+    const homeWant = { __keys: {} }, homeFailed = {};
     const msSnap = await db.collection(CONN).doc('microsoft').get();
     const msNeedsCal = msSnap.exists && String((msSnap.data() || {}).scopes || '').indexOf(MS_CAL) === -1;
     const list = await providers();
@@ -561,10 +624,16 @@ function createCalendar(deps) {
         usable.push({ p, calId: ledgerId });
         metaPatch[p.name] = { connected: true, account: p.account || null, calendar: true,
           calendars: cals.filter((c) => c.id !== ledgerId).map((c) => ({ id: c.id, name: c.name, color: c.color || null, primary: c.primary, readOnly: c.readOnly,
-            show: !hidden[p.name + ':' + c.id] })) };
+            show: !hidden[p.name + ':' + c.id], home: !!homeShared[p.name + ':' + c.id] })) };
         for (const cal of cals) {
-          if (cal.id === ledgerId || hidden[p.name + ':' + cal.id]) continue;
-          (await p.events(cal.id, from, to)).forEach((ev) => spread(p.name, cal, ev, tz, fromD, toD, days));
+          const key = p.name + ':' + cal.id, toHome = !!homeId && !!homeShared[key];
+          if (cal.id === ledgerId || (hidden[key] && !toHome)) continue;
+          const evs = await p.events(cal.id, from, to);
+          if (!hidden[key]) evs.forEach((ev) => spread(p.name, cal, ev, tz, fromD, toD, days));
+          if (toHome) {
+            homeWant.__keys[key] = true;
+            evs.forEach((ev) => { const h = homeEventOf(homeId, p.name, cal, ev, tz); if (h && (h.endDate || h.date) >= fromD && h.date <= toD) homeWant[h.id] = h; });
+          }
         }
         // the Ledger calendar: what changed there comes back to Ledger
         const mine = {};
@@ -588,9 +657,24 @@ function createCalendar(deps) {
         }
       } catch (e) {
         errors.push(p.name + ': ' + clip(e && e.message, 120));
+        homeFailed[p.name] = true;
         log('calendar sync failed', p.name, e && e.message);
       }
     }
+    // the calendars shared with Home, copied into Home's calendar (or taken out of it)
+    let homeWrites = 0;
+    try {
+      const hid = homeId || (await ownerHome());
+      if (hid) {
+        // an account still connected that couldn't be reached this time counts as failed
+        for (const name of ['google', 'microsoft']) {
+          if (!list.some((p) => p.name === name) && (await db.collection(CONN).doc(name).get()).exists) homeFailed[name] = true;
+        }
+        // a calendar that failed to load this time still counts as shared, so its copies stay
+        Object.keys(homeShared).forEach((k) => { if (homeShared[k] && homeFailed[k.split(':')[0]]) homeWant.__keys[k] = true; });
+        homeWrites = await shareWithHome(hid, homeWant, homeFailed, fromD);
+      }
+    } catch (e) { errors.push('home: ' + clip(e && e.message, 120)); }
     // everything Ledger has in the window, in every account (a missed trigger, a first sync)
     if (usable.length) {
       try { await reconcile(usable, tz, fromD, toD); } catch (e) { errors.push('ledger: ' + clip(e && e.message, 120)); }
@@ -619,7 +703,7 @@ function createCalendar(deps) {
     }
     if (!metaPatch.microsoft && msSnap.exists) metaPatch.microsoft = { connected: true, calendar: false, needsReconnect: !!msNeedsCal, calendars: [] };
     await meta(Object.assign(metaPatch, { lastSyncAt: clock().toISOString(), lastError: errors.length ? errors.join(' · ') : null }));
-    const out = { accounts: list.map((p) => p.name), days: writes.length, followed, errors };
+    const out = { accounts: list.map((p) => p.name), days: writes.length, followed, home: homeWrites, errors };
     return opts.uid ? { status: 200, body: out } : out;
   }
   async function reconcile(ready, tz, fromD, toD) {

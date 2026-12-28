@@ -63,7 +63,8 @@ Built in `functions/calendar.js` (the server) and the "two-way calendar" block o
 | --- | --- | --- |
 | `ledger_calendar_days/<date>` | the day's events: title, times, calendar, place, link | the owner reads; only the server writes |
 | `ledger_meta/calendars` | what's connected, the calendars, when it last synced | the owner reads |
-| `ledger_meta/calendarPrefs` | `hidden: { "<provider>:<calendar id>": true }` | the owner writes; the server reads |
+| `ledger_meta/calendarPrefs` | `hidden: { "<provider>:<calendar id>": true }`, and `homeShared` the same way (2026-12-28); each written as its own field | the owner writes; the server reads |
+| `ledger_home_events/c…` | a shared calendar's events, copied for Home's calendar: title, day, time, the calendar's name | everyone at Home reads; only the server writes |
 | `ledger_sync/cal_<provider>_<key>` | each Ledger thing's event id and what was last written | server only |
 | `ledger_connections/google` | Google's refresh token | server only |
 | `ledger_connections/microsoft` | Microsoft's (shared with the Comms sweep) | server only |
@@ -156,3 +157,25 @@ Secret Accessor.
   - live updates;
   - a partner refused.
 - `tests/firestore-rules/rules.test.js`: the days, the settings, the bookkeeping.
+
+## Shared with Home (Shaun, 2026-12-28)
+
+Home's dashboard has a week calendar that everyone at Home sees. Shaun chooses which of his
+calendars go on it (Settings → Calendars → **Shared with Home**, off for every calendar until
+he turns it on); the rest stay private.
+
+- **What's copied:** each event's title, day, time and its calendar's name. No place, no
+  link, no attendees, no description. All-day events keep their last day; timed ones their
+  start and end, in Shaun's time zone.
+- **Where:** `ledger_home_events`, ids starting `c`, `source: 'calendar'`. Firestore rules let
+  everyone at Home read them and no client write or delete them (`homeEventShape` admits only
+  `source: 'home'`, the events people add at Home).
+- **When:** with every sync (every five minutes, Sync now, and whenever the setting changes,
+  through `onCalendarPrefsWritten`). Only what changed is written.
+- **Taken out:** a calendar switched off, an event deleted at the source, or an account
+  disconnected (or revoked). An account that's connected but couldn't be reached this time
+  keeps Home's copies as they were, so a bad sync never empties the kitchen screen.
+- **Hidden but shared:** a calendar hidden from Shaun's own Ledger can still be shared with
+  Home.
+- Tests: `tests/functions/calendar.test.js` ("Home: …").
+

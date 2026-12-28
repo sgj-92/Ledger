@@ -1229,10 +1229,10 @@ async function oobLink(email){
     await closeAny(A); await sleep(300);
     // Maria: her own list at the top of Home
     await goHome(M);
-    check(await until(M, () => { const r = document.querySelector('.dl-row'); return !!r && /Your tasks/.test(r.innerText) && /0 of 2 done/.test(r.innerText); }, null, 10000), 'H25 Maria’s Home: "Your tasks · Today · 0 of 2 done"');
+    check(await until(M, () => { const r = document.querySelector('.hd-today .hd-person'); return !!r && /You/.test(r.querySelector('.hd-person-n').textContent) && /0\/2/.test(r.querySelector('.hd-person-p').textContent); }, null, 10000), 'H25 Maria’s Home: her card in Today, "You · ✓ 0/2"');
     check(await M.evaluate(() => ![...document.querySelectorAll('.hs-row:not(.dl-row) .commitment-title')].some(x => x.textContent === 'Daily tasks')), 'H25 the day’s list is never among the requests');
     await M.screenshot({ path: `${shots}/${tag}-H25-maria-home.png`, fullPage: true });
-    await M.click('.dl-row'); await M.waitForSelector('#dlList .hl-row');
+    await M.click('.hd-today .hd-person-top'); await M.waitForSelector('#dlList .hl-row');
     check(await until(M, () => !document.getElementById('dlAddRep') && !document.querySelector('[data-dl-time]') && [...document.querySelectorAll('.dl-rep')].length === 1),
       'H25 she sees what repeats, but only an admin changes it');
     await M.evaluate(() => [...document.querySelectorAll('#dlList .hl-row')].find(r => r.querySelector('.hl-text').textContent === 'Hoover upstairs').querySelector('.commitment-status-dot').click());
@@ -1254,8 +1254,8 @@ async function oobLink(email){
     await closeAny(M); await sleep(300);
     // Shaun (admin) sees Maria's, and Abi turns the morning message off
     await goHome(S);
-    check(await until(S, () => [...document.querySelectorAll('.dl-row')].some(r => /Maria/.test(r.innerText) && /Today/.test(r.innerText)), null, 10000), 'H25 Shaun sees Maria’s daily tasks');
-    await goHome(A); await A.click('.dl-row'); await A.waitForSelector('[data-dl-time="off"]');
+    check(await until(S, () => [...document.querySelectorAll('#view-home .hd-today .hd-person-n')].some(r => r.textContent === 'Maria'), null, 10000), 'H25 Shaun sees Maria’s daily tasks');
+    await goHome(A); await A.evaluate(() => [...document.querySelectorAll('.hd-today .hd-person-top')].find(b => /Maria/.test(b.innerText)).click()); await A.waitForSelector('[data-dl-time="off"]');
     await A.click('[data-dl-time="off"]');
     for (let k = 0; k < 20; k++){ await sleep(250); cfg = await getDoc('ledger_home_daily/' + maria); if (cfg && cfg.notifyTime == null) break; }
     check(cfg && cfg.notifyTime == null && cfg.status === 'active' && cfg.createdByUid === abi, 'H25 the morning message off; nothing else changes', cfg);
@@ -1325,7 +1325,7 @@ async function oobLink(email){
   {
     const closeAny = p => p.evaluate(() => { const x = document.querySelector('.sheet-backdrop.open .sheet-close, #ppBackdrop.open .sheet-close'); if (x) x.click(); });
     const itemsOf = async id => ((await (await fetch(`${FS}/${HR}/${id}/items?pageSize=100`, { headers: ADMIN })).json()).documents || []).map(d => Object.assign({ id: d.name.split('/').pop() }, dec({ mapValue: { fields: d.fields } })));
-    const card = (p, scope, t) => p.evaluate(([s, t]) => { const c = [...document.querySelectorAll(s + ' .hs-pin.pin-list')].find(x => x.querySelector('.hs-pin-t').textContent === t); return c ? c.innerText.replace(/\n/g, ' | ') : null; }, [scope, t]);
+    const card = (p, scope, t) => p.evaluate(([s, t]) => { const c = [...document.querySelectorAll(s + ' .hd-list')].find(x => x.querySelector('.hd-list-n').textContent === t); return c ? c.innerText.replace(/\n/g, ' | ') : null; }, [scope, t]);
     await goHome(A); await A.waitForSelector('#hsAdd'); await A.click('#hsAdd');
     check(await until(A, () => !!document.getElementById('hamPinList')), 'H27 Abi (admin): Add → "A list for everyone"');
     await A.click('#hamPinList'); await A.waitForSelector('#lnName');
@@ -1338,9 +1338,9 @@ async function oobLink(email){
     await closeAny(A); await sleep(300);
     // Maria: it's at the top of her Home; she adds and ticks
     await goHome(M);
-    check(await until(M, ([s]) => { const c = [...document.querySelectorAll(s + ' .hs-pin.pin-list')].find(x => /Food shopping/.test(x.innerText)); return c && /2 items/.test(c.innerText) && /Milk, Eggs/.test(c.innerText); }, [MH], 12000),
-      'H27 Maria sees it pinned at the top: "2 items", "Milk, Eggs"', await card(M, MH, 'Food shopping'));
-    await M.evaluate(([s]) => [...document.querySelectorAll(s + ' .hs-pin.pin-list')].find(x => /Food shopping/.test(x.innerText)).click(), [MH]);
+    check(await until(M, ([s]) => { const c = [...document.querySelectorAll(s + ' .hd-list')].find(x => /Food shopping/.test(x.innerText)); return c && c.querySelector('.hd-badge').textContent === '2' && [...c.querySelectorAll('.hd-item-t')].map(x => x.textContent).join() === 'Milk,Eggs'; }, [MH], 12000),
+      'H27 Maria sees it in Lists at the top: 2 left, Milk and Eggs', await card(M, MH, 'Food shopping'));
+    await M.evaluate(([s]) => [...document.querySelectorAll(s + ' .hd-list')].find(x => /Food shopping/.test(x.innerText)).querySelector('.hd-list-top').click(), [MH]);
     await M.waitForSelector('#hlAdd');
     await M.fill('#hlAdd', 'Bread'); await M.click('#hlAddBtn');
     check(await until(M, () => [...document.querySelectorAll('#lsList .hl-text')].some(x => x.textContent === 'Bread')), 'H27 Maria adds Bread');
@@ -1352,13 +1352,13 @@ async function oobLink(email){
     await closeAny(M); await sleep(300);
     // Shaun: the chips, the card, clearing what's ticked, unpinning
     await goHome(S);
-    check(await until(S, ([s]) => { const c = [...document.querySelectorAll(s + ' .hs-pin.pin-list')].find(x => /Food shopping/.test(x.innerText)); return c && /2 items/.test(c.innerText) && /Eggs, Bread/.test(c.innerText); }, [SH], 12000),
+    check(await until(S, ([s]) => { const c = [...document.querySelectorAll(s + ' .hd-list')].find(x => /Food shopping/.test(x.innerText)); return c && c.querySelector('.hd-badge').textContent === '2' && [...c.querySelectorAll('.hd-item-t')].map(x => x.textContent).join() === 'Eggs,Bread'; }, [SH], 12000),
       'H27 Shaun\'s Home: Food shopping pinned, 2 items still to get', await card(S, SH, 'Food shopping'));
-    check(await S.evaluate(([s]) => { const sum = document.querySelector(s + ' .hs-top .hs-sum'), pins = document.querySelector(s + ' .hs-pins');
+    check(await S.evaluate(([s]) => { const sum = document.querySelector(s + ' .hs-top .hs-sum'), pins = document.querySelector(s + ' .hd');
       return !!sum && sum.querySelectorAll('.hs-stat').length >= 2 && !!pins && (pins.compareDocumentPosition(sum) & Node.DOCUMENT_POSITION_FOLLOWING) && sum.getBoundingClientRect().height < 44 && sum.scrollWidth <= sum.clientWidth + 1; }, [SH]),
-      'H27 the counts are one slim row of chips, under the pinned lists');
+      'H27 the counts are one slim row of chips, under the dashboard');
     await S.screenshot({ path: `${shots}/${tag}-H27-shaun-home.png` });
-    await S.evaluate(([s]) => [...document.querySelectorAll(s + ' .hs-pin.pin-list')].find(x => /Food shopping/.test(x.innerText)).click(), [SH]);
+    await S.evaluate(([s]) => [...document.querySelectorAll(s + ' .hd-list')].find(x => /Food shopping/.test(x.innerText)).querySelector('.hd-list-top').click(), [SH]);
     check(await until(S, () => /Clear the ticked item/.test((document.getElementById('hlClearTicked') || {}).textContent || '')), 'H27 "Clear the ticked item"');
     check(await S.evaluate(() => !!document.getElementById('lsPin') && !document.getElementById('lsRemove')), 'H27 Shaun (an admin) pins and renames; only Abi, who made it, removes it');
     await S.screenshot({ path: `${shots}/${tag}-H27-shaun-list.png` });
@@ -1369,7 +1369,7 @@ async function oobLink(email){
     for (let k = 0; k < 30; k++){ await sleep(250); L = (await all(HR)).find(r => r.id === L.id); if (L.pinned === false) break; }
     check(L.pinned === false, 'H27 Shaun unpins it');
     await closeAny(S); await sleep(400);
-    check(await until(S, ([s]) => !document.querySelector(s + ' .hs-pin.pin-list') && [...document.querySelectorAll(s + ' .ls-row')].some(r => /Food shopping/.test(r.innerText) && /2 items/.test(r.innerText)), [SH]),
+    check(await until(S, ([s]) => !document.querySelector(s + ' .hd-list') && [...document.querySelectorAll(s + ' .ls-row')].some(r => /Food shopping/.test(r.innerText) && /2 items/.test(r.innerText)), [SH]),
       'H27 …it moves down, under Lists');
     check(await S.evaluate(([s]) => ![...document.querySelectorAll(s + ' .hs-row:not(.ls-row) .commitment-title')].some(x => x.textContent === 'Food shopping'), [SH]), 'H27 a list is never among the requests');
     // Abi, who made it, removes it

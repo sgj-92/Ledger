@@ -2,7 +2,7 @@
 // docs/CALENDAR.md. Google and Outlook events come into Today's Flow and Plan; Ledger's timed
 // things go out to a "Ledger" calendar in each account (functions/calendar.js). The server
 // writes ledger_meta/calendars (what's connected, its calendars, the last sync); the one setting
-// is ledger_meta/calendarPrefs = { hidden: { "<provider>:<calendar id>": true } }, written whole.
+// is ledger_meta/calendarPrefs = { hidden: { "<provider>:<calendar id>": true } } (and homeShared, the web's), each written alone.
 // The sign-ins themselves never reach the app.
 
 export interface CalItem { id: string; name: string; color?: string | null; primary?: boolean; readOnly?: boolean }

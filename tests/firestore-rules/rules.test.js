@@ -855,6 +855,36 @@ async function check(name, fn){
   await check('meals: a stranger sees nothing', () => assertFails(stranger.doc(HMW + '/owner1_2026-11-30').get()));
   await check('meals: an admin clears a week', () => assertSucceeds(owner.doc(HMW + '/owner1_2026-12-07').delete()));
 
+  // ---- (2026-12-28) Home's calendar: anyone at Home adds; whoever added it or an admin changes it ----
+  const HE = 'ledger_home_events';
+  const ev = (by, o) => Object.assign({ homeId: 'owner1', title: 'Winter break', date: '2026-12-21', endDate: '2027-01-04', time: null, endTime: null, note: null, source: 'home',
+    createdByUid: by, createdAt: 'now', updatedByUid: by, updatedAt: 'now' }, o || {});
+  await check('events: Abi adds a family event', () => assertSucceeds(partner.doc(HE + '/e1').set(ev('partner1'))));
+  await check('events: the nanny adds one with a time', () => assertSucceeds(nanny.doc(HE + '/e2').set(ev('nanny1', { title: 'Pack kit for netball', date: '2026-12-30', endDate: null, time: '09:00', endTime: '10:00' }))));
+  await check('events: everyone at Home sees them', () => assertSucceeds(nanny.collection(HE).where('homeId', '==', 'owner1').get()));
+  await check('events: someone not at Home sees nothing', () => assertFails(nanny2.collection(HE).where('homeId', '==', 'owner1').get()));
+  await check('events: a stranger sees nothing', () => assertFails(stranger.doc(HE + '/e1').get()));
+  await check('events: never in someone else\'s name', () => assertFails(nanny.doc(HE + '/e3').set(ev('partner1', { updatedByUid: 'nanny1' }))));
+  await check('events: never in another Home', () => assertFails(partner.doc(HE + '/e4').set(ev('partner1', { homeId: 'owner2' }))));
+  await check('events: never claims to come from a calendar', () => assertFails(owner.doc(HE + '/e5').set(ev('owner1', { source: 'calendar' }))));
+  await check('events: nothing else on it', () => assertFails(partner.doc(HE + '/e6').set(ev('partner1', { colour: 'red' }))));
+  await check('events: a title, short', () => assertFails(partner.doc(HE + '/e7').set(ev('partner1', { title: '' }))));
+  await check('events: ends on or after it starts', () => assertFails(partner.doc(HE + '/e8').set(ev('partner1', { endDate: '2026-12-01' }))));
+  await check('events: a real time', () => assertFails(partner.doc(HE + '/e9').set(ev('partner1', { time: '9am' }))));
+  await check('events: the nanny changes her own', () => assertSucceeds(nanny.doc(HE + '/e2').update({ time: '08:30', updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('events: …but not Abi\'s', () => assertFails(nanny.doc(HE + '/e1').update({ title: 'x', updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('events: …nor removes Abi\'s', () => assertFails(nanny.doc(HE + '/e1').delete()));
+  await check('events: an admin changes anyone\'s', () => assertSucceeds(owner.doc(HE + '/e2').update({ title: 'Netball kit', updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('events: who added it never changes', () => assertFails(owner.doc(HE + '/e2').update({ createdByUid: 'owner1', updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('events: whoever added it removes it', () => assertSucceeds(nanny.doc(HE + '/e2').delete()));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().doc(HE + '/c_abc').set({ homeId: 'owner1', title: 'Padel', date: '2026-12-29', time: '08:30', endTime: '10:30', source: 'calendar', calendarKey: 'g:fam', updatedAt: 'now' });
+  });
+  await check('events: a shared calendar\'s event is seen at Home', () => assertSucceeds(nanny.doc(HE + '/c_abc').get()));
+  await check('events: …but never changed by a client', () => assertFails(owner.doc(HE + '/c_abc').update({ title: 'x', updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('events: …nor removed by one', () => assertFails(owner.doc(HE + '/c_abc').delete()));
+  await check('events: an admin removes any of Home\'s own', () => assertSucceeds(owner.doc(HE + '/e1').delete()));
+
   // ---- (2026-10-30) daily tasks: one list a day for a person, switched on by an admin ----
   const HD = 'ledger_home_daily';
   const dcfg = (uid, by, o) => Object.assign({ homeId: 'owner1', uid, status: 'active', notifyTime: '08:00', timezone: 'Europe/London', createdByUid: by, createdAt: 'now', updatedAt: 'now', updatedByUid: by }, o || {});

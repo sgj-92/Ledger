@@ -29,7 +29,7 @@ let NOW = new Date('2026-06-10T08:00:00Z');       // summer: London is UTC+1
 const G = { cals: { primary: { id: 'primary', summary: 'Shaun', primary: true, accessRole: 'owner', events: {} },
                     family: { id: 'family@group', summary: 'Family', accessRole: 'reader', events: {} } }, n: 0, writes: 0 };
 const M = { cals: { work: { id: 'work', name: 'Calendar', isDefaultCalendar: true, canEdit: true, events: {} } }, n: 0, writes: 0 };
-let gRevoked = false;
+let gRevoked = false, gDown = '';
 const json = (status, j) => ({ ok: status < 300, status, json: async () => j });
 function inWindow(ev, min, max) { const s = ev.start.dateTime || ev.start.date; return s < max && (ev.end.dateTime || ev.end.date) > min; }
 async function fakeFetch(url, init) {
@@ -38,6 +38,7 @@ async function fakeFetch(url, init) {
   const form = init.body && /urlencoded/.test((init.headers || {})['content-type'] || '') ? Object.fromEntries(new URLSearchParams(init.body)) : null;
   const body = init.body && !form ? JSON.parse(init.body) : null;
   // Google
+  if (u.host === 'oauth2.googleapis.com' && gDown === 'token') return json(503, { error: 'unavailable' });
   if (u.host === 'oauth2.googleapis.com') {
     if (form.client_secret !== 'gsecret') return json(401, { error: 'invalid_client' });
     if (form.grant_type === 'authorization_code') {
@@ -50,6 +51,7 @@ async function fakeFetch(url, init) {
   }
   if (u.host === 'www.googleapis.com') {
     const p = decodeURIComponent(u.pathname.replace('/calendar/v3', ''));
+    if (p === '/users/me/calendarList' && gDown === 'list') return json(500, { error: 'oops' });
     if (p === '/users/me/calendarList') return json(200, { items: Object.values(G.cals).map((c) => ({ id: c.id, summary: c.summary, primary: c.primary, accessRole: c.accessRole, backgroundColor: c.color })) });
     if (p === '/calendars' && method === 'POST') { const id = 'ledger@group'; G.cals.ledger = { id, summary: body.summary, accessRole: 'owner', events: {} }; return json(200, { id }); }
     let m = /^\/calendars\/([^/]+)\/events$/.exec(p);
@@ -156,6 +158,49 @@ const ledgerEvents = (who) => Object.values((who === 'g' ? G.cals.ledger : M.cal
   await cal.sync();
   check(!(await day('2026-06-13')).length, 'In: a hidden calendar\'s events leave Ledger');
   await db.collection('ledger_meta').doc('calendarPrefs').set({ hidden: {} });
+
+  // ---- calendars shared with Home (2026-12-28) ----
+  const homeEvs = async () => (await db.collection('ledger_home_events').where('homeId', '==', OWNER).get()).docs.map((d) => Object.assign({ id: d.id }, d.data()));
+  await db.collection('ledger_home_members').doc(OWNER).set({ homeId: OWNER, role: 'admin', status: 'active' });
+  await db.collection('ledger_home_events').doc('mine1').set({ homeId: OWNER, title: 'Netball kit', date: '2026-06-12', source: 'home', createdByUid: PARTNER });
+  await cal.sync();
+  check(!(await homeEvs()).some((e) => e.source === 'calendar'), 'Home: nothing is shared until he chooses a calendar');
+  await db.collection('ledger_meta').doc('calendarPrefs').set({ hidden: {}, homeShared: { 'google:family@group': true } });
+  G.cals.family.events.f2 = { id: 'f2', summary: 'Swimming', status: 'confirmed', location: 'Leisure centre', start: { dateTime: '2026-06-11T16:00:00Z' }, end: { dateTime: '2026-06-11T17:00:00Z' } };
+  out = await cal.sync();
+  let he = await homeEvs();
+  const party = he.find((e) => e.title === 'Leo\'s party'), swim = he.find((e) => e.title === 'Swimming');
+  check(party && party.source === 'calendar' && party.date === '2026-06-13' && party.endDate === '2026-06-14' && party.time === null && party.calendarName === 'Family',
+    'Home: a shared calendar\'s all-day event, with its last day', party);
+  check(swim && swim.date === '2026-06-11' && swim.time === '17:00' && swim.endTime === '18:00' && !('location' in swim) && !('link' in swim),
+    'Home: a timed one in London time, title and time only (no place, no link)', swim);
+  check(!he.some((e) => e.title === 'Dentist'), 'Home: a calendar not shared stays private');
+  check(he.some((e) => e.id === 'mine1'), 'Home: events added at Home are left alone');
+  const hw0 = out.home;
+  out = await cal.sync();
+  check(out.home === 0 && hw0 > 0, 'Home: the same again writes nothing', [hw0, out.home]);
+  G.cals.family.events.f2.summary = 'Swimming lesson';
+  delete G.cals.family.events.f1;
+  await cal.sync();
+  he = await homeEvs();
+  check(he.some((e) => e.title === 'Swimming lesson') && !he.some((e) => e.title === 'Leo\'s party'), 'Home: a change follows, and a deleted event goes');
+  gDown = 'list';
+  await cal.sync();
+  check((await homeEvs()).some((e) => e.title === 'Swimming lesson'), 'Home: a sync that fails keeps what Home has');
+  gDown = 'token';
+  await cal.sync();
+  check((await homeEvs()).some((e) => e.title === 'Swimming lesson'), 'Home: …and so does Google being out of reach');
+  gDown = '';
+  await db.collection('ledger_meta').doc('calendarPrefs').set({ hidden: { 'google:family@group': true }, homeShared: { 'google:family@group': true } });
+  await cal.sync();
+  check((await homeEvs()).some((e) => e.title === 'Swimming lesson') && !(await day('2026-06-11')).some((e) => e.title === 'Swimming lesson'),
+    'Home: hidden from his Ledger but shared, it still reaches Home');
+  await db.collection('ledger_meta').doc('calendarPrefs').set({ hidden: {}, homeShared: {} });
+  await cal.sync();
+  he = await homeEvs();
+  check(!he.some((e) => e.source === 'calendar') && he.some((e) => e.id === 'mine1'), 'Home: unshared, its events leave Home; Home\'s own stay');
+  delete G.cals.family.events.f2;
+  G.cals.family.events.f1 = { id: 'f1', summary: 'Leo\'s party', status: 'confirmed', start: { date: '2026-06-13' }, end: { date: '2026-06-15' } };
 
   // ---- Microsoft, now with calendars ----
   await db.collection('ledger_connections').doc('microsoft').set({ scopes: 'offline_access User.Read Mail.Read Chat.Read Calendars.ReadWrite' }, { merge: true });

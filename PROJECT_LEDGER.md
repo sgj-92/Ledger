@@ -762,6 +762,11 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-28 — Home dashboard and Home's calendar (Shaun)
+- Home opens on four tinted boxes: the week's calendar, each person's today, Lists and Meals (`docs/HOME_DASHBOARD.md`). **A colour per box is a deliberate exception to UX_PLAYBOOK §16 (restrained colour), for Home only.** Web first, then a kitchen display mode, then Ledger Native.
+- New `ledger_home_events`: anyone at Home adds family events; the creator or an admin edits them. Shaun chooses calendars to share with Home (Settings → Calendars → Shared with Home); the server copies only those calendars' events (title and time) with `source: 'calendar'`, which no client can write. A sync that can't reach an account keeps Home's copies.
+- `calendarPrefs` fields are now each written alone (web and native); a whole-document write would have wiped the other.
+
 ### 2026-12-28 — Steps sync from aCcountable (Shaun)
 - Shaun: challenge Steps "should auto-sync from aCcountable so I don't need to manually update it". aCcountable's day gains a top-level `steps` (from Apple Health's `daily_steps`); Ledger's `accountableSync` writes it into the day's latest Steps record (or `acc-steps-<date>`), so challenge Steps tasks and weekly targets fill themselves. One way; a day without steps never deletes Ledger's. Needs the functions deploy, and aCcountable's half (note handed to its session).
 
@@ -3665,6 +3670,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-28 — Home dashboard on the web (four boxes, Home's calendar, calendars shared with Home). Rules 877, calendar server 50, dashboard e2e 60 at 390, 1024 and 1440 in both themes, home e2e 382, meals 43. Needs the rules deploy and the calendar functions deployed.
 - 2026-12-28 — aCcountable sync: steps in (Ledger's half), 8 new emulator checks (83 pass). Awaiting `accountableSync` deploy and aCcountable sending `steps`.
 - 2026-12-28 — Home lists: recipes (tag, filter, add a recipe in one go) and dragging between shops, web and Ledger Native; rules `recipesOk` with 8 new rules tests (855 pass); web emulator e2e 109/109 at 390 and 1200px; native 460 tests. Rules deploy outstanding.
 - 2026-12-25 — The Day Plan inside Morning Prime, key-task stars on Actions (web, Ledger Native); Ledger Native sheets keep

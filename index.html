@@ -5962,29 +5962,195 @@
   .hs-stat.warn .hs-stat-n { color: var(--danger); }
   .hs-stat.sel { border-color: rgba(var(--gold-rgb),0.55); background: rgba(var(--gold-rgb),0.08); color: var(--text); }
   /* pinned: the standing lists and each person's daily tasks, two to a row */
-  .hs-pins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: var(--sp-2) 0 var(--sp-4); }
-  .hs-pins.one { grid-template-columns: minmax(0, 1fr); }
-  .hs-pin {
-    display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; min-height: 92px;
-    padding: 12px 13px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface);
-    font-family: var(--sans); text-align: left; cursor: pointer; color: var(--text);
-    transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+  /* ---- the Home dashboard (2026-12-28): four tinted boxes. A deliberate exception to the
+     playbook's restrained colour, for Home alone (Shaun). Each box has its hue: a soft tint,
+     tiles a step lighter, and an accent for its header and ticks. ---- */
+  .hd {
+    --hd-r: 20px;
+    container-type: inline-size; margin: var(--sp-2) 0 var(--sp-5);
   }
-  .hs-pin:active { transform: scale(0.985); background: var(--surface-2); }
-  .hs-pin-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .hs-pin-ic { flex-shrink: 0; width: 18px; height: 18px; color: var(--gold); display: flex; }
-  .hs-pin-ic svg { width: 100%; height: 100%; }
-  html[data-theme="light"] .hs-pin-ic { color: var(--gold-2); }
-  .hs-pin-t { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.25;
+  .hd-cal   { --hd-bg: #1d1a2b; --hd-tile: rgba(206,196,255,0.07); --hd-tile-2: rgba(206,196,255,0.12); --hd-acc: #b9a8ec; --hd-line: rgba(185,168,236,0.16); }
+  .hd-today { --hd-bg: #13231f; --hd-tile: rgba(170,240,222,0.06); --hd-tile-2: rgba(170,240,222,0.11); --hd-acc: #86d4c0; --hd-line: rgba(134,212,192,0.16); }
+  .hd-lists { --hd-bg: #172219; --hd-tile: rgba(196,240,190,0.06); --hd-tile-2: rgba(196,240,190,0.11); --hd-acc: #a3cf8e; --hd-line: rgba(168,200,138,0.16); }
+  .hd-meals { --hd-bg: #271b14; --hd-tile: rgba(255,214,190,0.06); --hd-tile-2: rgba(255,214,190,0.11); --hd-acc: #eeb08c; --hd-line: rgba(238,176,140,0.16); }
+  html[data-theme="light"] .hd-cal   { --hd-bg: #ece6f9; --hd-tile: rgba(255,255,255,0.66); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #5b4a9c; --hd-line: rgba(91,74,156,0.14); }
+  html[data-theme="light"] .hd-today { --hd-bg: #dcefe8; --hd-tile: rgba(255,255,255,0.62); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #23695a; --hd-line: rgba(35,105,90,0.14); }
+  html[data-theme="light"] .hd-lists { --hd-bg: #e6eedb; --hd-tile: rgba(255,255,255,0.62); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #4c6a30; --hd-line: rgba(76,106,48,0.15); }
+  html[data-theme="light"] .hd-meals { --hd-bg: #f9e5d7; --hd-tile: rgba(255,255,255,0.62); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #974f27; --hd-line: rgba(151,79,39,0.14); }
+  .hd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hd-box {
+    min-width: 0; padding: 14px 14px 16px; border-radius: var(--hd-r);
+    background: var(--hd-bg); border: 1px solid var(--hd-line); color: var(--text);
+  }
+  .hd-head { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: -2px 0 10px; }
+  .hd-ic { width: 17px; height: 17px; flex-shrink: 0; color: var(--hd-acc); display: flex; }
+  .hd-ic svg { width: 100%; height: 100%; }
+  .hd-t { margin: 0; font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hd-acc); }
+  .hd-sub { min-width: 0; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .hd-sub::before { content: '·'; margin-right: 8px; color: var(--text-3); }
+  .hd-acts { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .hd-icbtn {
+    width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--hd-tile-2); color: var(--hd-acc);
+    display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.12s ease;
+  }
+  .hd-icbtn svg { width: 15px; height: 15px; display: block; }
+  .hd-icbtn:active { transform: scale(0.94); }
+  .hd-textbtn { min-height: 36px; padding: 0 14px; border-radius: 100px; border: none; background: var(--hd-tile-2); color: var(--hd-acc);
+    font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .hd-textbtn:active { transform: scale(0.97); }
+  .hd-box :focus-visible { outline: 2px solid var(--hd-acc); outline-offset: 2px; }
+  /* tiles: an event, a job with a date, a recurring one */
+  .hd-tiles { display: flex; flex-direction: column; gap: 6px; }
+  .hd-tile {
+    display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 44px; padding: 8px 11px;
+    border-radius: 12px; border: none; background: var(--hd-tile-2); color: var(--text); text-align: left;
+    font-family: var(--sans); cursor: pointer; transition: transform 0.12s ease;
+  }
+  .hd-tile:active { transform: scale(0.985); }
+  .hd-tile-t { font-size: 13.5px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .hs-pin-m { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .hs-pin-p { font-size: 12px; line-height: 1.35; color: var(--text-3);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .hs-pin-new { border-style: dashed; border-color: rgba(var(--gold-rgb),0.4); background: none; }
-  .hs-pin-new .hs-pin-t { color: var(--gold); }
-  html[data-theme="light"] .hs-pin-new .hs-pin-t { color: var(--gold-2); }
-  .hs-pin-new .hs-pin-m { color: var(--text-3); }
-  /* the week's meals (2026-12-01): a pin on Home, and the planner */
+  .hd-tile-m { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 0; }
+  .hd-tile-cal { width: 12px; height: 12px; flex-shrink: 0; display: flex; color: var(--hd-acc); }
+  .hd-tile-cal svg { width: 100%; height: 100%; }
+  .hd-req { background: none; border: 1px dashed var(--hd-line); box-shadow: inset 3px 0 0 var(--hd-acc); padding-left: 13px; }
+  html[data-theme="light"] .hd-req { border-color: rgba(0,0,0,0.12); }
+  .hd-rc { background: var(--hd-tile); }
+  .hd-dinner { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 12px; color: var(--text-2); min-width: 0; }
+  .hd-dinner-l { flex-shrink: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+  .hd-dinner-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-more-n { margin: 4px 2px 0; font-size: 12px; color: var(--text-3); }
+  /* the calendar: an agenda on a phone, a week of day cells when there's room */
+  .hd-week { display: none; }
+  .hd-agenda { display: flex; flex-direction: column; gap: 14px; }
+  .hd-ag-h { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 7px; }
+  .hd-ag-w { font-family: var(--serif); font-size: 17px; color: var(--text); }
+  .hd-ag-d { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .hd-ag-day.today .hd-ag-w { color: var(--hd-acc); }
+  .hd-quiet { margin: 0 2px; font-size: 12.5px; color: var(--text-3); }
+  .hd-ag-next { padding-top: 10px; border-top: 1px solid var(--hd-line); }
+  .hd-empty { padding: 6px 2px 2px; }
+  .hd-empty-t { margin: 0 0 3px; font-size: 14.5px; font-weight: 500; color: var(--text); }
+  .hd-empty-s { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+  .hd-empty-a { margin-top: 6px; padding: 8px 0; color: var(--hd-acc); font-weight: 600; }
+  .hd-day { min-width: 0; padding: 10px 10px 12px; border-radius: 14px; background: var(--hd-tile); display: flex; flex-direction: column; }
+  .hd-day-h { display: flex; align-items: center; gap: 7px; min-height: 30px; }
+  .hd-dn { font-family: var(--serif); font-size: 18px; color: var(--text); }
+  .hd-dd { font-family: var(--serif); font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; min-width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+  .hd-day.today .hd-dd { background: var(--hd-acc); color: var(--bg); font-size: 15px; font-weight: 600; font-family: var(--sans); }
+  html[data-theme="light"] .hd-day.today .hd-dd { color: #fff; }
+  .hd-day-c { margin: 0 0 8px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .hd-next { background: none; border: 1px dashed var(--hd-line); }
+  .hd-next-t { font-family: var(--serif); font-size: 18px; color: var(--text-2); }
+  /* each person's today */
+  .hd-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .hd-person { min-width: 0; padding: 8px 10px 10px; border-radius: 16px; background: var(--hd-tile); }
+  .hd-person-top { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 2px 2px 6px; border: none; background: none;
+    color: var(--text); font-family: var(--sans); text-align: left; cursor: pointer; }
+  .hd-av { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: #1a1409; font-family: var(--serif); font-size: 17px; }
+  .hd-person-n { flex: 1; min-width: 0; font-family: var(--serif); font-size: 19px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-person-p { flex-shrink: 0; padding: 4px 10px; border-radius: 100px; background: var(--hd-tile-2); font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .hd-person-p.all { background: var(--hd-acc); color: var(--bg); }
+  html[data-theme="light"] .hd-person-p.all { color: #fff; }
+  .hd-person-e { margin: 0 2px 4px; font-size: 13px; color: var(--text-3); }
+  .hd-items { display: flex; flex-direction: column; gap: 4px; }
+  .hd-item { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: var(--hd-tile-2); }
+  .hd-item .commitment-status-dot { width: 22px; height: 22px; }
+  .hd-item .commitment-status-dot:not(:disabled):hover { border-color: var(--hd-acc); }
+  .hd-box .commitment-status-dot.completed { background: var(--hd-acc); border-color: var(--hd-acc); }
+  .hd-box .commitment-status-dot::after { border-color: var(--bg); }
+  html[data-theme="light"] .hd-box .commitment-status-dot::after { border-color: #fff; }
+  .hd-item-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+  .hd-item.done .hd-item-t { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-3); }
+  .hd-more { align-self: flex-start; margin-top: 2px; min-height: 36px; padding: 0 4px; border: none; background: none; color: var(--hd-acc);
+    font-family: var(--sans); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .hd-asked { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .hd-invite { display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 64px; padding: 12px 14px; border-radius: 16px;
+    border: 1px dashed var(--hd-line); background: none; color: var(--text); text-align: left; font-family: var(--sans); cursor: pointer; }
+  .hd-invite-t { font-size: 14.5px; font-weight: 600; color: var(--hd-acc); }
+  .hd-invite-s { font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+  /* the lists */
+  .hd-lists { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .hd-list { min-width: 0; padding: 8px 10px 10px; border-radius: 16px; background: var(--hd-tile); display: flex; flex-direction: column; gap: 6px; }
+  .hd-list-top { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 2px; border: none; background: none;
+    color: var(--text); font-family: var(--sans); text-align: left; cursor: pointer; }
+  .hd-list-n { flex: 1; min-width: 0; font-family: var(--serif); font-size: 19px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-badge { flex-shrink: 0; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 100px; background: var(--hd-acc); color: var(--bg);
+    font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  html[data-theme="light"] .hd-badge { color: #fff; }
+  .hd-badge.zero { background: var(--hd-tile-2); color: var(--text-3); }
+  .hd-add { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px 0 12px; min-height: 44px; border-radius: 12px; background: var(--hd-tile-2); }
+  .hd-add-in { flex: 1; min-width: 0; height: 42px; border: none; background: none; padding: 0; color: var(--text); font-family: var(--sans); font-size: 14.5px; }
+  .hd-add-in::placeholder { color: var(--text-3); }
+  .hd-add-in:focus { outline: none; }
+  .hd-add:focus-within { box-shadow: 0 0 0 2px var(--hd-acc); }
+  .hd-add-go { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: none; background: none; color: var(--hd-acc); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .hd-add-go svg { width: 16px; height: 16px; display: block; }
+  .hd-list-e { margin: 2px 2px 2px; font-size: 13px; color: var(--text-3); }
+  /* the meals */
+  .hd-meals-in { display: flex; flex-direction: column; }
+  .hd-mini-l { margin: 0 2px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+  .hd-meal-today { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+  .hd-meal { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 10px; row-gap: 1px; align-items: baseline; width: 100%; min-height: 44px;
+    padding: 9px 12px; border-radius: 12px; border: none; background: var(--hd-tile-2); color: var(--text); text-align: left; font-family: var(--sans); cursor: pointer; }
+  .hd-meal-v.none, .hd-dd-v.none { color: var(--text-3); }
+  .hd-cooking { margin: 0 0 2px; padding: 9px 12px; border-radius: 12px; background: var(--hd-acc); color: var(--bg); font-size: 13.5px; font-weight: 600; }
+  html[data-theme="light"] .hd-cooking { color: #fff; }
+  .hd-dinner-li { display: flex; min-width: 0; }
+  .hd-meal-l { font-size: 12px; font-weight: 600; color: var(--hd-acc); }
+  .hd-meal-v { font-size: 14px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+  .hd-meal-c { grid-column: 2; font-size: 12px; color: var(--text-2); }
+  .hd-dinners { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; }
+  .hd-dinners::-webkit-scrollbar { display: none; }
+  .hd-dinner-day { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; min-height: 64px; padding: 9px 10px; border-radius: 12px; border: none;
+    background: var(--hd-tile); color: var(--text); text-align: left; font-family: var(--sans); cursor: pointer; }
+  .hd-dinner-day.today { background: var(--hd-tile-2); box-shadow: inset 0 0 0 1.5px var(--hd-acc); }
+  .hd-dinner-day.past { opacity: 0.55; }
+  .hd-dd-w { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+  .hd-dinner-day.today .hd-dd-w { color: var(--hd-acc); }
+  .hd-dd-v { font-size: 13px; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  /* wider: a week of day cells; Today and Lists side by side; then one main column and a side */
+  @container (min-width: 640px) {
+    .hd-week { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .hd-agenda { display: none; }
+    .hd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "cal cal" "today lists" "meals meals"; }
+    .hd-grid.no-today { grid-template-areas: "cal cal" "lists lists" "meals meals"; }
+    .hd-grid.no-lists { grid-template-areas: "cal cal" "today today" "meals meals"; }
+    .hd-cal { grid-area: cal; } .hd-today { grid-area: today; } .hd-lists { grid-area: lists; } .hd-meals { grid-area: meals; }
+    .hd-box { padding: 16px 16px 18px; }
+    .hd-dinners { grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; }
+    .hd-meal-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; }
+    .hd-meal-today > .hd-cooking, .hd-meal-today > .hd-list-e { grid-column: 1 / -1; }
+  }
+  @container (min-width: 1000px) {
+    /* Meals under the calendar and Lists under Today, so the two columns come out alike and the
+       days don't stretch into empty space */
+    .hd-grid { grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); grid-template-areas: "cal today" "meals lists"; grid-template-rows: auto auto; align-items: start; }
+    .hd-grid.no-today { grid-template-areas: "cal lists" "meals lists"; grid-template-rows: auto 1fr; }
+    .hd-grid.no-lists { grid-template-areas: "cal today" "meals today"; grid-template-rows: auto 1fr; }
+    /* the calendar fills its column: the days grow, as a wall calendar's do */
+    .hd-cal { align-self: stretch; display: flex; flex-direction: column; }
+    .hd-cal > .hd-body { flex: 1; display: flex; flex-direction: column; }
+    .hd-week { flex: 1; grid-auto-rows: minmax(168px, 1fr); }
+    .hd-people:not(.one) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .hd-meals { align-self: start; }
+  }
+  /* the rest of Home keeps its reading width under the dashboard */
+  @media (min-width: 1024px) { #view-home .hs.with-dash { max-width: 1320px; } }
+  @media (min-width: 1200px) { #view-home .hs.with-dash > :not(.hd) { max-width: 760px; } }
+  /* the event sheet */
+  .he-when { display: flex; align-items: center; gap: 10px; margin: 2px 0 var(--sp-3); font-size: 14.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .he-when-ic { width: 18px; height: 18px; flex-shrink: 0; display: flex; color: var(--gold); }
+  .he-when-ic svg { width: 100%; height: 100%; }
+  .he-note { margin: 0 0 var(--sp-3); font-size: 14.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .he-by { margin: 0 0 var(--sp-4); font-size: 12.5px; color: var(--text-3); }
+  .he-acts { display: flex; align-items: center; gap: 16px; }
+  .he-acts .btn-primary { flex: 1; }
+  .he-del { color: var(--danger); padding: 10px 6px; }
+  .he-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .he-times[hidden], #heMultiWrap[hidden], #heMultiWrap [hidden] { display: none; }
+  .he-multi { display: inline-block; margin: 2px 0 var(--sp-3); padding: 8px 0; font-size: 13px; color: var(--text-2); }
+  /* the week's meals (2026-12-01): the planner */
   .mp-weeks { margin: 0 0 var(--sp-3); max-width: 100%; }
   .mp-weeks button { min-height: 36px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .mp-for { display: flex; align-items: baseline; gap: 8px; margin: 0 0 var(--sp-3); font-size: 13px; min-height: 32px; }
@@ -6011,7 +6177,6 @@
   span.mp-slot-c .mp-cook.none { display: none; }      /* a member sees no "+ Cook" */
   .mp-grid .mp-cook-cell { align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 10px; }
   .mp-grid .mp-cook-cell .mp-slot-n { display: none; }
-  .hs-pin.pin-meals.cooking .hs-pin-m { color: var(--gold); font-weight: 600; }
   .mp-cell { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px;
     background: var(--surface-2); text-align: left; font-family: var(--sans); font-size: 13px; line-height: 1.3; color: var(--text);
     overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -14381,6 +14546,23 @@
     function draw(){
       var m = calMeta || {}, g = m.google || {}, ms = m.microsoft || {};
       var hidden = (calPrefs && calPrefs.hidden) || {};
+      var shared = (calPrefs && calPrefs.homeShared) || {};
+      // shared with Home (2026-12-28): everyone at Home sees these calendars' events, title and time only
+      function homeList(){
+        var rows = [];
+        [['google', g.connected && g.calendars], ['microsoft', ms.calendar && ms.calendars]].forEach(function(x){
+          (x[1] || []).forEach(function(c, i){
+            var on = !!shared[x[0] + ':' + c.id];
+            rows.push('<button type="button" class="set-row cal-pick' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-cal-home="' + x[0] + '|' + i + '">' +
+              '<span class="cal-dot"' + (/^#[0-9a-fA-F]{3,8}$/.test(c.color || '') ? ' style="background:' + c.color + '"' : '') + '></span>' +
+              '<span class="set-row-label" data-cal-name="' + x[0] + '|' + i + '"></span>' +
+              '<span class="ls-switch" aria-hidden="true"></span></button>');
+          });
+        });
+        if (!rows.length || !homeOn()) return '';
+        return '<div class="set-group"><span class="set-group-label">Shared with Home</span><div class="set-card">' + rows.join('') + '</div>' +
+          '<p class="set-note">Everyone at Home sees these calendars’ events on Home’s calendar: the title and the time, nothing else. Your other calendars stay private.</p></div>';
+      }
       function calList(prov, list){
         if (!list || !list.length) return '';
         return '<div class="set-group"><span class="set-group-label">' + (prov === 'google' ? 'Google calendars' : 'Outlook calendars') + '</span><div class="set-card">' +
@@ -14406,7 +14588,7 @@
         (g.expired ? '<p class="set-note warn">Google stopped letting Ledger in. Connect it again.</p>' : '') +
         (msConnected() && !ms.calendar ? '<p class="set-note">Microsoft 365 is connected for the Comms sweep. Allow calendar signs in once more, so Ledger can also use your Outlook calendar.</p>' : '') +
         '</div>' +
-        calList('google', g.connected && g.calendars) + calList('microsoft', ms.calendar && ms.calendars) +
+        calList('google', g.connected && g.calendars) + calList('microsoft', ms.calendar && ms.calendars) + homeList() +
         ((g.connected || ms.calendar)
           ? '<div class="set-group"><div class="set-card"><div class="set-row static cal-sync-row"><span class="set-row-label" id="calSyncText"></span>' +
               '<button type="button" class="bk-btn" id="calSync"' + (busy === 'sync' ? ' disabled' : '') + '>' + (busy === 'sync' ? 'Syncing…' : 'Sync now') + '</button></div></div>' +
@@ -14434,7 +14616,22 @@
           if (next[key]) delete next[key]; else next[key] = true;
           calPrefs = Object.assign({}, calPrefs, { hidden: next });
           draw();
-          dbRef.collection('ledger_meta').doc('calendarPrefs').set({ hidden: next }).catch(function(){ showPinToast('Couldn’t save that. Try again.', true); });
+          // only this setting: the calendars shared with Home are kept
+          dbRef.collection('ledger_meta').doc('calendarPrefs').set({ hidden: next }, { mergeFields: ['hidden'] }).catch(function(){ showPinToast('Couldn’t save that. Try again.', true); });
+        });
+      });
+      sheetEl.querySelectorAll('[data-cal-home]').forEach(function(b){
+        b.addEventListener('click', function(){
+          var k = b.dataset.calHome.split('|'), c = lists[k[0]][Number(k[1])];
+          if (!c) return;
+          var next = Object.assign({}, (calPrefs && calPrefs.homeShared) || {}), key = k[0] + ':' + c.id, on = !next[key];
+          if (on) next[key] = true; else delete next[key];
+          calPrefs = Object.assign({}, calPrefs, { homeShared: next });
+          draw();
+          dbRef.collection('ledger_meta').doc('calendarPrefs').set({ homeShared: next }, { mergeFields: ['homeShared'] })
+            // the server syncs as the setting changes (onCalendarPrefsWritten)
+            .then(function(){ showPinToast(on ? c.name + ' is shared with Home' : c.name + ' is private again', false, CHECK_SVG); })
+            .catch(function(){ showPinToast('Couldn’t save that. Try again.', true); });
         });
       });
       document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
@@ -19536,6 +19733,12 @@
         homeChanged();
       }, 'meals');
     });
+    // Home's calendar (2026-12-28): what anyone at Home adds, and the calendars Shaun shares
+    home.events = [];
+    listen(dbRef.collection(HOME_EVENTS).where('homeId', '==', H), function(snap){
+      home.events = snap.docs.map(function(d){ return Object.assign({}, d.data(), { id: d.id }); });
+      homeChanged();
+    }, 'home calendar');
     // what I asked to hear about (mine only — nobody else's)
     listen(dbRef.collection(HOME_WATCHES).where('uid', '==', me).where('homeId', '==', H), function(snap){
       home.watches = {};
@@ -19556,7 +19759,7 @@
     home.shopStops = {}; home.shopMem = {};
     home.stops.forEach(function(f){ try { f(); } catch(e){} });
     home.stops = []; home.members = []; home.requests = []; home.templates = []; home.ongoing = []; home.watches = {}; home.reqLoaded = false; home.membersLoaded = false;
-    home.dailyLists = []; home.dailyCfg = {}; home.meals = {}; home.mealsLoaded = {};
+    home.dailyLists = []; home.dailyCfg = {}; home.meals = {}; home.mealsLoaded = {}; home.events = [];
   }
   function homeChanged(){
     if (home.detailRefresh) home.detailRefresh();
@@ -20908,6 +21111,7 @@
   function homeScreenInto(el, opts){
     opts = opts || {};
     var scrollY = window.scrollY;
+    var keep = hdKeepCapture();
     el.innerHTML = '';
     var wrap = document.createElement('div'); wrap.className = 'hs';
     el.appendChild(wrap);
@@ -20916,8 +21120,8 @@
       wrap.appendChild(sk);
       return;
     }
-    // pinned (2026-11-03): the standing lists and each person's daily tasks, at the top
-    if (!home.filter) homePinnedInto(wrap);
+    // the dashboard (2026-12-28; the pinned cards before it): calendar, today, lists, meals
+    if (!home.filter){ homeDashInto(wrap); hdKeepRestore(wrap, keep); }
     // one slim row: the counts, each a way in, and Add
     var top = document.createElement('div'); top.className = 'hs-top';
     var add = document.createElement('button'); add.type = 'button'; add.className = 'hs-add'; add.id = 'hsAdd';
@@ -21310,8 +21514,8 @@
   // ---- standing lists (2026-11-03) ----
   // Food shopping, the week's food plan: a list that never finishes. One request, kind
   // 'list', id L…, shared with the whole Home; an admin makes it and pins it, anyone at
-  // Home ticks and adds. Pinned lists sit at the top of Home beside each person's daily
-  // tasks; what's been ticked folds away and is cleared in one tap. No date, nobody is
+  // Home ticks and adds. Pinned lists sit in the Lists box at the top of Home (the
+  // dashboard); what's been ticked folds away and is cleared in one tap. No date, nobody is
   // asked: making one tells nobody.
   var LIST_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="9.5" y1="7" x2="19" y2="7"/><line x1="9.5" y1="12" x2="19" y2="12"/><line x1="9.5" y1="17" x2="19" y2="17"/><circle cx="5.2" cy="7" r="1"/><circle cx="5.2" cy="12" r="1"/><circle cx="5.2" cy="17" r="1"/></svg>';
   var PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><line x1="12" y1="16" x2="12" y2="21"/></svg>';
@@ -21329,46 +21533,570 @@
     return open === 1 ? '1 item' : open + ' items';
   }
   // the first few things still on it, starred first: enough to read at a glance
-  function listPeek(rid){ return listOpenItems(rid).slice(0, 4).map(function(i){ return i.text; }).join(', '); }
-  function pinCard(cls, icon, title, meta, peek){
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'hs-pin ' + cls;
-    b.innerHTML = '<span class="hs-pin-top"><span class="hs-pin-ic" aria-hidden="true">' + icon + '</span><span class="hs-pin-t"></span></span>' +
-      '<span class="hs-pin-m"></span><span class="hs-pin-p"></span>';
-    b.querySelector('.hs-pin-t').textContent = title;
-    b.querySelector('.hs-pin-m').textContent = meta;
-    var pk = b.querySelector('.hs-pin-p');
-    if (peek) pk.textContent = peek; else pk.remove();
+  // ---- the Home dashboard (2026-12-28, Shaun) ----
+  // Four boxes at the top of Home, each with its own soft tint — a deliberate exception to
+  // the playbook's restrained colour, for Home alone: the week's calendar, each person's
+  // today, the pinned lists and the week's meals. Everyone sees only what Home already shows
+  // them. Home's calendar is ledger_home_events: what anyone at Home adds (source 'home'),
+  // and the events of the calendars Shaun shares with Home, copied by the server (source
+  // 'calendar', read only). Names and titles are written by anyone at Home: text only.
+  var HOME_EVENTS = 'ledger_home_events';
+  var HD_AVATAR = ['#b9a8ec', '#86d4c0', '#eeb08c', '#a8c88a', '#e9a3b8', '#8fb8e8'];
+  function hdDay(d){ return new Date(d + 'T12:00:00'); }
+  function hdWeekday(d){ return hdDay(d).toLocaleDateString('en-GB', { weekday: 'short' }); }
+  function hdDayShort(d){ return hdWeekday(d) + ' ' + hdDay(d).getDate(); }
+  function hdDayLong(d){ return hdDay(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  function hdDayMonth(d){ return hdDay(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+  function hdRange(a, z){
+    var x = hdDay(a), y = hdDay(z);
+    return (x.getMonth() === y.getMonth() ? String(x.getDate()) : hdDayMonth(a)) + ' – ' + hdDayMonth(z);
+  }
+  function hdDayWord(d){
+    var t = todayStr();
+    if (d === t) return 'Today';
+    if (d === fmtDate(addDays(t, 1))) return 'Tomorrow';
+    return hdDayShort(d);
+  }
+  function hdEventEnd(e){ return e.endDate && e.endDate > e.date ? e.endDate : e.date; }
+  function hdEventsOn(d){
+    return (home.events || []).filter(function(e){ return e.date && e.date <= d && d <= hdEventEnd(e); })
+      .sort(function(x, y){
+        var tx = x.time || '', ty = y.time || '';
+        if (!tx !== !ty) return tx ? 1 : -1;
+        return tx < ty ? -1 : (tx > ty ? 1 : String(x.title || '').localeCompare(String(y.title || '')));
+      });
+  }
+  // requests with a date that day, as each person sees them (not a week's "by Sunday")
+  function hdReqsOn(d){
+    return hrVisible().filter(function(r){
+      return hrOpen(r) && r.kind !== 'daily' && r.kind !== 'list' && r.requestedTiming !== 'week' && hrDue(r) === d;
+    }).sort(hrByDue);
+  }
+  // recurring jobs due that day that the server hasn't made a request for yet
+  function hdRecurOn(d){
+    if (d < todayStr()) return [];
+    return (home.templates || []).filter(function(t){
+      return t.status === 'active' && rcIsDue(t.schedule, d) &&
+        !home.requests.some(function(r){ return r.recurringId === t.id && hrDue(r) === d; });
+    });
+  }
+  function hdThingsOn(d){
+    return hdEventsOn(d).map(function(e){ return { k: 'ev', e: e }; })
+      .concat(hdReqsOn(d).map(function(r){ return { k: 'req', r: r }; }))
+      .concat(hdRecurOn(d).map(function(t){ return { k: 'rc', t: t }; }));
+  }
+  function hdThingsWord(n){ return n ? (n === 1 ? '1 thing' : n + ' things') : 'Nothing on'; }
+  // the meals: a slot's dishes, each once
+  function hdDishes(ws, day, slot){
+    var out = [];
+    mealsPeople(ws).forEach(function(p){
+      var v = String(mealsCell(ws, day, p.id, slot) || '').trim();
+      if (v && !out.some(function(x){ return x.toLowerCase() === v.toLowerCase(); })) out.push(v);
+    });
+    return out;
+  }
+  function hdMealDay(d){ return MEAL_DAYS[(hdDay(d).getDay() + 6) % 7]; }
+  // dinner on a day of this week or next: "Lasagne · Abi cooking", or ''
+  function hdDinnerOn(d){
+    var ws = mealsMonday(d);
+    if (mealsWeeks().indexOf(ws) < 0) return '';
+    var day = hdMealDay(d), dishes = hdDishes(ws, day, 'd'), cv = mealsCook(ws, day, 'd'), cook = mealsCookName(cv);
+    var bits = [];
+    if (dishes.length === 1) bits.push(dishes[0]); else if (dishes.length) bits.push(dishes.length + ' dinners');
+    if (cook) bits.push(MEAL_COOK_OTHER[cv] ? cook : cook + (cook === 'You' ? '’re cooking' : ' cooking'));
+    return bits.join(' · ');
+  }
+  function hdTime(e){
+    if (!e.time) return '';
+    return e.time + (e.endTime && e.endTime > e.time ? '–' + e.endTime : '');
+  }
+  function hdCanEditEvent(e){ return !!e && e.source === 'home' && homeOn() && (e.createdByUid === homeMe() || homeIsAdmin()); }
+
+  // a box: its tint, a small header with an icon, and a body
+  function hdBox(kind, icon, title, sub){
+    var box = document.createElement('section'); box.className = 'hd-box hd-' + kind;
+    box.setAttribute('aria-label', title);
+    var head = document.createElement('div'); head.className = 'hd-head';
+    head.innerHTML = '<span class="hd-ic" aria-hidden="true">' + icon + '</span><h3 class="hd-t"></h3><span class="hd-sub"></span><span class="hd-acts"></span>';
+    head.querySelector('.hd-t').textContent = title;
+    var s = head.querySelector('.hd-sub');
+    if (sub) s.textContent = sub; else s.remove();
+    var body = document.createElement('div'); body.className = 'hd-body';
+    box.appendChild(head); box.appendChild(body);
+    return { box: box, acts: head.querySelector('.hd-acts'), body: body };
+  }
+  function hdIconBtn(svg, label, fn){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hd-icbtn'; b.innerHTML = svg;
+    b.setAttribute('aria-label', label); b.title = label;
+    b.addEventListener('click', fn);
     return b;
   }
-  function homePinnedInto(wrap){
-    var lists = homeLists().filter(function(r){ return r.pinned; }), people = dailyPeople();
-    var invite = homeIsAdmin() && !homeLists().length;
-    var meals = mealsPinShown();
-    if (!lists.length && !people.length && !invite && !meals) return;
-    var grid = document.createElement('div'); grid.className = 'hs-pins'; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Pinned');
-    if (meals) grid.appendChild(mealsPinCard());
-    lists.forEach(function(r){
-      var b = pinCard('pin-list', LIST_ICON, r.text, listMeta(r), listPeek(r.id));
-      b.dataset.list = r.id;
-      b.addEventListener('click', function(){ openListSheet(r.id); });
-      grid.appendChild(b);
+  // one thing on the calendar, as a tile
+  function hdTile(x, d){
+    var b = document.createElement('button'); b.type = 'button';
+    var t = document.createElement('span'); t.className = 'hd-tile-t';
+    var m = document.createElement('span'); m.className = 'hd-tile-m';
+    if (x.k === 'ev'){
+      var e = x.e, end = hdEventEnd(e);
+      b.className = 'hd-tile hd-ev' + (e.source === 'calendar' ? ' from-cal' : '');
+      t.textContent = e.title || 'Untitled';
+      var when = e.time ? hdTime(e) : 'All day';
+      if (end > e.date && d < end) when = (e.time ? when : 'All day') + ' · until ' + hdDayShort(end);
+      m.textContent = when;
+      if (e.source === 'calendar'){ var ci = document.createElement('span'); ci.className = 'hd-tile-cal'; ci.setAttribute('aria-hidden', 'true'); ci.innerHTML = UI_ICON.calendar; m.insertBefore(ci, m.firstChild); }
+      b.setAttribute('aria-label', (e.title || 'Untitled') + ', ' + when);
+      b.addEventListener('click', function(){ openHomeEvent(e.id); });
+    } else if (x.k === 'req'){
+      var r = x.r;
+      b.className = 'hd-tile hd-req';
+      t.textContent = r.text || 'Request';
+      m.textContent = r.assigneeUid ? 'For ' + (r.assigneeUid === homeMe() ? 'you' : homeNameOf(r.assigneeUid)) : 'For anyone';
+      b.setAttribute('aria-label', (r.text || 'Request') + ', ' + m.textContent);
+      b.addEventListener('click', function(){ openHomeDetail(r.id); });
+    } else {
+      var tp = x.t;
+      b.className = 'hd-tile hd-rc';
+      t.textContent = tp.title || 'Recurring';
+      var ri = document.createElement('span'); ri.className = 'hd-tile-cal'; ri.setAttribute('aria-hidden', 'true'); ri.innerHTML = RC_ICON;
+      m.appendChild(ri); m.appendChild(document.createTextNode(rcWho(tp)));
+      b.setAttribute('aria-label', (tp.title || 'Recurring') + ', repeats, ' + rcWho(tp));
+      b.addEventListener('click', function(){ openHomeTemplate(tp.id); });
+    }
+    b.appendChild(t); b.appendChild(m);
+    return b;
+  }
+  function hdDinnerLine(d){
+    var v = hdDinnerOn(d);
+    if (!v) return null;
+    var p = document.createElement('p'); p.className = 'hd-dinner';
+    p.innerHTML = '<span class="hd-dinner-l">Dinner</span><span class="hd-dinner-v"></span>';
+    p.querySelector('.hd-dinner-v').textContent = v;
+    return p;
+  }
+
+  function hdCalBox(){
+    var t = todayStr(), days = [];
+    for (var i = 0; i < 7; i++) days.push(fmtDate(addDays(t, i)));
+    var parts = hdBox('cal', UI_ICON.calendar, 'Calendar', hdRange(days[0], days[6]));
+    parts.acts.appendChild(hdIconBtn(BK_PLUS_SVG, 'Add to Home’s calendar', function(){ openHomeEventForm(null, todayStr()); }));
+    var things = days.map(hdThingsOn);
+    // wide: a week of day cells, and next week
+    var grid = document.createElement('div'); grid.className = 'hd-week';
+    days.forEach(function(d, i){
+      var cell = document.createElement('div'); cell.className = 'hd-day' + (d === t ? ' today' : '');
+      var h = document.createElement('div'); h.className = 'hd-day-h';
+      h.innerHTML = '<span class="hd-dn"></span><span class="hd-dd"></span>';
+      h.querySelector('.hd-dn').textContent = hdWeekday(d);
+      h.querySelector('.hd-dd').textContent = String(hdDay(d).getDate());
+      if (d === t) h.querySelector('.hd-dd').setAttribute('aria-label', hdDay(d).getDate() + ', today');
+      cell.appendChild(h);
+      var c = document.createElement('p'); c.className = 'hd-day-c'; c.textContent = hdThingsWord(things[i].length);
+      cell.appendChild(c);
+      var list = document.createElement('div'); list.className = 'hd-tiles';
+      things[i].forEach(function(x){ list.appendChild(hdTile(x, d)); });
+      cell.appendChild(list);
+      var dn = hdDinnerLine(d); if (dn) cell.appendChild(dn);
+      grid.appendChild(cell);
     });
+    var nx = document.createElement('div'); nx.className = 'hd-day hd-next';
+    var a = fmtDate(addDays(t, 7)), z = fmtDate(addDays(t, 13)), later = [];
+    for (var j = 7; j < 14; j++){ var dd = fmtDate(addDays(t, j)); hdThingsOn(dd).forEach(function(x){ later.push({ x: x, d: dd }); }); }
+    nx.innerHTML = '<div class="hd-day-h"><span class="hd-next-t">Next week</span></div><p class="hd-day-c"></p><div class="hd-tiles"></div>';
+    nx.querySelector('.hd-day-c').textContent = hdRange(a, z) + (later.length ? ' · ' + hdThingsWord(later.length).toLowerCase() : '');
+    later.slice(0, 3).forEach(function(o){ nx.querySelector('.hd-tiles').appendChild(hdTile(o.x, o.d)); });
+    if (later.length > 3){ var more = document.createElement('p'); more.className = 'hd-more-n'; more.textContent = '+' + (later.length - 3) + ' more'; nx.appendChild(more); }
+    grid.appendChild(nx);
+    parts.body.appendChild(grid);
+    // phone: an agenda; quiet days fold into one line
+    var ag = document.createElement('div'); ag.className = 'hd-agenda';
+    var run = [];
+    function flush(){
+      if (!run.length) return;
+      var p = document.createElement('p'); p.className = 'hd-quiet';
+      p.textContent = (run.length === 1 ? hdDayWord(run[0]) : hdDayWord(run[0]) + ' – ' + hdDayShort(run[run.length - 1])) + ': nothing on';
+      ag.appendChild(p); run = [];
+    }
+    var any = things.some(function(l){ return l.length; });
+    days.forEach(function(d, i){
+      var dn = hdDinnerOn(d);
+      if (!things[i].length && !(d === t && dn)){ run.push(d); return; }
+      flush();
+      var g = document.createElement('div'); g.className = 'hd-ag-day' + (d === t ? ' today' : '');
+      var h = document.createElement('p'); h.className = 'hd-ag-h';
+      h.innerHTML = '<span class="hd-ag-w"></span><span class="hd-ag-d"></span>';
+      h.querySelector('.hd-ag-w').textContent = d === t ? 'Today' : (i === 1 ? 'Tomorrow' : hdWeekday(d));
+      h.querySelector('.hd-ag-d').textContent = d === t || i === 1 ? hdDayShort(d) : hdDayMonth(d);
+      g.appendChild(h);
+      var list = document.createElement('div'); list.className = 'hd-tiles';
+      things[i].forEach(function(x){ list.appendChild(hdTile(x, d)); });
+      g.appendChild(list);
+      var dl = hdDinnerLine(d); if (dl) g.appendChild(dl);
+      ag.appendChild(g);
+    });
+    flush();
+    if (!any){
+      ag.innerHTML = '';
+      var em = document.createElement('div'); em.className = 'hd-empty';
+      em.innerHTML = '<p class="hd-empty-t">Nothing on this week</p><p class="hd-empty-s">Family events, jobs with a date and who’s cooking show here.</p>';
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'btn-link hd-empty-a'; add.textContent = 'Add an event';
+      add.addEventListener('click', function(){ openHomeEventForm(null, todayStr()); });
+      em.appendChild(add);
+      ag.appendChild(em);
+    }
+    if (later.length){
+      var nl = document.createElement('p'); nl.className = 'hd-quiet hd-ag-next';
+      nl.textContent = 'Next week: ' + hdThingsWord(later.length).toLowerCase();
+      ag.appendChild(nl);
+    }
+    parts.body.appendChild(ag);
+    return parts.box;
+  }
+
+  // a checklist item, tickable in place
+  function hdItemRow(r, it, editor){
+    var row = document.createElement('div'); row.className = 'hd-item' + (it.done ? ' done' : '');
+    var tick = document.createElement('button'); tick.type = 'button'; tick.className = 'commitment-status-dot' + (it.done ? ' completed' : '');
+    tick.setAttribute('aria-label', (it.done ? 'Untick ' : 'Tick ') + it.text);
+    tick.setAttribute('aria-pressed', it.done ? 'true' : 'false');
+    tick.disabled = !editor;
+    tick.addEventListener('click', function(){
+      if (!editor) return;
+      var rr = homeReq(r.id) || r;
+      if (rr.kind === 'list' && !it.done){
+        // a ticked item stays a moment, ticked, before it goes — and can be taken back
+        hdRecent[r.id + '/' + it.id] = Date.now();
+        row.classList.add('done'); tick.classList.add('completed');
+        setTimeout(homeChanged, HD_LINGER + 50);
+        showActionToast('Ticked: ' + it.text, 'Undo', function(){
+          delete hdRecent[r.id + '/' + it.id];
+          hrTickItem(rr, Object.assign({}, it, { done: true }));
+        });
+      }
+      hrTickItem(rr, it);
+    });
+    var t = document.createElement('span'); t.className = 'hd-item-t'; t.textContent = it.text;
+    row.appendChild(tick); row.appendChild(t);
+    return row;
+  }
+  var hdRecent = {}, HD_LINGER = 2600;
+  function hdLingering(rid, id){ var t = hdRecent[rid + '/' + id]; return !!t && Date.now() - t < HD_LINGER; }
+  function hdAvatar(uid){
+    // each person's colour follows them, whoever else joins or leaves
+    var i = 0;
+    String(uid || '').split('').forEach(function(ch){ i = (i * 31 + ch.charCodeAt(0)) % 9973; });
+    var a = document.createElement('span'); a.className = 'hd-av'; a.setAttribute('aria-hidden', 'true');
+    a.style.background = HD_AVATAR[i % HD_AVATAR.length];
+    a.textContent = (homeNameOf(uid) || '?').trim().charAt(0).toUpperCase();
+    return a;
+  }
+  function hdTodayBox(){
+    var people = dailyPeople(), t = todayStr();
+    if (!people.length && !homeIsAdmin()) return null;
+    var parts = hdBox('today', DAILY_ICON, 'Today', hdDayLong(t));
+    var cards = document.createElement('div'); cards.className = 'hd-people' + (people.length === 1 ? ' one' : '');
     people.forEach(function(uid){
-      var dr = dailyList(uid, todayStr());
-      var b = pinCard('dl-row', DAILY_ICON, dailyWhose(uid), dailyRowMeta(uid), dr ? listPeek(dr.id) : '');
-      b.dataset.daily = uid;
-      b.addEventListener('click', function(){ openDailySheet(uid, todayStr()); });
-      grid.appendChild(b);
+      var r = dailyList(uid, t), its = r ? hrItems(r.id) : [];
+      var open = its.filter(function(x){ return !x.done; }), done = its.filter(function(x){ return x.done; });
+      var card = document.createElement('div'); card.className = 'hd-person';
+      var top = document.createElement('button'); top.type = 'button'; top.className = 'hd-person-top';
+      top.appendChild(hdAvatar(uid));
+      var nm = document.createElement('span'); nm.className = 'hd-person-n'; nm.textContent = uid === homeMe() ? 'You' : homeNameOf(uid);
+      var pr = document.createElement('span'); pr.className = 'hd-person-p' + (its.length && !open.length ? ' all' : '');
+      pr.textContent = its.length ? '✓ ' + done.length + '/' + its.length : 'Nothing yet';
+      top.appendChild(nm); top.appendChild(pr);
+      top.setAttribute('aria-label', (uid === homeMe() ? 'Your' : homeNameOf(uid) + '’s') + ' tasks today, ' + (its.length ? done.length + ' of ' + its.length + ' done' : 'nothing yet'));
+      top.addEventListener('click', function(){ openDailySheet(uid, t); });
+      card.appendChild(top);
+      var editor = !!r && hrIsListEditor(r);
+      var shown = open.concat(done).slice(0, 6);
+      if (shown.length){
+        var list = document.createElement('div'); list.className = 'hd-items';
+        shown.forEach(function(it){ list.appendChild(hdItemRow(r, it, editor)); });
+        card.appendChild(list);
+        if (its.length > shown.length){
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'hd-more'; more.textContent = '+' + (its.length - shown.length) + ' more';
+          more.addEventListener('click', function(){ openDailySheet(uid, t); });
+          card.appendChild(more);
+        }
+      } else {
+        var e = document.createElement('p'); e.className = 'hd-person-e'; e.textContent = 'No tasks for today.';
+        card.appendChild(e);
+      }
+      // what's been asked of them for today
+      var asked = hrVisible().filter(function(q){ return hrOpen(q) && q.kind !== 'daily' && q.kind !== 'list' && q.assigneeUid === uid && hrForToday(q); }).sort(hrByDue);
+      if (asked.length){
+        var al = document.createElement('div'); al.className = 'hd-asked';
+        asked.slice(0, 3).forEach(function(q){ al.appendChild(hdTile({ k: 'req', r: q }, t)); });
+        if (asked.length > 3){ var am = document.createElement('p'); am.className = 'hd-more-n'; am.textContent = '+' + (asked.length - 3) + ' more asked'; al.appendChild(am); }
+        card.appendChild(al);
+      }
+      cards.appendChild(card);
+    });
+    if (!people.length){
+      var inv = document.createElement('button'); inv.type = 'button'; inv.className = 'hd-invite';
+      inv.innerHTML = '<span class="hd-invite-t">Switch on daily tasks</span><span class="hd-invite-s">A list a day for each person — what repeats comes by itself.</span>';
+      inv.addEventListener('click', openDailySetup);
+      cards.appendChild(inv);
+    }
+    parts.body.appendChild(cards);
+    return parts.box;
+  }
+
+  function hdListsBox(){
+    var lists = homeLists().filter(function(r){ return r.pinned; });
+    var invite = homeIsAdmin() && !homeLists().length;
+    if (!lists.length && !invite) return null;
+    var parts = hdBox('lists', LIST_ICON, 'Lists', '');
+    var cards = document.createElement('div'); cards.className = 'hd-lists' + (lists.length + (invite ? 1 : 0) === 1 ? ' one' : '');
+    lists.forEach(function(r){
+      var editor = hrIsListEditor(r), all = home.items[r.id], open = listOpenItems(r.id);
+      // what's left, and what was ticked a moment ago (still in its place)
+      var shownItems = (all ? hrItems(r.id) : []).filter(function(it){ return !it.done || hdLingering(r.id, it.id); });
+      var card = document.createElement('div'); card.className = 'hd-list';
+      var top = document.createElement('button'); top.type = 'button'; top.className = 'hd-list-top';
+      var nm = document.createElement('span'); nm.className = 'hd-list-n'; nm.textContent = r.text;
+      var n = document.createElement('span'); n.className = 'hd-badge' + (open.length ? '' : ' zero'); n.textContent = String(open.length);
+      n.setAttribute('aria-hidden', 'true');
+      top.appendChild(nm); top.appendChild(n);
+      top.setAttribute('aria-label', r.text + ', ' + (open.length === 1 ? '1 item left' : open.length + ' items left'));
+      top.addEventListener('click', function(){ openListSheet(r.id); });
+      card.appendChild(top);
+      if (editor){
+        var form = document.createElement('form'); form.className = 'hd-add';
+        var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'hd-add-in'; inp.maxLength = 200;
+        inp.placeholder = 'Add item'; inp.enterKeyHint = 'done'; inp.autocomplete = 'off';
+        inp.setAttribute('aria-label', 'Add to ' + r.text);
+        inp.dataset.keep = 'hdadd-' + r.id;
+        var go = document.createElement('button'); go.type = 'submit'; go.className = 'hd-add-go'; go.innerHTML = BK_PLUS_SVG; go.setAttribute('aria-label', 'Add');
+        form.appendChild(inp); form.appendChild(go);
+        form.addEventListener('submit', function(ev){
+          ev.preventDefault();
+          var v = inp.value.replace(/\s+/g, ' ').trim();
+          if (!v) return;
+          inp.value = '';
+          hrAddItems(homeReq(r.id) || r, [v]);
+        });
+        card.appendChild(form);
+      }
+      if (!all){ var ld = document.createElement('p'); ld.className = 'hd-list-e'; ld.textContent = 'Loading…'; card.appendChild(ld); }
+      else if (!shownItems.length){ var e = document.createElement('p'); e.className = 'hd-list-e'; e.textContent = all.length ? 'All ticked' : 'Nothing on it yet'; card.appendChild(e); }
+      else {
+        var list = document.createElement('div'); list.className = 'hd-items';
+        shownItems.slice(0, 5).forEach(function(it){ list.appendChild(hdItemRow(r, it, editor)); });
+        card.appendChild(list);
+        if (shownItems.length > 5){
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'hd-more'; more.textContent = '+' + (shownItems.length - 5) + ' more';
+          more.addEventListener('click', function(){ openListSheet(r.id); });
+          card.appendChild(more);
+        }
+      }
+      cards.appendChild(card);
     });
     if (invite){
-      var n = pinCard('hs-pin-new', PIN_ICON, 'Pin a list', 'Food shopping, the week’s food plan', '');
-      n.id = 'hsPinNew';
-      n.addEventListener('click', function(){ openListNew(); });
-      grid.appendChild(n);
+      var inv = document.createElement('button'); inv.type = 'button'; inv.className = 'hd-invite'; inv.id = 'hsPinNew';
+      inv.innerHTML = '<span class="hd-invite-t">Pin a list</span><span class="hd-invite-s">Food shopping, the week’s food plan — anyone at Home ticks and adds.</span>';
+      inv.addEventListener('click', function(){ openListNew(); });
+      cards.appendChild(inv);
     }
-    grid.classList.toggle('one', grid.children.length === 1);
-    wrap.appendChild(grid);
+    parts.body.appendChild(cards);
+    return parts.box;
   }
+
+  function hdMealsBox(){
+    if (!mealsPinShown()) return null;
+    var t = todayStr(), ws = mealsWeeks()[0], day = hdMealDay(t), admin = homeIsAdmin();
+    var parts = hdBox('meals', MEALS_ICON, 'Meals', 'This week');
+    parts.box.id = 'hsMeals';
+    var plan = document.createElement('button'); plan.type = 'button'; plan.className = 'hd-textbtn';
+    plan.textContent = admin ? 'Plan' : 'Open';
+    plan.setAttribute('aria-label', admin ? 'Plan the week’s meals' : 'Open the week’s meals');
+    parts.acts.appendChild(plan);
+    // anywhere in the box opens the week (the rows and days are buttons, for the keyboard)
+    parts.box.addEventListener('click', function(){ openMealsSheet(0); });
+    var wrap = document.createElement('div'); wrap.className = 'hd-meals-in';
+    if (!mealsAny(ws)){
+      var em = document.createElement('div'); em.className = 'hd-empty hd-meals-empty';
+      em.innerHTML = '<p class="hd-empty-t">Nothing planned this week yet</p><p class="hd-empty-s"></p>';
+      em.querySelector('.hd-empty-s').textContent = admin ? 'Breakfast, lunch and dinner for each of them — and who’s cooking.' : (mealsAny(mealsWeeks()[1]) ? 'Next week’s is planned.' : 'Shaun and Abi plan it.');
+      if (admin){ var go = document.createElement('button'); go.type = 'button'; go.className = 'btn-link hd-empty-a'; go.textContent = 'Plan the week'; em.appendChild(go); }
+      wrap.appendChild(em);
+      parts.body.appendChild(wrap);
+      return parts.box;
+    }
+    var tl = document.createElement('p'); tl.className = 'hd-mini-l'; tl.textContent = 'Today';
+    var today = document.createElement('div'); today.className = 'hd-meal-today';
+    // the cook hears it first
+    var mine = mealsMyCooking();
+    if (mine.length){
+      var ck = document.createElement('p'); ck.className = 'hd-cooking';
+      ck.textContent = 'You’re cooking ' + mine.map(function(x){ return x.toLowerCase(); }).join(' and ') + ' today';
+      today.appendChild(ck);
+    }
+    var any = false, people = mealsPeople(ws);
+    MEAL_SLOTS.forEach(function(sl){
+      var dishes = hdDishes(ws, day, sl[0]), cv = mealsCook(ws, day, sl[0]), cook = mealsCookName(cv);
+      if (!dishes.length && !cook) return;
+      any = true;
+      var row = document.createElement('button'); row.type = 'button'; row.className = 'hd-meal';
+      row.innerHTML = '<span class="hd-meal-l"></span><span class="hd-meal-v"></span><span class="hd-meal-c"></span>';
+      row.querySelector('.hd-meal-l').textContent = sl[1];
+      var v = row.querySelector('.hd-meal-v');
+      if (dishes.length > 1){
+        v.textContent = people.map(function(p){ var x = mealsCell(ws, day, p.id, sl[0]); return x ? p.name + ': ' + x : ''; }).filter(Boolean).join(' · ');
+      } else v.textContent = dishes[0] || 'Not planned';
+      if (!dishes.length) v.classList.add('none');
+      var c = row.querySelector('.hd-meal-c');
+      if (cook) c.textContent = MEAL_COOK_OTHER[cv] ? cook : (cook === 'You' ? 'You’re cooking' : cook + ' cooking'); else c.remove();
+      today.appendChild(row);
+    });
+    if (!any){ var e = document.createElement('p'); e.className = 'hd-list-e'; e.textContent = 'Nothing planned for today.'; today.appendChild(e); }
+    wrap.appendChild(tl); wrap.appendChild(today);
+    // this week's dinners, Monday to Sunday
+    var strip = document.createElement('div'); strip.className = 'hd-dinners'; strip.setAttribute('role', 'list'); strip.setAttribute('aria-label', 'This week’s dinners');
+    MEAL_DAYS.forEach(function(dk){
+      var d = mealsDate(ws, dk), dishes = hdDishes(ws, dk, 'd');
+      var li = document.createElement('div'); li.setAttribute('role', 'listitem'); li.className = 'hd-dinner-li';
+      var cell = document.createElement('button'); cell.type = 'button'; cell.className = 'hd-dinner-day' + (d === t ? ' today' : '') + (d < t ? ' past' : '');
+      cell.innerHTML = '<span class="hd-dd-w"></span><span class="hd-dd-v"></span>';
+      cell.querySelector('.hd-dd-w').textContent = d === t ? 'Today' : hdWeekday(d);
+      var dv = cell.querySelector('.hd-dd-v');
+      dv.textContent = dishes.length ? dishes.join(' / ') : '—';
+      if (!dishes.length) dv.classList.add('none');
+      cell.setAttribute('aria-label', hdDayLong(d) + ', dinner: ' + (dishes.length ? dishes.join(', ') : 'nothing planned'));
+      li.appendChild(cell);
+      strip.appendChild(li);
+    });
+    var dl = document.createElement('p'); dl.className = 'hd-mini-l'; dl.textContent = 'Dinners';
+    wrap.appendChild(dl); wrap.appendChild(strip);
+    parts.body.appendChild(wrap);
+    return parts.box;
+  }
+
+  // the dashboard, at the top of Home's overview
+  function homeDashInto(wrap){
+    var cal = hdCalBox(), today = hdTodayBox(), lists = hdListsBox(), meals = hdMealsBox();
+    var dash = document.createElement('div'); dash.className = 'hd';
+    var grid = document.createElement('div'); grid.className = 'hd-grid' + (today ? '' : ' no-today') + (lists ? '' : ' no-lists');
+    [cal, today, lists, meals].forEach(function(b){ if (b) grid.appendChild(b); });
+    dash.appendChild(grid);
+    wrap.appendChild(dash);
+    wrap.classList.add('with-dash');
+  }
+  // a field typed into on the dashboard survives the redraws a live Home makes
+  function hdKeepCapture(){
+    var out = {};
+    document.querySelectorAll('.hd [data-keep]').forEach(function(x){ if (x.value) out[x.dataset.keep] = { v: x.value }; });
+    var a = document.activeElement;
+    if (a && a.dataset && a.dataset.keep && a.closest('.hd')){
+      out[a.dataset.keep] = { v: a.value, focus: true, s: a.selectionStart, e: a.selectionEnd };
+    }
+    return out;
+  }
+  function hdKeepRestore(root, keep){
+    Object.keys(keep || {}).forEach(function(k){
+      var x = root.querySelector('[data-keep="' + k.replace(/[^A-Za-z0-9_-]/g, '') + '"]');
+      if (!x) return;
+      x.value = keep[k].v;
+      if (keep[k].focus){ try { x.focus({ preventScroll: true }); x.setSelectionRange(keep[k].s, keep[k].e); } catch(e){} }
+    });
+  }
+
+  // ---- Home's calendar: an event, and adding or changing one ----
+  function openHomeEvent(id){
+    var e = (home.events || []).find(function(x){ return x.id === id; });
+    if (!e) return;
+    var can = hdCanEditEvent(e), end = hdEventEnd(e);
+    var sh = homeHost().open('<div class="sheet-handle"></div>' +
+      '<div class="sheet-head rq-head"><div class="sheet-title-wrap"><p class="rq-kicker" id="heKicker"></p><div class="sheet-title rq-title" id="heTitle"></div></div>' +
+        '<button class="sheet-close" id="sheetCloseBtn" aria-label="Close">' + CLOSE_SVG + '</button></div>' +
+      '<div class="he-when"><span class="he-when-ic" aria-hidden="true">' + UI_ICON.calendar + '</span><span id="heWhen"></span></div>' +
+      '<p class="he-note" id="heNote"></p><p class="he-by" id="heBy"></p>' +
+      (can ? '<div class="he-acts"><button type="button" class="btn-primary" id="heEdit">Edit</button><button type="button" class="btn-link he-del" id="heDel">Delete</button></div>' : ''));
+    sh.querySelector('#heKicker').textContent = e.source === 'calendar' ? (e.calendarName ? 'From ' + e.calendarName : 'From a shared calendar') : 'Home’s calendar';
+    sh.querySelector('#heTitle').textContent = e.title || 'Untitled';
+    var when = end > e.date ? hdDayShort(e.date) + ' ' + hdDay(e.date).toLocaleDateString('en-GB', { month: 'short' }) + ' – ' + hdDayShort(end) + ' ' + hdDay(end).toLocaleDateString('en-GB', { month: 'short' }) : hdDayLong(e.date);
+    sh.querySelector('#heWhen').textContent = when + ' · ' + (e.time ? hdTime(e) : 'All day');
+    var note = sh.querySelector('#heNote'); if (e.note) note.textContent = e.note; else note.remove();
+    var by = sh.querySelector('#heBy');
+    if (e.source === 'calendar') by.textContent = 'Read only here — change it in the calendar it comes from.';
+    else if (e.createdByUid) by.textContent = 'Added by ' + (e.createdByUid === homeMe() ? 'you' : homeNameOf(e.createdByUid));
+    else by.remove();
+    if (can){
+      sh.querySelector('#heEdit').addEventListener('click', function(){ openHomeEventForm(e, e.date); });
+      sh.querySelector('#heDel').addEventListener('click', function(){
+        askConfirm('Delete “' + (e.title || 'this event') + '”?\n\nIt goes from Home’s calendar for everyone.', { yes: 'Delete' }).then(function(ok){
+          if (!ok) return;
+          dbRef.collection(HOME_EVENTS).doc(e.id).delete().catch(hrFail('delete the event'));
+          homeHost().close();
+          showPinToast('Deleted', false, CHECK_SVG);
+        });
+      });
+    }
+  }
+  function openHomeEventForm(e, date){
+    if (!homeOn()) return;
+    if (e && !hdCanEditEvent(e)) return;
+    var st = { allDay: e ? !e.time : true, multi: !!(e && hdEventEnd(e) > e.date) };
+    var sh = homeHost().open('<div class="sheet-handle"></div>' +
+      sheetHead('', e ? 'Edit event' : 'Add to Home’s calendar', 'Everyone at Home sees it.', '') +
+      '<div class="field"><label for="heT">What</label><input type="text" id="heT" maxlength="120" placeholder="Winter break, pack kit for netball…" autocomplete="off"></div>' +
+      '<div class="field"><label for="heD">Day</label><input type="date" id="heD"></div>' +
+      '<div class="set-card"><button type="button" class="set-row" id="heAll" role="switch"><span class="set-row-label">All day</span><span class="ls-switch" aria-hidden="true"></span></button></div>' +
+      '<div class="he-times" id="heTimes"><div class="field"><label for="heS">Starts</label><input type="time" id="heS"></div><div class="field"><label for="heE">Ends <span class="pp-opt">optional</span></label><input type="time" id="heE"></div></div>' +
+      '<div id="heMultiWrap"><button type="button" class="btn-link he-multi" id="heMulti">More than one day</button>' +
+        '<div class="field" id="heUntilF"><label for="heU">Until</label><input type="date" id="heU"></div></div>' +
+      '<div class="field"><label for="heN">Note <span class="pp-opt">optional</span></label><textarea id="heN" rows="2" maxlength="500"></textarea></div>' +
+      '<p class="auth-error" id="heErr" role="alert"></p>' +
+      '<button type="button" class="btn-primary" id="heSave">' + (e ? 'Save' : 'Add to the calendar') + '</button>');
+    var T = sh.querySelector('#heT'), D = sh.querySelector('#heD'), S = sh.querySelector('#heS'), E = sh.querySelector('#heE'), U = sh.querySelector('#heU'), N = sh.querySelector('#heN');
+    var all = sh.querySelector('#heAll'), err = sh.querySelector('#heErr'), save = sh.querySelector('#heSave');
+    doneKeysIn(sh);
+    T.value = e ? (e.title || '') : '';
+    D.value = e ? e.date : (date || todayStr());
+    S.value = e && e.time ? e.time : '09:00';
+    E.value = e && e.endTime ? e.endTime : '';
+    U.value = e && hdEventEnd(e) > e.date ? hdEventEnd(e) : '';
+    N.value = e && e.note ? e.note : '';
+    function paint(){
+      all.setAttribute('aria-checked', st.allDay ? 'true' : 'false'); all.classList.toggle('on', st.allDay);
+      sh.querySelector('#heTimes').hidden = st.allDay;
+      sh.querySelector('#heMultiWrap').hidden = !st.allDay;
+      sh.querySelector('#heMulti').hidden = st.multi;
+      sh.querySelector('#heUntilF').hidden = !st.multi;
+    }
+    all.addEventListener('click', function(){ st.allDay = !st.allDay; paint(); });
+    sh.querySelector('#heMulti').addEventListener('click', function(){
+      st.multi = true; paint();
+      if (!U.value && D.value) U.value = fmtDate(addDays(D.value, 1));
+      try { U.focus(); } catch(x){}
+    });
+    paint();
+    save.addEventListener('click', function(){
+      var title = T.value.replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (!title){ err.textContent = 'Say what it is.'; T.focus(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(D.value)){ err.textContent = 'Choose a day.'; D.focus(); return; }
+      var until = st.allDay && st.multi && /^\d{4}-\d{2}-\d{2}$/.test(U.value) ? U.value : null;
+      if (until && until < D.value){ err.textContent = 'It ends before it starts.'; U.focus(); return; }
+      if (until === D.value) until = null;
+      var start = !st.allDay && /^\d{2}:\d{2}$/.test(S.value) ? S.value : null;
+      if (!st.allDay && !start){ err.textContent = 'Choose a start time, or make it all day.'; S.focus(); return; }
+      var stop = start && /^\d{2}:\d{2}$/.test(E.value) ? E.value : null;
+      if (stop && stop <= start){ err.textContent = 'It ends before it starts.'; E.focus(); return; }
+      if (!dbRef){ err.textContent = 'You’re offline — try again when you’re connected.'; return; }
+      var me = homeMe(), now = new Date().toISOString();
+      var base = e ? Object.assign({}, e) : { homeId: home.me.homeId, source: 'home', createdByUid: me, createdAt: now };
+      delete base.id;
+      var rec = Object.assign(base, { title: title, date: D.value, endDate: until, time: start, endTime: stop,
+        note: N.value.trim().slice(0, 500) || null, updatedByUid: me, updatedAt: now });
+      var ref = e ? dbRef.collection(HOME_EVENTS).doc(e.id) : dbRef.collection(HOME_EVENTS).doc();
+      // written at once (and offline): the sheet closes now, not when the server answers
+      ref.set(rec).catch(hrFail(e ? 'save the event' : 'add the event'));
+      homeHost().close();
+      showPinToast(e ? 'Saved' : 'Added to Home’s calendar', false, CHECK_SVG);
+    });
+    if (!e) setTimeout(function(){ try { T.focus(); } catch(x){} }, 60);
+  }
+
   // ---- the week's meals (2026-12-01, Abi) ----
   // A planner pinned at the top of Home: Monday to Sunday, breakfast, lunch and dinner for
   // each person it's for (names Abi sets, not accounts; the youngest eats his own), and a
@@ -21426,21 +22154,8 @@
     return dbRef.collection(HOME_MEALS).doc(home.me.homeId + '_' + ws).set(Object.assign(base, patch), { merge: true })
       .catch(hrFail('save the meals'));
   }
-  // the pin: admins always (it's the way in); anyone else once something is planned
+  // the Meals box on Home: admins always (it's the way in); anyone else once something is planned
   function mealsPinShown(){ return homeOn() && (homeIsAdmin() || mealsAny(mealsWeeks()[0]) || mealsAny(mealsWeeks()[1])); }
-  function mealsPinCard(){
-    var ws = mealsWeeks()[0], t = todayStr(), day = MEAL_DAYS[(new Date(t + 'T12:00:00').getDay() + 6) % 7];
-    var h = new Date().getHours(), slot = h < 10 ? MEAL_SLOTS[0] : h < 15 ? MEAL_SLOTS[1] : MEAL_SLOTS[2];
-    var bits = mealsPeople(ws).map(function(p){ var v = mealsCell(ws, day, p.id, slot[0]); return v ? p.name + ': ' + v : ''; }).filter(Boolean);
-    var meta = bits.length ? slot[1] + ' today' : (mealsAny(ws) ? 'Nothing for ' + slot[1].toLowerCase() + ' today' : 'Plan the week');
-    // the cook hears it first: "You're cooking dinner today"
-    var mine = mealsMyCooking();
-    if (mine.length) meta = 'You\u2019re cooking ' + mine.map(function(x){ return x.toLowerCase(); }).join(' and ') + ' today';
-    var b = pinCard('pin-meals' + (mine.length ? ' cooking' : ''), MEALS_ICON, 'Meals this week', meta, bits.join(' · '));
-    b.id = 'hsMeals';
-    b.addEventListener('click', function(){ openMealsSheet(0); });
-    return b;
-  }
   function mealsRange(ws){
     var a = new Date(ws + 'T12:00:00'), z = addDays(ws, 6);
     var f = function(d, m){ return d.toLocaleDateString('en-GB', m ? { day: 'numeric', month: 'short' } : { day: 'numeric' }); };
@@ -22042,16 +22757,6 @@
         then();
       }, function(err){ console.warn('daily repeats unavailable', err && err.code); });
     } catch(e){}
-  }
-  function dailyRowMeta(uid){
-    var r = dailyList(uid, todayStr());
-    if (r && !home.items[r.id]) return 'Today';
-    var its = r ? home.items[r.id] : [];
-    if (!its.length) return 'Today · nothing yet';
-    var done = its.filter(function(x){ return x.done; }).length, open = its.length - done;
-    var from = its.filter(function(x){ return !x.done && x.carriedFrom; }).length;
-    if (!open) return 'Today · all ' + its.length + ' done';
-    return 'Today · ' + done + ' of ' + its.length + ' done' + (from ? ' · ' + from + ' from before' : '');
   }
   // one person's day: the list (ticked, starred, moved on as any checklist), what repeats
   // will come that morning, photos, and (an admin) the setup
