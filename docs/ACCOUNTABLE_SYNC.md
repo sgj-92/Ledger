@@ -213,7 +213,10 @@ manually update it". aCcountable already reads the last week's steps from Apple 
   (a count typed in Ledger included), so the day never has two. A day sent without steps leaves
   Ledger's as it is.
 - **One way.** Ledger doesn't send steps back, so a steps change never echoes.
-- **aCcountable's half:** put `steps` on the day from `daily_steps`, and send the days whose steps
-  changed after each Health sync (they rise through the day). This is an addition to the
-  contract, still `v: 1`.
+- **aCcountable's half** (live 2026-12-28): `steps` is on every day it sends, and after each
+  Health sync it re-sends the days whose steps changed (the full day last sent, with the new
+  count). This is an addition to the contract, still `v: 1`.
+- **A day sent only for its steps** carries `"stepsOnly": true`. Ledger then reads nothing but
+  `steps` from it. Without the flag, empty `training` would mean aCcountable has no training
+  that day, and training it had sent before would go.
 

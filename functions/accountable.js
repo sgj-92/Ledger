@@ -152,6 +152,9 @@ function createAccountable(deps) {
     // the day's steps, from Apple Health through aCcountable (2026-12-28): a whole number, or none
     const st = num(payload.steps);
     const steps = st != null && st >= 0 && st <= 200000 ? Math.round(st) : null;
+    // a day sent only for its steps (2026-12-28): nothing else on it is read, so its empty lists
+    // can never clear Ledger's training or meals
+    if (payload.stepsOnly === true) return { date: payload.date, stepsOnly: true, training: [], meals: [], nutrition: null, carbLevel: null, weightKg: null, steps };
     return { date: payload.date, training, meals, nutrition, carbLevel, weightKg: w != null && w > 20 && w < 400 ? w : null, steps };
   }
   function mealText(m) {
@@ -176,7 +179,7 @@ function createAccountable(deps) {
     // training: the day's list as aCcountable has it. A type it no longer lists goes only if
     // aCcountable had it before (it carries syncSessions) — one planned in Ledger that hasn't
     // reached aCcountable yet stays — and never once Ledger has logged it or it's under way.
-    if (!base.restDay || d.training.length) {
+    if (!d.stepsOnly && (!base.restDay || d.training.length)) {
       const byType = {};
       d.training.forEach((t) => { (byType[t.type] = byType[t.type] || []).push(t); });
       const oldTypes = base.trainingTypes || [];

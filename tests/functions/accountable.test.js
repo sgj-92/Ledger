@@ -190,6 +190,18 @@ const day = (over) => Object.assign({
   await acc().applyDay(day({ date: '2026-11-29', steps: 999999 }));
   await acc().applyDay(day({ date: '2026-11-30', steps: 'lots' }));
   check(!(await get('ledger_sessions/acc-steps-2026-11-29')) && !(await get('ledger_sessions/acc-steps-2026-11-30')), 'steps: impossible counts are ignored');
+  // a day sent only for its steps leaves everything else alone, even training aCcountable sent before
+  NOW = new Date('2026-11-24T21:00:00Z');
+  const planBefore = await get('ledger_plans/' + D);
+  const so = await acc().applyDay({ v: 1, origin: 'accountable', date: D, stepsOnly: true, training: [], meals: [], nutrition: null, weightKg: null, carbLevel: null, steps: 12001 });
+  const planAfter = await get('ledger_plans/' + D);
+  check(so.status === 200 && so.body.changed.steps && !so.body.changed.training && !so.body.changed.meals && !so.body.changed.nutrition && !so.body.changed.weight
+    && JSON.stringify(planAfter) === JSON.stringify(planBefore) && (await get('ledger_sessions/acc-steps-' + D)).steps === 12001,
+    'steps only: the steps are kept, the day\'s training and meals untouched', so.body);
+  const wipe = await acc().applyDay({ v: 1, origin: 'accountable', date: D, training: [], meals: [], nutrition: null, weightKg: null, steps: 12001 });
+  check(wipe.body.changed.training, '(without stepsOnly, an empty training list is aCcountable saying the day has none)');
+  await db.doc('ledger_plans/' + D).set(planBefore);
+
   sent.length = 0;
   NOW = new Date('2026-11-27T18:05:00Z');
   const e2 = await acc().pushDay('2026-11-27');
