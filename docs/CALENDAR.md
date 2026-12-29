@@ -167,6 +167,7 @@ he turns it on); the rest stay private.
 - **What's copied:** each event's title, day, time and its calendar's name. No place, no
   link, no attendees, no description. All-day events keep their last day; timed ones their
   start and end, in Shaun's time zone.
+- **Which Home:** that of whoever connected the calendar account (the connection keeps their uid), if they are the owner.
 - **Where:** `ledger_home_events`, ids starting `c`, `source: 'calendar'`. Firestore rules let
   everyone at Home read them and no client write or delete them (`homeEventShape` admits only
   `source: 'home'`, the events people add at Home).

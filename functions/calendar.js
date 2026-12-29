@@ -591,12 +591,26 @@ function createCalendar(deps) {
     }
     return ops.length;
   }
+  // The Home the calendars are shared with: that of whoever connected them (the connection
+  // keeps their uid), else of Ledger's one owner.
   async function ownerHome() {
-    const s = await db.collection('ledger_users').where('role', '==', 'owner').limit(2).get();
-    if (s.size !== 1) return null;
-    const m = await db.collection('ledger_home_members').doc(s.docs[0].id).get();
-    const x = m.exists ? (m.data() || {}) : {};
-    return x.homeId && x.status === 'active' ? x.homeId : null;
+    const uids = [];
+    for (const name of ['google', 'microsoft']) {
+      const c = await db.collection(CONN).doc(name).get();
+      const uid = c.exists && (c.data() || {}).uid;
+      if (uid && uids.indexOf(uid) === -1) uids.push(uid);
+    }
+    if (!uids.length) {
+      const s = await db.collection('ledger_users').where('role', '==', 'owner').limit(2).get();
+      if (s.size === 1) uids.push(s.docs[0].id);
+    }
+    for (const uid of uids) {
+      if (!(await isOwner(uid))) continue;
+      const m = await db.collection('ledger_home_members').doc(uid).get();
+      const x = m.exists ? (m.data() || {}) : {};
+      if (x.homeId && x.status === 'active') return x.homeId;
+    }
+    return null;
   }
 
   // ---- Sync now / every five minutes ----

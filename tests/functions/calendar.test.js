@@ -162,6 +162,9 @@ const ledgerEvents = (who) => Object.values((who === 'g' ? G.cals.ledger : M.cal
   // ---- calendars shared with Home (2026-12-28) ----
   const homeEvs = async () => (await db.collection('ledger_home_events').where('homeId', '==', OWNER).get()).docs.map((d) => Object.assign({ id: d.id }, d.data()));
   await db.collection('ledger_home_members').doc(OWNER).set({ homeId: OWNER, role: 'admin', status: 'active' });
+  // other suites leave owners behind in the same emulator (the Deploy Firebase run, 2026-12-29): Home follows whoever connected
+  await db.collection('ledger_users').doc('another-owner').set({ role: 'owner' });
+  await db.collection('ledger_home_members').doc('another-owner').set({ homeId: 'another-home', role: 'admin', status: 'active' });
   await db.collection('ledger_home_events').doc('mine1').set({ homeId: OWNER, title: 'Netball kit', date: '2026-06-12', source: 'home', createdByUid: PARTNER });
   await cal.sync();
   check(!(await homeEvs()).some((e) => e.source === 'calendar'), 'Home: nothing is shared until he chooses a calendar');
