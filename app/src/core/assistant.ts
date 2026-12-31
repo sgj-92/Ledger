@@ -191,7 +191,7 @@ export function changeView(c: Change, look: Look): View {
     arr(c.items).forEach((t) => lines.push('• ' + s(t)));
   } else if (/^record_/.test(c.kind)) {
     return recordView(c, day, name);
-  } else if (/^(home_meals|home_meal_people|home_meal_cooks|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)) {
+  } else if (/^(home_hours|home_meals|home_meal_people|home_meal_cooks|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)) {
     return homeMoreView(c, day);
   } else if (/^(session_create|session_update|session_delete|steps_set|food_add|goal_value|day_note|intention|comms_log|person_spoke|life_context|goal_create|goal_update|outcome_add|outcome_result|review_draft|conv_state)$/.test(c.kind)) {
     return ledgerView(c, day, look);
@@ -263,6 +263,17 @@ function homeMoreView(c: Change, day: (d: unknown) => string): View {
     });
     if (c.notifies) lines.push('They’ll be told that morning');
     return { verb: 'Cooking', title: 'Week of ' + day(c.week), lines, danger: false };
+  }
+  if (c.kind === 'home_hours') {
+    const hm = (x: unknown) => { const o = obj(x); return o.start ? s(o.start) + '–' + s(o.end) : 'off'; };
+    const wk = obj(c.weekly), was = obj(obj(c.before).weekly);
+    if (c.weekly) Object.keys(DN).forEach((d) => { if (hm(wk[d]) !== hm(was[d])) lines.push('Usually ' + DN[d] + ': ' + hm(wk[d])); });
+    const ds = obj(c.days);
+    Object.keys(ds).sort().forEach((d) => {
+      const x = ds[d] == null ? null : obj(ds[d]);
+      lines.push(day(d) + ': ' + (!x ? 'back to usual' : x.off ? 'off' : s(x.start) + '–' + s(x.end)) + (x && x.note ? ' (' + s(x.note) + ')' : ''));
+    });
+    return { verb: 'Hours', title: s(c.name), lines, danger: false };
   }
   if (c.kind === 'home_meal_people') {
     return { verb: 'Meals for', title: arr<Rec>(c.people).map((p) => s(p.name)).join(', '), lines: ['Was: ' + arr<Rec>(c.before).map((p) => s(p.name)).join(', ')], danger: false };

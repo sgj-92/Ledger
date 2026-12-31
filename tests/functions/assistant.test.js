@@ -236,6 +236,44 @@ const lastResults = (params) => params.messages[params.messages.length - 1].cont
   ]);
   out = await createAssistant({ db, client }).handle({ uid: 'hadmin', message: 'Add oat milk to the shopping', today: TODAY });
   check(out.status === 200 && out.body.proposal.changes.map((c) => c.kind + ':' + c.requestId).join() === 'checklist_add:Lshop', 'one change: items on Food shopping', out.body.proposal && out.body.proposal.changes);
+  // ---- (2026-12-31) Magda's hours: Claude reads them, and changes the usual week or a period ----
+  await db.doc('ledger_home_hours/hhome_magdaH').set({ homeId: 'hhome', uid: 'magdaH', weekly: { mon: { start: '08:00', end: '17:30' }, tue: { start: '08:00', end: '17:30' }, wed: { start: '08:00', end: '17:30' },
+    thu: { start: '08:00', end: '17:30' }, fri: { start: '08:00', end: '15:00' }, sat: null, sun: null }, days: { '2026-10-20': { off: true, note: 'Old' }, '2026-11-06': { off: true, note: 'Dentist' } },
+    createdAt: 'x', updatedByUid: 'hadmin', updatedAt: 'x' });
+  client = fakeClient([
+    (params) => {
+      check(/Working hours/.test(params.system[0].text) && params.tools.some((t) => t.name === 'propose_hours') && params.tools.every((t) => t.strict === true),
+        'hours: her prompt explains working hours, and propose_hours is offered, still strict');
+      return turn('tool_use', use('home_people', {}));
+    },
+    (params) => {
+      const r = lastResults(params), people = JSON.parse(r[0].content.split('\n').slice(1).join('\n')).people, mg = people.find((p) => p.id === 'magdaH');
+      check(mg.hours && mg.hours.usual.mon === '08:00–17:30' && mg.hours.usual.sat === 'off' && mg.hours.changes['2026-11-06'] === 'off (Dentist)' && !mg.hours.changes['2026-10-20'] && !people.find((p) => p.id === 'hadmin').hours,
+        'hours: home_people shows her usual week and the changes ahead, not past ones', mg && mg.hours);
+      return turn('tool_use',
+        use('propose_hours', { person_id: 'magdaH', usual: [{ day: 'mon', off: false, start: '09:00', end: '17:30' }, { day: 'tue', off: false, start: '08:00', end: '17:30' }],
+          changes: [{ from: '2026-11-02', to: '2026-11-04', change: 'off', start: '', end: '', note: 'Half term' }, { from: '2026-11-06', to: '2026-11-06', change: 'usual', start: '', end: '', note: '' },
+                    { from: '2026-11-09', to: '2026-11-09', change: 'times', start: '10:00', end: '14:00', note: '' }] }),
+        use('propose_hours', { person_id: 'magdaH', usual: [], changes: [] }),
+        use('propose_hours', { person_id: 'magdaH', usual: [], changes: [{ from: '2026-10-20', to: '2026-10-20', change: 'off', start: '', end: '', note: '' }] }),
+        use('propose_hours', { person_id: 'nobody', usual: [], changes: [] }));
+    },
+    (params) => {
+      const r = lastResults(params);
+      check(!r[0].is_error, 'hours: a new usual Monday, half term off, the dentist change taken away, other times one day', r[0].content);
+      check(r[1].is_error && /already in this proposal/.test(r[1].content) && r[2].is_error && r[3].is_error && /Nobody at this Home/.test(r[3].content), 'hours: refused twice over, a day gone by, and someone not at Home', r.map((x) => x.content));
+      return turn('tool_use', use('present_proposal', { summary: 'Magda\'s hours' }));
+    }
+  ]);
+  out = await createAssistant({ db, client }).handle({ uid: 'hadmin', message: 'Magda is off for half term, Mon to Wed, and starts at 9 on Mondays', today: TODAY });
+  const hh = out.body.proposal && out.body.proposal.changes[0];
+  check(out.status === 200 && hh && hh.kind === 'home_hours' && hh.uid === 'magdaH' && hh.name === 'Magda' && hh.weekly.mon.start === '09:00' && hh.weekly.tue.start === '08:00' && hh.weekly.fri.end === '15:00' && hh.weekly.sat === null,
+    'hours: the proposal carries the whole new usual week', hh);
+  check(hh && hh.days['2026-11-02'].off === true && hh.days['2026-11-02'].note === 'Half term' && hh.days['2026-11-04'].off && hh.days['2026-11-06'] === null && hh.days['2026-11-09'].start === '10:00' && Object.keys(hh.days).length === 5,
+    'hours: …and each day changed (null puts the usual back)', hh && hh.days);
+  check(hh && hh.before.exists && hh.before.weekly.mon.start === '08:00' && hh.before.days['2026-11-06'].note === 'Dentist' && hh.before.days['2026-11-02'] === null && out.body.proposal.changes[0].auto !== false,
+    'hours: …with what was there before, for Undo; applied straight away', hh && hh.before);
+  check((await get('ledger_home_hours/hhome_magdaH')).weekly.mon.start === '08:00', 'hours: nothing changed yet: the app applies it as her');
   await db.doc('ledger_assistant_usage/hadmin_2026-10-29').set({ ownerUid: 'hadmin', date: '2026-10-29', count: 50 });
   client = fakeClient([]);
   out = await createAssistant({ db, client }).handle({ uid: 'hadmin', message: 'one more', today: '2026-10-29' });

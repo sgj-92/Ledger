@@ -6135,6 +6135,299 @@
     .hd-people:not(.one) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
     .hd-meals { align-self: start; }
   }
+  /* the nanny's hours (sky) and the life goals (rose), 2026-12-31 */
+  .hd-hours { --hd-bg: #141f2c; --hd-tile: rgba(190,215,255,0.06); --hd-tile-2: rgba(190,215,255,0.11); --hd-acc: #8fb8e8; --hd-line: rgba(143,184,232,0.16); }
+  .hd-goals { --hd-bg: #26171d; --hd-tile: rgba(255,200,215,0.06); --hd-tile-2: rgba(255,200,215,0.11); --hd-acc: #e9a3b8; --hd-line: rgba(233,163,184,0.16); }
+  html[data-theme="light"] .hd-hours { --hd-bg: #e0ebf8; --hd-tile: rgba(255,255,255,0.62); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #2c5c92; --hd-line: rgba(44,92,146,0.14); }
+  html[data-theme="light"] .hd-goals { --hd-bg: #f8e4ea; --hd-tile: rgba(255,255,255,0.62); --hd-tile-2: rgba(255,255,255,0.9); --hd-acc: #9a3a5a; --hd-line: rgba(154,58,90,0.14); }
+  .hd-row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  /* an admin's way to the kitchen screen's view, above the boxes on a wide screen */
+  .hd-bar { display: none; }
+  @media (min-width: 768px) {
+    .hd-bar { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  }
+  .hd-kxbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 12px; border-radius: 100px;
+    border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-2); font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer; }
+  .hd-kxbtn svg { width: 16px; height: 16px; display: block; color: var(--gold); }
+  .hd-kxbtn:hover { color: var(--text); border-color: var(--line-3, var(--line-2)); }
+  /* the life goals: each person, then their goals */
+  .hd-gpeople { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .hd-gperson { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .hd-gperson-h { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 2px; }
+  .hd-gperson-h .hd-av { width: 32px; height: 32px; font-size: 15px; }
+  .hd-gperson-n { min-width: 0; font-family: var(--serif); font-size: 18px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-goal { display: flex; flex-direction: column; align-items: stretch; gap: 7px; width: 100%; min-height: 48px; padding: 11px 13px 12px;
+    border-radius: 14px; border: none; background: var(--hd-tile-2); color: var(--text); text-align: left; font-family: var(--sans); cursor: pointer; transition: transform 0.12s ease; }
+  .hd-goal:active { transform: scale(0.985); }
+  .hd-goal-top { display: flex; align-items: baseline; gap: 10px; }
+  .hd-goal-t { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+  .hd-goal-n { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--hd-acc, var(--gold)); font-variant-numeric: tabular-nums; }
+  .hd-goal-bar { display: block; height: 4px; border-radius: 4px; background: var(--hd-line, var(--line)); overflow: hidden; }
+  .hd-goal-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--hd-acc, var(--gold)); transition: width 0.3s ease; }
+  .hd-goal-now { font-size: 13px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+  .hd-goal-now-l { font-weight: 600; color: var(--hd-acc); }
+  .hd-achieved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 2px 0; }
+  .hd-achieved-l { font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); margin-right: 2px; }
+  .hd-achieved-g { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 0 12px 0 9px; border-radius: 100px; border: 1px solid var(--hd-line);
+    background: none; color: var(--text-2); font-family: var(--sans); font-size: 13px; cursor: pointer; }
+  .hd-achieved-ic { width: 14px; height: 14px; display: flex; color: var(--hd-acc); flex-shrink: 0; }
+  .hd-achieved-ic svg { width: 100%; height: 100%; }
+  .hd-achieved-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the hours: today, large; the week as a strip, changed days marked */
+  .hd-hrs { display: flex; flex-direction: column; gap: 14px; }
+  .hd-hrs + .hd-hrs { padding-top: 14px; border-top: 1px solid var(--hd-line); }
+  .hd-hrs-today { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--hd-tile-2); }
+  .hd-hrs-l { font-size: 14px; color: var(--text-2); }
+  .hd-hrs-today.off .hd-hrs-l { font-family: var(--serif); font-size: 21px; color: var(--text); }
+  .hd-hrs-v { font-family: var(--serif); font-size: 26px; line-height: 1.15; color: var(--text); font-variant-numeric: tabular-nums; }
+  .hd-hrs-note { flex-basis: 100%; font-size: 13px; color: var(--hd-acc); }
+  .hd-hrs-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .hd-hrs-day { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px 9px; border-radius: 11px;
+    background: var(--hd-tile); font-variant-numeric: tabular-nums; text-align: center; }
+  .hd-hrs-dn { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
+  .hd-hrs-a, .hd-hrs-b { font-size: 12.5px; line-height: 1.25; color: var(--text); }
+  .hd-hrs-day.off .hd-hrs-a { color: var(--text-3); }
+  .hd-hrs-day.today { background: var(--hd-tile-2); box-shadow: inset 0 0 0 1.5px var(--hd-acc); }
+  .hd-hrs-day.today .hd-hrs-dn { color: var(--hd-acc); }
+  .hd-hrs-day.past { opacity: 0.5; }
+  .hd-hrs-day .hd-hrs-dot { position: absolute; top: 6px; right: 6px; }
+  .hd-hrs-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--hd-acc); flex-shrink: 0; }
+  .hd-hrs-chg { display: flex; align-items: center; gap: 8px; margin: 6px 2px 0; font-size: 13px; color: var(--text-2); }
+  .hd-hrs-next { display: none; }
+  .hd-hrs-wk .hd-mini-l { margin-bottom: 6px; }
+  @container (min-width: 640px) {
+    .hd-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .hd-row2.one { grid-template-columns: minmax(0, 1fr); }
+    .hd-gpeople { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  }
+  @container (min-width: 1000px) {
+    .hd-row2 { grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); grid-template-areas: "goals hours"; }
+    .hd-row2 .hd-goals { grid-area: goals; } .hd-row2 .hd-hours { grid-area: hours; }
+    .hd-row2.one { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .hd-row2.one .hd-goals, .hd-row2.one .hd-hours { grid-area: auto; }
+    .hd-hrs-next { display: block; }
+  }
+  /* a goal, opened */
+  .hg-body { display: flex; flex-direction: column; }
+  .hg-why { margin: 0 0 var(--sp-3); font-family: var(--serif); font-size: 17px; line-height: 1.45; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .hg-by { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--sp-3); font-size: 14px; color: var(--text-2); }
+  .hg-achieved { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 0 0 var(--sp-3); padding: 6px 12px; border-radius: 100px;
+    background: rgba(var(--gold-rgb), 0.12); color: var(--gold); font-size: 13px; font-weight: 600; }
+  .hg-achieved svg { width: 14px; height: 14px; display: block; }
+  .hg-prog { display: flex; align-items: center; gap: 12px; margin: 0 0 var(--sp-2); }
+  .hg-prog .hd-goal-bar { flex: 1; height: 6px; }
+  .hg-prog-t { flex-shrink: 0; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .hg-group { margin: var(--sp-4) 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+  .hg-steps { display: flex; flex-direction: column; gap: 4px; }
+  .hg-step { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); }
+  .hg-step .commitment-status-dot { width: 22px; height: 22px; flex-shrink: 0; }
+  .hg-step-t { flex: 1; min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+  .hg-step.done .hg-step-t { color: var(--text-3); text-decoration: line-through; }
+  .hg-acts { margin-top: var(--sp-5); }
+  .hg-form-l { margin-top: var(--sp-3); }
+  .hg-form-note { margin: 0 0 10px; }
+  .hg-edit-steps { display: flex; flex-direction: column; gap: 8px; }
+  .hg-edit-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 8px; border-radius: 14px; background: var(--surface-2); }
+  .hg-edit-t, .hg-edit-p { min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-family: var(--sans); font-size: 15px; }
+  .hg-edit-t { grid-column: 1 / -1; }
+  .hg-edit-acts { display: flex; gap: 4px; }
+  .hg-edit-b { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font-size: 17px; cursor: pointer; }
+  .hg-edit-b:disabled { opacity: 0.35; cursor: default; }
+  .hg-edit-b.rm { color: var(--danger); }
+  .hg-add-step { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 10px 0 var(--sp-2); padding: 10px 2px; }
+  .hg-add-step svg { width: 15px; height: 15px; display: block; }
+  .hg-add-step[hidden] { display: none; }
+  /* the hours, changed */
+  .hh-who { margin: 0 0 var(--sp-3); }
+  .hh-claude { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 6px 0 14px; margin: 0 0 var(--sp-2); border-radius: 14px;
+    background: rgba(var(--gold-rgb), 0.08); border: 1px solid rgba(var(--gold-rgb), 0.22); }
+  .hh-claude:focus-within { border-color: rgba(var(--gold-rgb), 0.55); }
+  .hh-claude-ic { width: 18px; height: 18px; display: flex; color: var(--gold); flex-shrink: 0; }
+  .hh-claude-ic svg { width: 100%; height: 100%; }
+  .hh-claude input { flex: 1; min-width: 0; height: 48px; border: none; background: none; color: var(--text); font-family: var(--sans); font-size: 15px; padding: 0; }
+  .hh-claude input:focus { outline: none; }
+  .hh-claude-go { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--gold); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+  .hh-claude-go svg { width: 16px; height: 16px; display: block; }
+  .hh-week { display: flex; flex-direction: column; gap: 6px; }
+  .hh-day { display: grid; grid-template-columns: 76px minmax(0, 1fr) 14px minmax(0, 1fr); align-items: center; gap: 8px; }
+  .hh-day-sw { height: 44px; border-radius: 100px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-3); font-family: var(--sans);
+    font-size: 14px; font-weight: 600; cursor: pointer; }
+  .hh-day.on .hh-day-sw { background: rgba(var(--gold-rgb), 0.14); border-color: rgba(var(--gold-rgb), 0.5); color: var(--gold); }
+  .hh-t { min-width: 0; height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-family: var(--sans); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .hh-dash { text-align: center; color: var(--text-3); }
+  .hh-off { display: none; grid-column: 2 / -1; font-size: 14px; color: var(--text-3); }
+  .hh-day:not(.on) .hh-t, .hh-day:not(.on) .hh-dash { display: none; }
+  .hh-day:not(.on) .hh-off { display: block; }
+  .hh-save { margin-top: var(--sp-3); }
+  .hh-chg-l { margin-top: var(--sp-5); }
+  .hh-upcoming { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--sp-3); }
+  .hh-none { margin: 0 0 4px; }
+  .hh-run { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 14px; border-radius: 12px; background: var(--surface-2); }
+  .hh-run-t { flex: 1; min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+  .hh-run-x { width: 40px; height: 40px; border-radius: 50%; border: none; background: none; color: var(--text-3); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .hh-run-x svg { width: 14px; height: 14px; display: block; }
+  .hh-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); }
+  .hh-form .field { margin-bottom: 0; }
+  .hh-form [hidden] { display: none; }
+
+  /* ---- the kitchen screen (2026-12-31): a calm wall display, read across the room ---- */
+  .kx {
+    position: fixed; inset: 0; z-index: 1500; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    background: var(--bg); color: var(--text);
+    padding: calc(18px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+  body.kx-on { overflow: hidden; }
+  body.kx-on .pin-toast { z-index: 1750; bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .kx-backdrop { z-index: 1700; }
+  .kx-band { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-height: 84px; margin: 0 0 16px; padding: 0 4px; }
+  .kx-when { flex: 1; min-width: 0; display: flex; align-items: center; gap: 22px; }
+  .kx-clock { font-family: var(--serif); font-size: 64px; line-height: 1; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
+  .kx-date-wrap { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .kx-date { font-family: var(--serif); font-size: 24px; line-height: 1.15; color: var(--text); }
+  .kx-home { font-size: 11.5px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); }
+  .kx-close { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border-radius: 100px; border: 1px solid var(--line-2);
+    background: var(--surface-2); color: var(--text); font-family: var(--sans); font-size: 15px; font-weight: 500; cursor: pointer; flex-shrink: 0; }
+  .kx-close svg { width: 16px; height: 16px; display: block; }
+  /* who's at the screen, and asking someone */
+  .kx-as, .kx-ask { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; border-radius: 100px; cursor: pointer; flex-shrink: 0;
+    font-family: var(--sans); font-size: 16px; font-weight: 500; }
+  .kx-as { padding: 0 20px 0 8px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); }
+  .kx-as[hidden] { display: none; }
+  .kx-as .hd-av { width: 40px; height: 40px; font-size: 18px; }
+  .kx-as-c { color: var(--gold); font-size: 14px; }
+  .kx-as-c::before { content: '·'; margin-right: 10px; color: var(--text-3); }
+  .kx-ask { padding: 0 24px 0 18px; border: 0; background: var(--gold); color: var(--ink); font-weight: 600; }
+  .kx-ask svg { width: 18px; height: 18px; display: block; }
+  .kx-who { position: fixed; inset: 0; z-index: 1720; display: flex; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(8, 10, 14, 0.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: kxFade 0.18s ease-out; }
+  .kx-who-card { width: min(720px, 100%); max-height: 100%; overflow: auto; padding: 30px 28px 22px; border-radius: 28px; background: var(--surface); border: 1px solid var(--line-2);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); text-align: center; }
+  .kx-who-t { margin: 0; font-family: var(--serif); font-size: 34px; line-height: 1.1; color: var(--text); }
+  .kx-who-s { margin: 8px 0 24px; font-size: 16px; color: var(--text-3); }
+  .kx-who-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .kx-who-p { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 132px; min-height: 132px; padding: 18px 10px 14px; border-radius: 22px;
+    border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font-family: var(--sans); cursor: pointer; }
+  .kx-who-p.sel { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+  .kx-who-p .hd-av { width: 64px; height: 64px; font-size: 28px; }
+  .kx-who-n { font-size: 18px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kx-who-acts { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 22px; }
+  .kx-who-acts button { min-height: 48px; padding: 0 18px; font-size: 16px; }
+  @keyframes kxFade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .kx-who { animation: none; } }
+  .kx-pick { flex-wrap: wrap; margin-bottom: 14px; }
+  .kx-backdrop .cu-seg-btn { min-height: 48px; font-size: 16px; }
+  .kx-backdrop .seg-toggle { margin: 4px 0 14px; }
+  .kx-backdrop .seg-toggle button { min-height: 48px; font-size: 15px; }
+  .kx-backdrop .set-card { margin-bottom: 10px; }
+  .kx-backdrop .set-note { margin: 0 0 14px; }
+  .kr-last { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+  .kr-last-l { font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+  .kr-last-t { font-size: 15px; color: var(--text); }
+  /* one column on a phone; columns when there's room */
+  .kx-grid { margin: 0; display: flex; flex-direction: column; gap: 14px; container-type: normal; }
+  .kx-col { display: contents; }
+  .kx-c1 > .hd-cal { order: 1; } .kx-c2 > .hd-today { order: 2; } .kx-c3 > .hd-lists { order: 3; }
+  .kx-c1 > .hd-meals { order: 4; } .kx-c2 > .hd-hours { order: 5; } .kx-c3 > .hd-goals { order: 6; }
+  .kx .hd-box { container-type: inline-size; padding: 18px 18px 20px; border-radius: 24px; }
+  /* larger type and bigger targets throughout */
+  .kx .hd-head { min-height: 40px; margin-bottom: 12px; }
+  .kx .hd-ic { width: 20px; height: 20px; }
+  .kx .hd-t { font-size: 13px; }
+  .kx .hd-sub { font-size: 14px; }
+  .kx .hd-item { min-height: 54px; padding: 0 14px; gap: 14px; border-radius: 14px; }
+  .kx .hd-item .commitment-status-dot { width: 28px; height: 28px; }
+  .kx .hd-item-t { font-size: 17px; }
+  .kx .hd-person, .kx .hd-list { padding: 10px 12px 12px; border-radius: 18px; }
+  .kx .hd-person-top, .kx .hd-list-top { cursor: default; }
+  .kx .hd-person-n, .kx .hd-list-n { font-size: 22px; }
+  .kx .hd-av { width: 40px; height: 40px; font-size: 19px; }
+  .kx .hd-person-p { font-size: 13.5px; padding: 5px 12px; }
+  .kx .hd-badge { min-width: 30px; height: 30px; font-size: 14px; }
+  .kx .hd-add { min-height: 54px; border-radius: 14px; padding-left: 16px; }
+  .kx .hd-add-in { height: 52px; font-size: 17px; }
+  .kx .hd-add-go { width: 46px; height: 46px; }
+  .kx .hd-add-go svg { width: 19px; height: 19px; }
+  .kx .hd-tile { min-height: 52px; padding: 10px 13px; cursor: default; }
+  .kx .hd-tile-t { font-size: 15.5px; }
+  .kx .hd-tile-m { font-size: 13.5px; }
+  .kx .hd-ag-w { font-size: 20px; }
+  .kx .hd-ag-d, .kx .hd-quiet, .kx .hd-dinner { font-size: 14px; }
+  .kx .hd-day-c { font-size: 13px; }
+  .kx .hd-meal { min-height: 52px; cursor: default; }
+  .kx .hd-meal-l { font-size: 13.5px; }
+  .kx .hd-meal-v { font-size: 16.5px; }
+  .kx .hd-meal-c { font-size: 13.5px; }
+  .kx .hd-dinner-day { cursor: default; min-height: 72px; }
+  .kx .hd-dd-w { font-size: 12px; }
+  .kx .hd-dd-v { font-size: 14.5px; }
+  .kx .hd-goal { min-height: 56px; padding: 13px 15px 14px; }
+  .kx .hd-goal-t { font-size: 17px; }
+  .kx .hd-goal-now { font-size: 15px; }
+  .kx .hd-goal-n { font-size: 13.5px; }
+  .kx .hd-gperson-n { font-size: 21px; }
+  .kx .hd-achieved-g { min-height: 44px; font-size: 14.5px; }
+  .kx .hd-hrs-l { font-size: 16px; }
+  .kx .hd-hrs-today.off .hd-hrs-l { font-size: 26px; }
+  .kx .hd-hrs-v { font-size: 34px; }
+  .kx .hd-hrs-a, .kx .hd-hrs-b { font-size: 14.5px; }
+  .kx .hd-hrs-dn { font-size: 11.5px; }
+  .kx .hd-hrs-chg { font-size: 14.5px; }
+  /* a narrow hours box (the wall's middle column): the week's times still fit their days */
+  @container (max-width: 440px) {
+    .kx .hd-hrs-strip { gap: 3px; }
+    .kx .hd-hrs-day { padding: 8px 0 9px; }
+    .kx .hd-hrs-a, .kx .hd-hrs-b { font-size: 13px; letter-spacing: -0.01em; }
+    .kx .hd-hrs-dn { font-size: 10.5px; letter-spacing: 0.02em; }
+  }
+  @container (max-width: 330px) {
+    .kx .hd-hrs-strip { gap: 2px; }
+    .kx .hd-hrs-a, .kx .hd-hrs-b { font-size: 11.5px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kx .hd-hrs-dn { font-size: 9.5px; letter-spacing: 0; }
+  }
+  /* a phone-sized screen: the clock and date get their own row, the buttons the next */
+  @media (max-width: 699px) {
+    .kx-when { flex: 1 1 100%; }
+    .kx-ask { flex: 1 1 auto; justify-content: center; }
+  }
+  .kx .hd-more-n { font-size: 14px; }
+  .kx .hd-empty-t { font-size: 17px; }
+  .kx .hd-empty-s { font-size: 14.5px; }
+  .kx .hd-next { display: none; }
+  .kx-foot { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 4px; font-size: 12.5px; color: var(--text-3); }
+  .kx-out { color: var(--text-3); font-size: 12.5px; padding: 10px 6px; }
+  /* overnight: a near-black screen and a quiet clock */
+  .kx-dim { position: fixed; inset: 0; z-index: 1650; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: #050403; cursor: pointer; animation: kx-fade 0.8s ease; }
+  .kx-dim[hidden] { display: none; }
+  .kx-dim-clock { font-family: var(--serif); font-size: 128px; line-height: 1; color: rgba(236,228,214,0.2); font-variant-numeric: tabular-nums; }
+  .kx-dim-hint { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(236,228,214,0.12); }
+  @keyframes kx-fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .kx-dim { animation: none; } }
+  @media (min-width: 700px) {
+    .kx { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+    .kx-clock { font-size: 84px; }
+    .kx-date { font-size: 30px; }
+    .kx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+    .kx-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .kx-c1 { grid-column: 1 / -1; }
+    .kx-grid.no-c2 .kx-c3, .kx-grid.no-c3 .kx-c2 { grid-column: 1 / -1; }
+    .kx .hd-hrs-next { display: block; }
+  }
+  /* the calendar box decides for itself: a week of days when it's wide, else the agenda */
+  @container (min-width: 700px) {
+    .kx .hd-week { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(150px, auto); }
+    .kx .hd-dn, .kx .hd-dd { font-size: 20px; }
+  }
+  @media (min-width: 1100px) {
+    .kx-band { min-height: 100px; margin-bottom: 18px; }
+    .kx-clock { font-size: 104px; }
+    .kx-date { font-size: 34px; }
+    .kx-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+    .kx-c1 { grid-column: auto; }
+    .kx-grid.no-c2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+    .kx-grid.no-c3 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+    .kx-grid.no-c2 .kx-c3, .kx-grid.no-c3 .kx-c2 { grid-column: auto; }
+  }
   /* the rest of Home keeps its reading width under the dashboard */
   @media (min-width: 1024px) { #view-home .hs.with-dash { max-width: 1320px; } }
   @media (min-width: 1200px) { #view-home .hs.with-dash > :not(.hd) { max-width: 760px; } }
@@ -8241,7 +8534,7 @@
   var authUser = null, authRole = null, authProfile = null;
   var ownerDataStarted = false;
   var authLinkPending = false;
-  var ROLE_VALUES = ['owner', 'partner', 'household'];
+  var ROLE_VALUES = ['owner', 'partner', 'household', 'kitchen'];
 
   function authGateEl(){ return document.getElementById('authGate'); }
   function appRegions(){
@@ -8353,6 +8646,8 @@
     if (role === 'partner'){ startPartner(); return; }
     // someone who helps at home: their Home, and nothing of Ledger
     if (role === 'household'){ startHousehold(); return; }
+    // the kitchen screen (2026-12-31): Home's wall display, and nothing else
+    if (role === 'kitchen'){ startKitchen(); return; }
     if (pp.started){ location.reload(); return; }
     lockApp();
     renderGate(r.offline ? 'offline' : 'noaccess');
@@ -8575,6 +8870,12 @@
             '<p class="auth-sub">You’re signed in as <strong data-role="auth-email"></strong>. You’ll see Home here once you’re added. Send this Account ID if you’re asked for it.</p>' +
             '<div class="auth-id"><span class="auth-label">Account ID</span><code data-role="auth-uid"></code>' +
               '<button type="button" class="btn-link" id="authCopyUid">Copy</button></div>') +
+        '<button type="button" class="btn-link auth-alt" id="authSignOut">Sign out</button>';
+    } else if (state === 'kitchen'){
+      html += '<h1 class="auth-title">This screen isn’t set up yet</h1>' +
+        '<p class="auth-sub">Ask Shaun to add it in Settings → Home.</p>' +
+        '<div class="auth-id"><span class="auth-label">Account ID</span><code data-role="auth-uid"></code>' +
+          '<button type="button" class="btn-link" id="authCopyUid">Copy</button></div>' +
         '<button type="button" class="btn-link auth-alt" id="authSignOut">Sign out</button>';
     } else if (state === 'noaccess'){
       html += '<h1 class="auth-title">This account isn’t set up for Ledger</h1>' +
@@ -12746,7 +13047,7 @@
       (c.items || []).forEach(function(t){ lines.push('\u2022 ' + t); });
     } else if (/^record_/.test(c.kind)){
       return acRecordView(c, day);
-    } else if (/^(home_meals|home_meal_people|home_meal_cooks|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)){
+    } else if (/^(home_meals|home_meal_people|home_meal_cooks|home_hours|checklist_edit|home_request_done|home_request_remove|recurring_status|recurring_end)$/.test(c.kind)){
       return acHomeMoreView(c, day);
     } else if (/^(session_create|session_update|session_delete|steps_set|food_add|goal_value|day_note|intention|comms_log|person_spoke|life_context|goal_create|goal_update|outcome_add|outcome_result|review_draft|conv_state)$/.test(c.kind)){
       return acLedgerView(c, day);
@@ -12807,6 +13108,27 @@
         lines.push(DN[x.day] + ' ' + SL[x.slot].toLowerCase() + ': ' + who);
       });
       return { verb: 'Cooking', title: 'Week of ' + day(c.week), lines: lines.concat(c.notifies ? ['They\u2019ll be told that morning'] : []), danger: false };
+    }
+    if (c.kind === 'home_hours'){
+      // "Magda: off Fri 8 Jan (Holiday)", "Magda's usual week: Mon–Fri 8:00–17:30"
+      var who = c.name || homeNameOf(c.uid);
+      if (c.weekly){
+        var runs = [];
+        HOURS_DAYS.forEach(function(k){
+          if (!(k in c.weekly)) return;
+          var v = c.weekly[k], txt = v && v.start ? hoursSpan(v) : 'off', last = runs[runs.length - 1];
+          if (last && last.txt === txt && HOURS_DAYS.indexOf(last.to) === HOURS_DAYS.indexOf(k) - 1) last.to = k; else runs.push({ from: k, to: k, txt: txt });
+        });
+        lines.push(who + '’s usual week: ' + runs.map(function(r){ return HOURS_DAY_NAME[r.from] + (r.to !== r.from ? '–' + HOURS_DAY_NAME[r.to] : '') + ' ' + r.txt; }).join(', '));
+      }
+      var dl = Object.keys(c.days || {}).sort().map(function(d){ var x = c.days[d]; return { d: d, x: x ? (x.off ? { off: true, note: x.note || '' } : { start: x.start, end: x.end, note: x.note || '' }) : null }; });
+      hoursRuns(dl.filter(function(o){ return o.x; })).forEach(function(r){
+        var when = r.from === r.to ? hdDayShort(r.from) + ' ' + hdDay(r.from).toLocaleDateString('en-GB', { month: 'short' }) : hdRange(r.from, r.to);
+        lines.push(who + ': ' + (r.x.off ? 'off ' + when : hoursSpan(r.x) + ' ' + when) + (r.x.note ? ' (' + r.x.note + ')' : ''));
+      });
+      var cleared = dl.filter(function(o){ return !o.x; });
+      if (cleared.length) lines.push(who + ': back to the usual hours ' + cleared.map(function(o){ return hdDayShort(o.d); }).join(', '));
+      return { verb: 'Hours', title: who, lines: lines, danger: false };
     }
     if (c.kind === 'home_meal_people') return { verb: 'Meals for', title: (c.people || []).map(function(p){ return p.name; }).join(', '), lines: ['Was: ' + (c.before || []).map(function(p){ return p.name; }).join(', ')], danger: false };
     if (c.kind === 'checklist_edit'){
@@ -13626,6 +13948,17 @@
       mealsWrite(c.week, c.people && !mealsDoc(c.week) ? { days: cd, people: c.people } : { days: cd });
       return { ok: true, undo: { kind: 'meals_cooks', week: c.week, sets: cundo } };
     }
+    if (c.kind === 'home_hours'){
+      if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi change the hours' };
+      var hm = homeMember(c.uid);
+      if (!hm || hm.status !== 'active') return { ok: false, why: 'they\u2019re no longer at Home' };
+      // what was there, read from the live record (the proposal's own "before" if it's not here yet)
+      var hc = hoursDoc(c.uid), hb = c.before || {}, hbefore = { exists: hc ? true : !!hb.exists, weekly: null, days: {} };
+      if (c.weekly) hbefore.weekly = hc ? Object.assign({}, hc.weekly || {}) : (hb.weekly || null);
+      Object.keys(c.days || {}).forEach(function(d){ hbefore.days[d] = hc ? ((hc.days || {})[d] || null) : ((hb.days || {})[d] || null); });
+      hoursWrite(c.uid, c.weekly || null, c.days || {}).catch(fail('change the hours'));
+      return { ok: true, undo: { kind: 'home_hours', uid: c.uid, weekly: !!c.weekly, before: hbefore } };
+    }
     if (c.kind === 'home_meal_people'){
       if (!homeIsAdmin()) return { ok: false, why: 'only Shaun and Abi plan the meals' };
       (c.weeks || []).forEach(function(ws, i){ if (!i || mealsDoc(ws)) mealsWrite(ws, { people: c.people }); });
@@ -13708,6 +14041,14 @@
         mealsWrite(u.week, { days: ucd });
       } else if (u.kind === 'meals_people'){
         u.weeks.forEach(function(ws){ if (mealsDoc(ws)) mealsWrite(ws, { people: u.people }); });
+      } else if (u.kind === 'home_hours'){
+        // a record the change made is taken away; otherwise the week and each date go back
+        if (!u.before.exists) dbRef.collection(HOME_HOURS).doc(homeId() + '_' + u.uid).delete().catch(function(e){ console.warn('undo hours', e && e.code); });
+        else {
+          var hw = null;
+          if (u.weekly){ hw = {}; HOURS_DAYS.forEach(function(k){ hw[k] = (u.before.weekly || {})[k] || null; }); }
+          hoursWrite(u.uid, hw, u.before.days || {}).catch(function(e){ console.warn('undo hours', e && e.code); });
+        }
       } else if (u.kind === 'list_back'){
         var lb = dbRef.batch(), lnow = new Date().toISOString(), lme = homeMe();
         u.items.forEach(function(x){
@@ -19336,7 +19677,8 @@
       var r = it.r, row = wrap.querySelector('[data-hb-row="' + i + '"]');
       var from = homeNameOf(it.kind === 'update' ? r.latestCommentByUid : r.requesterUid);
       row.querySelector('.ib-kicker').textContent = (it.kind === 'update' ? 'Update from ' : 'From ') + from +
-        (it.kind === 'new' && r.createdByUid && r.createdByUid !== r.requesterUid ? ' · added by ' + (r.createdByUid === homeMe() ? 'you' : homeNameOf(r.createdByUid)) : '');
+        (it.kind === 'new' && r.createdByUid && homeIsScreen(r.createdByUid) ? ' · on the kitchen screen'
+          : (it.kind === 'new' && r.createdByUid && r.createdByUid !== r.requesterUid ? ' · added by ' + (r.createdByUid === homeMe() ? 'you' : homeNameOf(r.createdByUid)) : ''));
       row.querySelector('.ib-title').textContent = r.text;
       var q = row.querySelector('.ib-quote'); if (q) q.textContent = '“' + r.latestCommentText + '”';
       var nt = row.querySelector('.ib-note'); if (nt) nt.textContent = '“' + r.note + '”';
@@ -19587,9 +19929,20 @@
   function homeMe(){ return authUser ? authUser.uid : null; }
   function homeMember(uid){ return home.members.find(function(m){ return m.uid === uid; }) || null; }
   function homeActiveMembers(){ return home.members.filter(function(m){ return m.status === 'active'; }); }
-  function homeNameOf(uid){ var m = homeMember(uid); return (m && m.displayName) || 'Someone'; }
+  function homeNameOf(uid){ var m = homeMember(uid); if (m && m.displayName) return m.displayName; return homeIsScreen(uid) ? 'the kitchen screen' : 'Someone'; }
+  // a uid that isn't a person at Home: a kitchen screen (2026-12-31) — its own, its owner's list, or by elimination
+  function homeIsScreen(uid){
+    if (!uid || homeMember(uid)) return false;
+    if (home.surface === 'kitchen') return uid === homeMe();
+    return (home.screens || []).some(function(x){ return x.uid === uid; }) || !!home.membersLoaded;
+  }
+  // who wrote an entry: a person, or "Maria (kitchen screen)" for what was said at the screen
+  function hrActorName(e){
+    if (homeIsScreen(e.actorUid)){ var as = e.metadata && e.metadata.asUid; return as ? homeNameOf(as) + ' (kitchen screen)' : 'The kitchen screen'; }
+    return homeWho(e.actorUid);
+  }
   // "You" for the person looking; their name for everyone else
-  function homeWho(uid){ return uid === homeMe() ? 'You' : homeNameOf(uid); }
+  function homeWho(uid){ return uid === homeMe() ? 'You' : (homeIsScreen(uid) && !homeMember(uid) ? 'The kitchen screen' : homeNameOf(uid)); }
   function homeWhose(uid){ return uid === homeMe() ? 'your' : homeNameOf(uid) + '’s'; }
   function homeReq(id){
     function by(r){ return r.id === id; }
@@ -19610,6 +19963,21 @@
     if (home.started || LOCAL_ONLY || !dbRef || !authUser) return;
     home.started = true; home.surface = surface;
     var me = homeMe();
+    // the kitchen screen is not a person at Home: its own record says which Home it shows
+    if (surface === 'kitchen'){
+      home.meStop = dbRef.collection(HOME_SCREENS).doc(me).onSnapshot({ includeMetadataChanges: true }, function(doc){
+        if (doc.metadata && doc.metadata.fromCache && !doc.exists) return;
+        home.meSeen = true;
+        var d = doc.exists ? (doc.data() || {}) : null;
+        var m = d ? { uid: me, homeId: d.homeId, role: 'kitchen', status: d.status === 'active' ? 'active' : 'removed', displayName: d.name || 'Home', screen: d } : null;
+        var was = homeOn() ? home.me.homeId : '';
+        home.me = m;
+        var now = homeOn() ? m.homeId : '';
+        if (now !== was){ stopHomeData(); if (homeOn()) startHomeData(); }
+        homeChanged();
+      }, function(err){ console.warn('kitchen screen unavailable', err && err.code); home.meSeen = true; home.me = null; stopHomeData(); homeChanged(); });
+      return;
+    }
     // only a membership the server has confirmed opens Home: the reads that follow are
     // judged against the saved record, never this device's unsent copy
     home.meStop = dbRef.collection(HOME_MEMBERS).doc(me).onSnapshot({ includeMetadataChanges: true }, function(doc){
@@ -19648,6 +20016,34 @@
       home.members = snap.docs.map(function(d){ return Object.assign({ uid: d.id }, d.data()); });
       home.membersLoaded = true; homeChanged();
     }, 'members');
+    // children, life goals and the nanny's hours (2026-12-31): everyone at Home, and the kitchen, reads them
+    home.children = []; home.goals = []; home.hours = [];
+    listen(dbRef.collection(HOME_CHILDREN).where('homeId', '==', H), function(snap){
+      home.children = snap.docs.map(function(d){ return Object.assign({}, d.data(), { id: d.id }); })
+        .sort(function(a, b){ return ((a.order || 0) - (b.order || 0)) || String(a.name || '').localeCompare(String(b.name || '')); });
+      homeChanged();
+    }, 'children');
+    listen(dbRef.collection(HOME_GOALS).where('homeId', '==', H), function(snap){
+      home.goals = snap.docs.map(function(d){ return Object.assign({}, d.data(), { id: d.id }); });
+      homeChanged();
+    }, 'life goals');
+    listen(dbRef.collection(HOME_HOURS).where('homeId', '==', H), function(snap){
+      home.hours = snap.docs.map(function(d){ return Object.assign({}, d.data(), { id: d.id }); });
+      homeChanged();
+    }, 'hours');
+    var kitchen = home.surface === 'kitchen';
+    if (kitchen){
+      home.homeName = '';
+      listen(dbRef.collection('ledger_homes').doc(H), function(doc){ home.homeName = doc.exists ? ((doc.data() || {}).name || '') : ''; homeChanged(); }, 'home');
+    }
+    // the kitchen screens (Shaun's Settings): his alone
+    if (home.surface === 'owner'){
+      home.screens = [];
+      listen(dbRef.collection(HOME_SCREENS).where('homeId', '==', H), function(snap){
+        home.screens = snap.docs.map(function(d){ return Object.assign({}, d.data(), { uid: d.id }); });
+        homeChanged();
+      }, 'kitchen screens');
+    }
     // an admin sees the whole Home; anyone else, what they are part of and what is shared
     var parts = {}, shared = {}, all = {};
     function merge(){
@@ -19690,7 +20086,8 @@
       };
     }
     var RC = dbRef.collection(HOME_RECUR);
-    if (home.me.role === 'admin') listen(RC.where('homeId', '==', H), intoT(tAll), 'recurring');
+    if (kitchen) listen(RC.where('homeId', '==', H).where('visibility', '==', 'home'), intoT(tShared), 'recurring');
+    else if (home.me.role === 'admin') listen(RC.where('homeId', '==', H), intoT(tAll), 'recurring');
     else {
       listen(RC.where('homeId', '==', H).where('createdByUid', '==', me), intoT(tMine), 'recurring');
       listen(RC.where('homeId', '==', H).where('assigneeUid', '==', me), intoT(tFor), 'recurring');
@@ -19710,14 +20107,15 @@
       };
     }
     var OC = dbRef.collection(HOME_ONGOING);
-    if (home.me.role === 'admin') listen(OC.where('homeId', '==', H), intoO(oAll), 'ongoing');
+    if (kitchen) home.ongoing = [];
+    else if (home.me.role === 'admin') listen(OC.where('homeId', '==', H), intoO(oAll), 'ongoing');
     else {
       listen(OC.where('homeId', '==', H).where('participants', 'array-contains', me), intoO(oParts), 'ongoing');
       listen(OC.where('homeId', '==', H).where('visibility', '==', 'home'), intoO(oShared), 'shared ongoing');
     }
     // daily tasks: an admin sees everyone's setup; anyone else, their own
     var DC = dbRef.collection(HOME_DAILY);
-    listen(home.me.role === 'admin' ? DC.where('homeId', '==', H) : DC.where('homeId', '==', H).where('uid', '==', me), function(snap){
+    listen(home.me.role === 'admin' || kitchen ? DC.where('homeId', '==', H) : DC.where('homeId', '==', H).where('uid', '==', me), function(snap){
       home.dailyCfg = {};
       snap.docs.forEach(function(d){ var c = d.data() || {}; home.dailyCfg[c.uid || d.id] = Object.assign({ uid: d.id }, c); });
       homeSyncItems();
@@ -19740,12 +20138,17 @@
       homeChanged();
     }, 'home calendar');
     // what I asked to hear about (mine only — nobody else's)
-    listen(dbRef.collection(HOME_WATCHES).where('uid', '==', me).where('homeId', '==', H), function(snap){
+    if (!kitchen) listen(dbRef.collection(HOME_WATCHES).where('uid', '==', me).where('homeId', '==', H), function(snap){
       home.watches = {};
       snap.docs.forEach(function(d){ var w = d.data() || {}; home.watches[w.requestId + '_' + (w.itemId || 'all')] = true; });
       homeChanged();
     }, 'watches');
-    if (home.me.role === 'admin'){
+    if (kitchen){
+      // the kitchen: what's shared with everyone, and today's daily lists (asked again at midnight)
+      listen(dbRef.collection(HOME_REQ).where('homeId', '==', H).where('visibility', '==', 'home'), into(shared), 'shared requests');
+      listen(dbRef.collection(HOME_REQ).where('homeId', '==', H).where('kind', '==', 'daily').where('dailyDate', '==', todayStr()), into(parts), 'daily lists');
+      home.kitchenDay = todayStr();
+    } else if (home.me.role === 'admin'){
       listen(dbRef.collection(HOME_REQ).where('homeId', '==', H), into(all), 'requests');
     } else {
       listen(dbRef.collection(HOME_REQ).where('homeId', '==', H).where('participants', 'array-contains', me), into(parts), 'requests');
@@ -19760,6 +20163,7 @@
     home.stops.forEach(function(f){ try { f(); } catch(e){} });
     home.stops = []; home.members = []; home.requests = []; home.templates = []; home.ongoing = []; home.watches = {}; home.reqLoaded = false; home.membersLoaded = false;
     home.dailyLists = []; home.dailyCfg = {}; home.meals = {}; home.mealsLoaded = {}; home.events = [];
+    home.children = []; home.goals = []; home.hours = []; home.screens = []; home.homeName = '';
   }
   function homeChanged(){
     if (home.detailRefresh) home.detailRefresh();
@@ -19776,6 +20180,9 @@
     }
     else if (home.surface === 'partner'){ renderPortal(); }
     else if (home.surface === 'household'){ renderHomePortal(); }
+    else if (home.surface === 'kitchen'){ renderKitchen(); }
+    // an admin's kitchen view, open over their Home
+    if (home.surface !== 'kitchen' && kx.root && kx.preview) kxPaint();
   }
 
   // ---- what a request says, from where the viewer stands ----
@@ -19811,7 +20218,8 @@
     if (!r.assigneeUid) return (r.requesterUid === me ? 'For anyone at Home' : 'From ' + homeNameOf(r.requesterUid) + ' · for anyone at Home');
     var s = r.assigneeUid === me ? 'From ' + homeNameOf(r.requesterUid)
       : (r.requesterUid === me ? 'For ' + homeNameOf(r.assigneeUid) : homeNameOf(r.requesterUid) + ' → ' + homeNameOf(r.assigneeUid));
-    if (r.createdByUid && r.createdByUid !== r.requesterUid) s += ' · added by ' + (r.createdByUid === me ? 'you' : homeNameOf(r.createdByUid));
+    if (r.createdByUid && homeIsScreen(r.createdByUid)) s += ' · on the kitchen screen';
+    else if (r.createdByUid && r.createdByUid !== r.requesterUid) s += ' · added by ' + (r.createdByUid === me ? 'you' : homeNameOf(r.createdByUid));
     return s;
   }
   function hrMeta(r){
@@ -19987,7 +20395,7 @@
     el.appendChild(k); el.appendChild(document.createTextNode(why));
   }
   // the people in it, and (since 2026-10-28) any admin, as admins correct any open request
-  function hrIsListEditor(r){ var me = homeMe(); return !!r && ((r.kind === 'list' && homeOn()) || r.requesterUid === me || r.createdByUid === me || r.assigneeUid === me || homeIsAdmin()); }
+  function hrIsListEditor(r){ var me = homeMe(); return !!r && ((r.kind === 'list' && homeOn()) || (r.kind === 'daily' && home.surface === 'kitchen' && homeOn()) || r.requesterUid === me || r.createdByUid === me || r.assigneeUid === me || homeIsAdmin()); }
   function homeSyncItems(extraId){
     if (extraId) home.itemExtra = extraId;
     var want = {};
@@ -20044,7 +20452,7 @@
         if (recipe) d.recipes = [recipe];
         b.set(hrItemsRef(r.id).doc(), d);
       });
-      if (!r.hasChecklist) b.update(homeRef(r.id), { hasChecklist: true, updatedAt: now });
+      if (!r.hasChecklist && home.surface !== 'kitchen') b.update(homeRef(r.id), { hasChecklist: true, updatedAt: now });
       return b.commit();
     }).catch(hrFail('add that'));
   }
@@ -20675,7 +21083,7 @@
     body.appendChild(t);
     var recs = r.kind === 'list' ? recipesOf(it) : [];
     if (recs.length){ var rm = document.createElement('span'); rm.className = 'hl-meta hl-recipe-meta'; rm.textContent = recs.join(' · '); body.appendChild(rm); }
-    if (it.done && it.doneByUid){ var m = document.createElement('span'); m.className = 'hl-meta'; m.textContent = homeWho(it.doneByUid) + ' · ' + rqAgo(it.doneAt); body.appendChild(m); }
+    if (it.done && it.doneByUid){ var m = document.createElement('span'); m.className = 'hl-meta'; m.textContent = (homeMember(it.doneByUid) ? homeWho(it.doneByUid) : 'Ticked on the kitchen screen') + ' · ' + rqAgo(it.doneAt); body.appendChild(m); }
     else if (it.carriedFrom){ var cf = document.createElement('span'); cf.className = 'hl-meta hl-carried'; cf.textContent = 'From ' + (it.carriedFrom === yesterdayStr() ? 'yesterday' : shortDayLabel(it.carriedFrom)); body.appendChild(cf); }
     if (editor){
       t.setAttribute('role', 'button'); t.tabIndex = 0;
@@ -21541,6 +21949,7 @@
   // and the events of the calendars Shaun shares with Home, copied by the server (source
   // 'calendar', read only). Names and titles are written by anyone at Home: text only.
   var HOME_EVENTS = 'ledger_home_events';
+  var HOME_CHILDREN = 'ledger_home_children', HOME_GOALS = 'ledger_home_goals', HOME_HOURS = 'ledger_home_hours', HOME_SCREENS = 'ledger_home_screens';
   var HD_AVATAR = ['#b9a8ec', '#86d4c0', '#eeb08c', '#a8c88a', '#e9a3b8', '#8fb8e8'];
   function hdDay(d){ return new Date(d + 'T12:00:00'); }
   function hdWeekday(d){ return hdDay(d).toLocaleDateString('en-GB', { weekday: 'short' }); }
@@ -21610,7 +22019,12 @@
     if (!e.time) return '';
     return e.time + (e.endTime && e.endTime > e.time ? '–' + e.endTime : '');
   }
-  function hdCanEditEvent(e){ return !!e && e.source === 'home' && homeOn() && (e.createdByUid === homeMe() || homeIsAdmin()); }
+  // whoever added it, whoever it was added for on the kitchen screen, an admin; the kitchen screen itself
+  function hdCanEditEvent(e){
+    if (!e || e.source !== 'home' || !homeOn()) return false;
+    if (home.surface === 'kitchen') return true;
+    return e.createdByUid === homeMe() || (!!e.asUid && e.asUid === homeMe()) || homeIsAdmin();
+  }
 
   // a box: its tint, a small header with an icon, and a body
   function hdBox(kind, icon, title, sub){
@@ -21652,7 +22066,7 @@
       t.textContent = r.text || 'Request';
       m.textContent = r.assigneeUid ? 'For ' + (r.assigneeUid === homeMe() ? 'you' : homeNameOf(r.assigneeUid)) : 'For anyone';
       b.setAttribute('aria-label', (r.text || 'Request') + ', ' + m.textContent);
-      b.addEventListener('click', function(){ openHomeDetail(r.id); });
+      b.addEventListener('click', function(){ if (home.surface === 'kitchen') openKitchenRequest(r.id); else openHomeDetail(r.id); });
     } else {
       var tp = x.t;
       b.className = 'hd-tile hd-rc';
@@ -21663,6 +22077,14 @@
       b.addEventListener('click', function(){ openHomeTemplate(tp.id); });
     }
     b.appendChild(t); b.appendChild(m);
+    // the kitchen view (an admin's preview) only looks; the kitchen screen opens an event or a
+    // shared request (to comment), but not a recurring job
+    if (hdKx && (!kxWrites() || x.k === 'rc')){
+      var dv = document.createElement('div'); dv.className = b.className; dv.setAttribute('role', 'group');
+      dv.setAttribute('aria-label', b.getAttribute('aria-label') || '');
+      while (b.firstChild) dv.appendChild(b.firstChild);
+      return dv;
+    }
     return b;
   }
   function hdDinnerLine(d){
@@ -21677,8 +22099,8 @@
   function hdCalBox(){
     var t = todayStr(), days = [];
     for (var i = 0; i < 7; i++) days.push(fmtDate(addDays(t, i)));
-    var parts = hdBox('cal', UI_ICON.calendar, 'Calendar', hdRange(days[0], days[6]));
-    parts.acts.appendChild(hdIconBtn(BK_PLUS_SVG, 'Add to Home’s calendar', function(){ openHomeEventForm(null, todayStr()); }));
+    var parts = hdBox('cal', UI_ICON.calendar, 'Calendar', hdRange(days[0], days[6])), kxm = hdKx;
+    if (!kxm || kxWrites()) parts.acts.appendChild(hdIconBtn(BK_PLUS_SVG, 'Add to Home’s calendar', kxGuard(function(){ openHomeEventForm(null, todayStr()); })));
     var things = days.map(hdThingsOn);
     // wide: a week of day cells, and next week
     var grid = document.createElement('div'); grid.className = 'hd-week';
@@ -21738,9 +22160,11 @@
       ag.innerHTML = '';
       var em = document.createElement('div'); em.className = 'hd-empty';
       em.innerHTML = '<p class="hd-empty-t">Nothing on this week</p><p class="hd-empty-s">Family events, jobs with a date and who’s cooking show here.</p>';
-      var add = document.createElement('button'); add.type = 'button'; add.className = 'btn-link hd-empty-a'; add.textContent = 'Add an event';
-      add.addEventListener('click', function(){ openHomeEventForm(null, todayStr()); });
-      em.appendChild(add);
+      if (!kxm || kxWrites()){
+        var add = document.createElement('button'); add.type = 'button'; add.className = 'btn-link hd-empty-a'; add.textContent = 'Add an event';
+        add.addEventListener('click', kxGuard(function(){ openHomeEventForm(null, todayStr()); }));
+        em.appendChild(add);
+      }
       ag.appendChild(em);
     }
     if (later.length){
@@ -21790,32 +22214,34 @@
     return a;
   }
   function hdTodayBox(){
-    var people = dailyPeople(), t = todayStr();
-    if (!people.length && !homeIsAdmin()) return null;
+    var kxm = hdKx, people = kxm ? kxPeople() : dailyPeople(), t = todayStr(), cap = kxm ? 8 : 6;
+    if (!people.length && (kxm || !homeIsAdmin())) return null;
     var parts = hdBox('today', DAILY_ICON, 'Today', hdDayLong(t));
     var cards = document.createElement('div'); cards.className = 'hd-people' + (people.length === 1 ? ' one' : '');
     people.forEach(function(uid){
       var r = dailyList(uid, t), its = r ? hrItems(r.id) : [];
       var open = its.filter(function(x){ return !x.done; }), done = its.filter(function(x){ return x.done; });
       var card = document.createElement('div'); card.className = 'hd-person';
-      var top = document.createElement('button'); top.type = 'button'; top.className = 'hd-person-top';
+      var top = document.createElement(kxm ? 'div' : 'button'); top.className = 'hd-person-top';
+      if (!kxm) top.type = 'button';
       top.appendChild(hdAvatar(uid));
-      var nm = document.createElement('span'); nm.className = 'hd-person-n'; nm.textContent = uid === homeMe() ? 'You' : homeNameOf(uid);
+      var nm = document.createElement('span'); nm.className = 'hd-person-n'; nm.textContent = uid === homeMe() && !kxm ? 'You' : homeNameOf(uid);
       var pr = document.createElement('span'); pr.className = 'hd-person-p' + (its.length && !open.length ? ' all' : '');
       pr.textContent = its.length ? '✓ ' + done.length + '/' + its.length : 'Nothing yet';
       top.appendChild(nm); top.appendChild(pr);
       top.setAttribute('aria-label', (uid === homeMe() ? 'Your' : homeNameOf(uid) + '’s') + ' tasks today, ' + (its.length ? done.length + ' of ' + its.length + ' done' : 'nothing yet'));
-      top.addEventListener('click', function(){ openDailySheet(uid, t); });
+      if (kxm) top.setAttribute('role', 'group');
+      else top.addEventListener('click', function(){ openDailySheet(uid, t); });
       card.appendChild(top);
       var editor = !!r && hrIsListEditor(r);
-      var shown = open.concat(done).slice(0, 6);
+      var shown = open.concat(done).slice(0, cap);
       if (shown.length){
         var list = document.createElement('div'); list.className = 'hd-items';
         shown.forEach(function(it){ list.appendChild(hdItemRow(r, it, editor)); });
         card.appendChild(list);
         if (its.length > shown.length){
-          var more = document.createElement('button'); more.type = 'button'; more.className = 'hd-more'; more.textContent = '+' + (its.length - shown.length) + ' more';
-          more.addEventListener('click', function(){ openDailySheet(uid, t); });
+          var more = document.createElement(kxm ? 'p' : 'button'); more.className = kxm ? 'hd-more-n' : 'hd-more'; more.textContent = '+' + (its.length - shown.length) + ' more';
+          if (!kxm){ more.type = 'button'; more.addEventListener('click', function(){ openDailySheet(uid, t); }); }
           card.appendChild(more);
         }
       } else {
@@ -21843,8 +22269,8 @@
   }
 
   function hdListsBox(){
-    var lists = homeLists().filter(function(r){ return r.pinned; });
-    var invite = homeIsAdmin() && !homeLists().length;
+    var kxm = hdKx, lists = homeLists().filter(function(r){ return r.pinned; }), cap = kxm ? 8 : 5;
+    var invite = !kxm && homeIsAdmin() && !homeLists().length;
     if (!lists.length && !invite) return null;
     var parts = hdBox('lists', LIST_ICON, 'Lists', '');
     var cards = document.createElement('div'); cards.className = 'hd-lists' + (lists.length + (invite ? 1 : 0) === 1 ? ' one' : '');
@@ -21853,13 +22279,14 @@
       // what's left, and what was ticked a moment ago (still in its place)
       var shownItems = (all ? hrItems(r.id) : []).filter(function(it){ return !it.done || hdLingering(r.id, it.id); });
       var card = document.createElement('div'); card.className = 'hd-list';
-      var top = document.createElement('button'); top.type = 'button'; top.className = 'hd-list-top';
+      var top = document.createElement(kxm ? 'div' : 'button'); top.className = 'hd-list-top';
+      if (!kxm) top.type = 'button'; else top.setAttribute('role', 'group');
       var nm = document.createElement('span'); nm.className = 'hd-list-n'; nm.textContent = r.text;
       var n = document.createElement('span'); n.className = 'hd-badge' + (open.length ? '' : ' zero'); n.textContent = String(open.length);
       n.setAttribute('aria-hidden', 'true');
       top.appendChild(nm); top.appendChild(n);
       top.setAttribute('aria-label', r.text + ', ' + (open.length === 1 ? '1 item left' : open.length + ' items left'));
-      top.addEventListener('click', function(){ openListSheet(r.id); });
+      if (!kxm) top.addEventListener('click', function(){ openListSheet(r.id); });
       card.appendChild(top);
       if (editor){
         var form = document.createElement('form'); form.className = 'hd-add';
@@ -21882,11 +22309,11 @@
       else if (!shownItems.length){ var e = document.createElement('p'); e.className = 'hd-list-e'; e.textContent = all.length ? 'All ticked' : 'Nothing on it yet'; card.appendChild(e); }
       else {
         var list = document.createElement('div'); list.className = 'hd-items';
-        shownItems.slice(0, 5).forEach(function(it){ list.appendChild(hdItemRow(r, it, editor)); });
+        shownItems.slice(0, cap).forEach(function(it){ list.appendChild(hdItemRow(r, it, editor)); });
         card.appendChild(list);
-        if (shownItems.length > 5){
-          var more = document.createElement('button'); more.type = 'button'; more.className = 'hd-more'; more.textContent = '+' + (shownItems.length - 5) + ' more';
-          more.addEventListener('click', function(){ openListSheet(r.id); });
+        if (shownItems.length > cap){
+          var more = document.createElement(kxm ? 'p' : 'button'); more.className = kxm ? 'hd-more-n' : 'hd-more'; more.textContent = '+' + (shownItems.length - cap) + ' more';
+          if (!kxm){ more.type = 'button'; more.addEventListener('click', function(){ openListSheet(r.id); }); }
           card.appendChild(more);
         }
       }
@@ -21904,20 +22331,29 @@
 
   function hdMealsBox(){
     if (!mealsPinShown()) return null;
-    var t = todayStr(), ws = mealsWeeks()[0], day = hdMealDay(t), admin = homeIsAdmin();
+    var kxw = hdKx && kxWrites(), kxm = hdKx && !kxw, t = todayStr(), ws = mealsWeeks()[0], day = hdMealDay(t), admin = (homeIsAdmin() && !hdKx) || kxw;
     var parts = hdBox('meals', MEALS_ICON, 'Meals', 'This week');
-    parts.box.id = 'hsMeals';
-    var plan = document.createElement('button'); plan.type = 'button'; plan.className = 'hd-textbtn';
-    plan.textContent = admin ? 'Plan' : 'Open';
-    plan.setAttribute('aria-label', admin ? 'Plan the week’s meals' : 'Open the week’s meals');
-    parts.acts.appendChild(plan);
-    // anywhere in the box opens the week (the rows and days are buttons, for the keyboard)
-    parts.box.addEventListener('click', function(){ openMealsSheet(0); });
+    if (kxw){
+      // the kitchen screen plans the meals too, once it knows who's at it
+      var kp = document.createElement('button'); kp.type = 'button'; kp.className = 'hd-textbtn'; kp.id = 'kxMealsPlan'; kp.textContent = 'Plan';
+      kp.setAttribute('aria-label', 'Plan the week’s meals');
+      parts.acts.appendChild(kp);
+      parts.box.addEventListener('click', kxGuard(function(){ openMealsSheet(0); }));
+    } else if (!kxm){
+      parts.box.id = 'hsMeals';
+      var plan = document.createElement('button'); plan.type = 'button'; plan.className = 'hd-textbtn';
+      plan.textContent = admin ? 'Plan' : 'Open';
+      plan.setAttribute('aria-label', admin ? 'Plan the week’s meals' : 'Open the week’s meals');
+      parts.acts.appendChild(plan);
+      // anywhere in the box opens the week (the rows and days are buttons, for the keyboard)
+      parts.box.addEventListener('click', function(){ openMealsSheet(0); });
+    }
     var wrap = document.createElement('div'); wrap.className = 'hd-meals-in';
     if (!mealsAny(ws)){
       var em = document.createElement('div'); em.className = 'hd-empty hd-meals-empty';
       em.innerHTML = '<p class="hd-empty-t">Nothing planned this week yet</p><p class="hd-empty-s"></p>';
       em.querySelector('.hd-empty-s').textContent = admin ? 'Breakfast, lunch and dinner for each of them — and who’s cooking.' : (mealsAny(mealsWeeks()[1]) ? 'Next week’s is planned.' : 'Shaun and Abi plan it.');
+      if (kxm) em.querySelector('.hd-empty-s').textContent = mealsAny(mealsWeeks()[1]) ? 'Next week’s is planned.' : 'Shaun and Abi plan it.';
       if (admin){ var go = document.createElement('button'); go.type = 'button'; go.className = 'btn-link hd-empty-a'; go.textContent = 'Plan the week'; em.appendChild(go); }
       wrap.appendChild(em);
       parts.body.appendChild(wrap);
@@ -21969,16 +22405,32 @@
     var dl = document.createElement('p'); dl.className = 'hd-mini-l'; dl.textContent = 'Dinners';
     wrap.appendChild(dl); wrap.appendChild(strip);
     parts.body.appendChild(wrap);
+    // the kitchen only looks: its rows and days aren't ways in
+    if (kxm) parts.box.querySelectorAll('button').forEach(function(b){ b.tabIndex = -1; b.setAttribute('aria-disabled', 'true'); });
     return parts.box;
   }
 
   // the dashboard, at the top of Home's overview
   function homeDashInto(wrap){
-    var cal = hdCalBox(), today = hdTodayBox(), lists = hdListsBox(), meals = hdMealsBox();
+    var cal = hdCalBox(), today = hdTodayBox(), lists = hdListsBox(), meals = hdMealsBox(), hours = hdHoursBox(), goals = hdGoalsBox();
     var dash = document.createElement('div'); dash.className = 'hd';
+    // an admin sees what the kitchen screen shows (2026-12-31)
+    if (homeIsAdmin()){
+      var bar = document.createElement('div'); bar.className = 'hd-bar';
+      var kb = document.createElement('button'); kb.type = 'button'; kb.className = 'hd-kxbtn'; kb.id = 'hdKitchen';
+      kb.innerHTML = KX_ICON + '<span>Kitchen view</span>';
+      kb.addEventListener('click', function(){ kxOpen(true); });
+      bar.appendChild(kb); dash.appendChild(bar);
+    }
     var grid = document.createElement('div'); grid.className = 'hd-grid' + (today ? '' : ' no-today') + (lists ? '' : ' no-lists');
     [cal, today, lists, meals].forEach(function(b){ if (b) grid.appendChild(b); });
     dash.appendChild(grid);
+    // the nanny's hours and the life goals (2026-12-31), beneath
+    if (hours || goals){
+      var row2 = document.createElement('div'); row2.className = 'hd-row2' + (hours && goals ? '' : ' one');
+      [hours, goals].forEach(function(b){ if (b) row2.appendChild(b); });
+      dash.appendChild(row2);
+    }
     wrap.appendChild(dash);
     wrap.classList.add('with-dash');
   }
@@ -22001,6 +22453,730 @@
     });
   }
 
+  // ---- life goals (2026-12-31, Shaun) ----
+  // Everyone at Home, and the children, have life goals that the whole Home sees. A goal has
+  // a why, an optional "by", and steps; a step may belong to a week, month, quarter or year,
+  // and the box shows the open step of the smallest period that holds today. A person keeps
+  // their own; an admin keeps a child's; the kitchen only looks. Titles, whys and steps are
+  // written by anyone at Home: text only.
+  var GOAL_PERIODS = ['week', 'month', 'quarter', 'year'];
+  var GOAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2.2 3.6L16 11H5"/></svg>';
+  var HOURS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+  var KX_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M9 20.5h6"/><path d="M12 17v3.5"/></svg>';
+  function homeId(){ return home.me && home.me.homeId; }
+  function hdNewId(){ return dbRef.collection('ledger_home_goals').doc().id; }
+  function goalKey(period, d){
+    d = d || todayStr();
+    if (period === 'week') return mealsMonday(d);
+    if (period === 'month') return d.slice(0, 7);
+    if (period === 'quarter') return d.slice(0, 4) + '-Q' + (Math.floor((+d.slice(5, 7) - 1) / 3) + 1);
+    return d.slice(0, 4);
+  }
+  // the period after a key: the next week, month, quarter or year
+  function goalNextKey(period, key){
+    if (period === 'week') return fmtDate(addDays(key, 7));
+    if (period === 'month'){ var y = +key.slice(0, 4), m = +key.slice(5, 7) + 1; if (m > 12){ m = 1; y++; } return y + '-' + ('0' + m).slice(-2); }
+    if (period === 'quarter'){ var qy = +key.slice(0, 4), q = +key.slice(6) + 1; if (q > 4){ q = 1; qy++; } return qy + '-Q' + q; }
+    return String(+key + 1);
+  }
+  function goalStart(period, key){
+    if (period === 'week') return key;
+    if (period === 'month') return key + '-01';
+    if (period === 'quarter') return key.slice(0, 4) + '-' + ('0' + ((+key.slice(6) - 1) * 3 + 1)).slice(-2) + '-01';
+    return key + '-01-01';
+  }
+  function goalPeriodLabel(period, key){
+    var now = goalKey(period), next = goalNextKey(period, now);
+    var word = { week: 'week', month: 'month', quarter: 'quarter', year: 'year' }[period];
+    if (key === now) return 'This ' + word;
+    if (key === next) return 'Next ' + word;
+    if (period === 'week') return 'Week of ' + hdDayMonth(key);
+    if (period === 'month') return hdDay(key + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    if (period === 'quarter') return 'Q' + key.slice(6) + ' ' + key.slice(0, 4);
+    return key;
+  }
+  // the choices a step's period is picked from: this one and the next (and the week after)
+  function goalPeriodOptions(extra){
+    var out = [];
+    GOAL_PERIODS.forEach(function(p){
+      var k = goalKey(p), n = p === 'week' ? 3 : 2;
+      for (var i = 0; i < n; i++){ out.push({ period: p, key: k }); k = goalNextKey(p, k); }
+    });
+    (extra || []).forEach(function(s){
+      if (s.period && s.key && !out.some(function(o){ return o.period === s.period && o.key === s.key; })) out.push({ period: s.period, key: s.key });
+    });
+    return out;
+  }
+  function goalSteps(g){ return Array.isArray(g && g.steps) ? g.steps : []; }
+  function goalDoneCount(g){ return goalSteps(g).filter(function(s){ return s.done; }).length; }
+  // what to show for a goal now: the open step of the smallest period holding today, else the
+  // next open plain step
+  function goalNow(g){
+    var steps = goalSteps(g);
+    for (var i = 0; i < GOAL_PERIODS.length; i++){
+      var p = GOAL_PERIODS[i], k = goalKey(p);
+      var s = steps.find(function(x){ return !x.done && x.period === p && x.key === k; });
+      if (s) return { label: goalPeriodLabel(p, k), text: s.text };
+    }
+    var plain = steps.find(function(x){ return !x.done && !x.period; });
+    return plain ? { label: 'Next', text: plain.text } : null;
+  }
+  function goalOwnerName(g){
+    if (g.ownerKind === 'child'){ var c = (home.children || []).find(function(x){ return x.id === g.ownerId; }); return c ? c.name : 'A child'; }
+    return homeNameOf(g.ownerId);
+  }
+  // who may change a goal: a person their own; an admin a child's; the kitchen none
+  function goalCanEdit(g){
+    if (!g || !homeOn() || home.surface === 'kitchen' || hdKx) return false;
+    if (g.ownerKind === 'child') return homeIsAdmin();
+    return g.ownerId === homeMe();
+  }
+  function goalByLabel(by){
+    if (!by) return '';
+    if (by.length === 7) return 'By ' + hdDay(by + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    return 'By ' + hdDay(by).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function goalClean(g){ var o = Object.assign({}, g); delete o.id; return o; }
+  function goalWrite(g, patch){
+    var doc = Object.assign(goalClean(g), patch, { updatedByUid: homeMe(), updatedAt: new Date().toISOString() });
+    return dbRef.collection(HOME_GOALS).doc(g.id).set(doc);
+  }
+  function goalTickStep(g, sid){
+    var steps = goalSteps(g).map(function(s){ return s.id === sid ? Object.assign({}, s, { done: !s.done }) : s; });
+    return goalWrite(g, { steps: steps }).catch(hrFail('tick that'));
+  }
+  // an avatar for anyone a goal can belong to (a child has no account: their name's colour)
+  function hdAvatarFor(key, name){
+    var i = 0;
+    String(key || '').split('').forEach(function(ch){ i = (i * 31 + ch.charCodeAt(0)) % 9973; });
+    var a = document.createElement('span'); a.className = 'hd-av'; a.setAttribute('aria-hidden', 'true');
+    a.style.background = HD_AVATAR[i % HD_AVATAR.length];
+    a.textContent = (name || '?').trim().charAt(0).toUpperCase();
+    return a;
+  }
+  // the people goals are grouped by: adults at Home, then the children
+  function goalOwners(){
+    var out = [];
+    homeActiveMembers().slice().sort(function(a, b){ return (a.role === b.role ? 0 : (a.role === 'admin' ? -1 : 1)) || String(a.displayName || '').localeCompare(String(b.displayName || '')); })
+      .forEach(function(m){ out.push({ kind: 'member', id: m.uid, name: m.displayName || 'Someone' }); });
+    (home.children || []).forEach(function(c){ out.push({ kind: 'child', id: c.id, name: c.name }); });
+    return out;
+  }
+  function goalsOf(kind, id){
+    return (home.goals || []).filter(function(g){ return g.ownerKind === kind && g.ownerId === id; })
+      .sort(function(a, b){ return ((a.order || 0) - (b.order || 0)) || ((a.createdAt || '') < (b.createdAt || '') ? -1 : 1); });
+  }
+  function hdGoalsBox(){
+    var kxm = hdKx, owners = goalOwners(), any = (home.goals || []).length;
+    if (kxm && !any) return null;
+    if (!homeOn()) return null;
+    var parts = hdBox('goals', GOAL_ICON, 'Life goals', any ? (any === 1 ? '1 goal' : any + ' goals') : '');
+    if (!kxm){
+      if (homeIsAdmin()) parts.acts.appendChild(hdIconBtn(UI_ICON.people, 'Children', openChildren));
+      parts.acts.appendChild(hdIconBtn(BK_PLUS_SVG, 'Add a life goal', function(){ openGoalForm(null); }));
+    }
+    if (!any){
+      var em = document.createElement('div'); em.className = 'hd-empty';
+      em.innerHTML = '<p class="hd-empty-t">Add your first life goal</p><p class="hd-empty-s">What you’re working towards, why it matters, and the steps — this week, this month, this year.</p>';
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'btn-link hd-empty-a'; add.textContent = 'Add a life goal';
+      add.addEventListener('click', function(){ openGoalForm(null); });
+      em.appendChild(add);
+      parts.body.appendChild(em);
+      return parts.box;
+    }
+    var wrap = document.createElement('div'); wrap.className = 'hd-gpeople';
+    owners.forEach(function(o){
+      var gs = goalsOf(o.kind, o.id);
+      if (!gs.length) return;
+      var grp = document.createElement('div'); grp.className = 'hd-gperson';
+      var h = document.createElement('div'); h.className = 'hd-gperson-h';
+      h.appendChild(hdAvatarFor(o.id, o.name));
+      var nm = document.createElement('span'); nm.className = 'hd-gperson-n'; nm.textContent = o.kind === 'member' && o.id === homeMe() ? 'You' : o.name;
+      h.appendChild(nm);
+      grp.appendChild(h);
+      var open = gs.filter(function(g){ return !g.doneAt; }), done = gs.filter(function(g){ return g.doneAt; });
+      open.forEach(function(g){ grp.appendChild(hdGoalCard(g)); });
+      if (done.length){
+        var ach = document.createElement('div'); ach.className = 'hd-achieved';
+        var al = document.createElement('span'); al.className = 'hd-achieved-l'; al.textContent = 'Achieved';
+        ach.appendChild(al);
+        done.forEach(function(g){
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'hd-achieved-g';
+          b.innerHTML = '<span class="hd-achieved-ic" aria-hidden="true">' + CHECK_SVG + '</span><span class="hd-achieved-t"></span>';
+          b.querySelector('.hd-achieved-t').textContent = g.title;
+          b.setAttribute('aria-label', 'Achieved: ' + g.title);
+          b.addEventListener('click', function(){ openGoalSheet(g.id); });
+          ach.appendChild(b);
+        });
+        grp.appendChild(ach);
+      }
+      wrap.appendChild(grp);
+    });
+    parts.body.appendChild(wrap);
+    return parts.box;
+  }
+  function hdGoalCard(g){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hd-goal';
+    var steps = goalSteps(g), dn = goalDoneCount(g), now = goalNow(g);
+    var top = document.createElement('span'); top.className = 'hd-goal-top';
+    var t = document.createElement('span'); t.className = 'hd-goal-t'; t.textContent = g.title;
+    top.appendChild(t);
+    if (steps.length){ var n = document.createElement('span'); n.className = 'hd-goal-n'; n.textContent = dn + '/' + steps.length; top.appendChild(n); }
+    b.appendChild(top);
+    if (steps.length){
+      var bar = document.createElement('span'); bar.className = 'hd-goal-bar'; bar.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('span'); fill.style.width = Math.round(dn / steps.length * 100) + '%';
+      bar.appendChild(fill); b.appendChild(bar);
+    }
+    if (now){
+      var nl = document.createElement('span'); nl.className = 'hd-goal-now';
+      var l = document.createElement('span'); l.className = 'hd-goal-now-l'; l.textContent = now.label + ':';
+      nl.appendChild(l); nl.appendChild(document.createTextNode(' ' + now.text));
+      b.appendChild(nl);
+    }
+    b.setAttribute('aria-label', g.title + (steps.length ? ', ' + dn + ' of ' + steps.length + ' steps done' : '') + (now ? ', ' + now.label + ': ' + now.text : ''));
+    b.addEventListener('click', function(){ openGoalSheet(g.id); });
+    return b;
+  }
+  function goalGet(id){ return (home.goals || []).find(function(g){ return g.id === id; }) || null; }
+  function openGoalSheet(id){
+    var g = goalGet(id);
+    if (!g) return;
+    var kitchen = home.surface === 'kitchen' || kxActive();
+    var sh = homeHost().open('<div class="sheet-handle"></div>' +
+      '<div class="sheet-head rq-head"><div class="sheet-title-wrap"><p class="rq-kicker" id="hgKicker"></p><div class="sheet-title rq-title" id="hgTitle"></div></div>' +
+        '<button class="sheet-close" id="sheetCloseBtn" aria-label="Close">' + CLOSE_SVG + '</button></div>' +
+      '<div class="hg-body" id="hgBody"></div>');
+    var body = sh.querySelector('#hgBody');
+    home.detailRefresh = function(){ if (!document.body.contains(body)){ home.detailRefresh = null; return; } paint(); };
+    paint();
+    function paint(){
+      g = goalGet(id);
+      if (!g){ homeHost().close(); return; }
+      var can = !kitchen && goalCanEdit(g), mine = g.ownerKind === 'member' && g.ownerId === homeMe();
+      sh.querySelector('#hgKicker').textContent = mine ? 'Your life goal' : goalOwnerName(g) + '’s life goal';
+      sh.querySelector('#hgTitle').textContent = g.title;
+      body.innerHTML = '';
+      if (g.doneAt){ var ach = document.createElement('p'); ach.className = 'hg-achieved'; ach.innerHTML = '<span aria-hidden="true">' + CHECK_SVG + '</span><span></span>'; ach.lastChild.textContent = 'Achieved ' + hdDayMonth(g.doneAt.slice(0, 10)); body.appendChild(ach); }
+      if (g.why){ var w = document.createElement('p'); w.className = 'hg-why'; w.textContent = g.why; body.appendChild(w); }
+      if (g.by){ var by = document.createElement('p'); by.className = 'hg-by'; by.innerHTML = '<span class="he-when-ic" aria-hidden="true">' + UI_ICON.calendar + '</span><span></span>'; by.lastChild.textContent = goalByLabel(g.by); body.appendChild(by); }
+      var steps = goalSteps(g), dn = goalDoneCount(g);
+      if (steps.length){
+        var pr = document.createElement('div'); pr.className = 'hg-prog';
+        pr.innerHTML = '<span class="hd-goal-bar"><span></span></span><span class="hg-prog-t"></span>';
+        pr.querySelector('.hd-goal-bar span').style.width = Math.round(dn / steps.length * 100) + '%';
+        pr.querySelector('.hg-prog-t').textContent = dn + ' of ' + steps.length + (steps.length === 1 ? ' step' : ' steps');
+        body.appendChild(pr);
+      }
+      // plain steps, then each period's, smallest first
+      var groups = [], byKey = {};
+      steps.forEach(function(s){
+        var k = s.period ? s.period + ':' + s.key : '';
+        if (!byKey[k]){ byKey[k] = { period: s.period || null, key: s.key || null, steps: [] }; groups.push(byKey[k]); }
+        byKey[k].steps.push(s);
+      });
+      groups.sort(function(a, b){
+        if (!a.period !== !b.period) return a.period ? 1 : -1;
+        if (!a.period) return 0;
+        var ra = GOAL_PERIODS.indexOf(a.period), rb = GOAL_PERIODS.indexOf(b.period);
+        if (ra !== rb) return ra - rb;
+        return goalStart(a.period, a.key) < goalStart(b.period, b.key) ? -1 : 1;
+      });
+      groups.forEach(function(gr){
+        var hd = document.createElement('p'); hd.className = 'hg-group';
+        hd.textContent = gr.period ? goalPeriodLabel(gr.period, gr.key) : 'Steps';
+        body.appendChild(hd);
+        var list = document.createElement('div'); list.className = 'hg-steps';
+        gr.steps.forEach(function(s){
+          var row = document.createElement('div'); row.className = 'hg-step' + (s.done ? ' done' : '');
+          var tick = document.createElement('button'); tick.type = 'button'; tick.className = 'commitment-status-dot' + (s.done ? ' completed' : '');
+          tick.setAttribute('aria-label', (s.done ? 'Untick ' : 'Tick ') + s.text);
+          tick.setAttribute('aria-pressed', s.done ? 'true' : 'false');
+          tick.disabled = !can;
+          tick.addEventListener('click', function(){ if (can) goalTickStep(g, s.id); });
+          var t = document.createElement('span'); t.className = 'hg-step-t'; t.textContent = s.text;
+          row.appendChild(tick); row.appendChild(t);
+          list.appendChild(row);
+        });
+        body.appendChild(list);
+      });
+      if (!steps.length){ var e = document.createElement('p'); e.className = 'rq-empty'; e.textContent = can ? 'No steps yet — add the first in Edit.' : 'No steps yet.'; body.appendChild(e); }
+      if (can){
+        var acts = document.createElement('div'); acts.className = 'he-acts hg-acts';
+        var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'btn-primary'; ed.id = 'hgEdit'; ed.textContent = 'Edit';
+        ed.addEventListener('click', function(){ openGoalForm(g); });
+        var ad = document.createElement('button'); ad.type = 'button'; ad.className = 'btn-link'; ad.id = 'hgAchieved';
+        ad.textContent = g.doneAt ? 'Not achieved yet' : 'Mark achieved';
+        ad.addEventListener('click', function(){
+          var was = g.doneAt || null;
+          goalWrite(g, { doneAt: was ? null : new Date().toISOString() }).then(function(){
+            if (!was) showActionToast('Achieved: ' + g.title, 'Undo', function(){ var cur = goalGet(id); if (cur) goalWrite(cur, { doneAt: null }).catch(hrFail('undo that')); });
+          }).catch(hrFail('save that'));
+        });
+        acts.appendChild(ed); acts.appendChild(ad);
+        body.appendChild(acts);
+      }
+    }
+  }
+  // adding or changing a goal: its title, why, by, and steps (each with a period, or none)
+  function openGoalForm(g){
+    if (!homeOn() || home.surface === 'kitchen') return;
+    if (g && !goalCanEdit(g)) return;
+    var kids = homeIsAdmin() ? (home.children || []) : [];
+    var st = { owner: g ? g.ownerKind + ':' + g.ownerId : 'member:' + homeMe(), steps: goalSteps(g).map(function(s){ return Object.assign({}, s); }) };
+    var sh = homeHost().open('<div class="sheet-handle"></div>' +
+      sheetHead('', g ? 'Edit life goal' : 'Add a life goal', 'Everyone at Home sees it.', '') +
+      (!g && kids.length ? '<div class="field"><label for="hgFor">For</label><select id="hgFor"></select></div>' : '') +
+      '<div class="field"><label for="hgT">Goal</label><input type="text" id="hgT" maxlength="120" placeholder="Swim a length on my own, run a 10k…" autocomplete="off"></div>' +
+      '<div class="field"><label for="hgW">Why it matters <span class="pp-opt">optional</span></label><textarea id="hgW" rows="2" maxlength="300"></textarea></div>' +
+      '<div class="field"><label for="hgB">By <span class="pp-opt">optional</span></label><input type="month" id="hgB"></div>' +
+      '<p class="hg-group hg-form-l">Steps</p><p class="set-note hg-form-note">Give a step a week, month, quarter or year to make it a smaller goal. The box shows the one for the smallest period now.</p>' +
+      '<div class="hg-edit-steps" id="hgSteps"></div>' +
+      '<button type="button" class="btn-link hg-add-step" id="hgAddStep">' + BK_PLUS_SVG + '<span>Add a step</span></button>' +
+      '<p class="auth-error" id="hgErr" role="alert"></p>' +
+      '<div class="he-acts"><button type="button" class="btn-primary" id="hgSave">' + (g ? 'Save' : 'Add the goal') + '</button>' +
+        (g ? '<button type="button" class="btn-link he-del" id="hgDel">Delete</button>' : '') + '</div>');
+    doneKeysIn(sh);
+    var T = sh.querySelector('#hgT'), W = sh.querySelector('#hgW'), B = sh.querySelector('#hgB'), err = sh.querySelector('#hgErr'), list = sh.querySelector('#hgSteps');
+    T.value = g ? g.title : ''; W.value = g && g.why ? g.why : ''; B.value = g && g.by ? g.by.slice(0, 7) : '';
+    var F = sh.querySelector('#hgFor');
+    if (F){
+      [['member:' + homeMe(), 'You']].concat(kids.map(function(c){ return ['child:' + c.id, c.name]; })).forEach(function(o){
+        var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; F.appendChild(op);
+      });
+      F.value = st.owner;
+      F.addEventListener('change', function(){ st.owner = F.value; });
+    }
+    function readSteps(){
+      list.querySelectorAll('.hg-edit-step').forEach(function(row, i){
+        var s = st.steps[i]; if (!s) return;
+        s.text = row.querySelector('.hg-edit-t').value;
+        var v = row.querySelector('.hg-edit-p').value;
+        if (v){ var p = v.split('|'); s.period = p[0]; s.key = p[1]; } else { s.period = null; s.key = null; }
+      });
+    }
+    function paintSteps(){
+      list.innerHTML = '';
+      var opts = goalPeriodOptions(st.steps);
+      st.steps.forEach(function(s, i){
+        var row = document.createElement('div'); row.className = 'hg-edit-step';
+        var t = document.createElement('input'); t.type = 'text'; t.className = 'hg-edit-t'; t.maxLength = 120; t.value = s.text || ''; t.placeholder = 'A step';
+        t.setAttribute('aria-label', 'Step ' + (i + 1));
+        var sel = document.createElement('select'); sel.className = 'hg-edit-p'; sel.setAttribute('aria-label', 'When, for step ' + (i + 1));
+        var none = document.createElement('option'); none.value = ''; none.textContent = 'Any time'; sel.appendChild(none);
+        GOAL_PERIODS.forEach(function(p){
+          var grp = document.createElement('optgroup'); grp.label = p.charAt(0).toUpperCase() + p.slice(1);
+          opts.filter(function(o){ return o.period === p; }).sort(function(a, b){ return goalStart(p, a.key) < goalStart(p, b.key) ? -1 : 1; }).forEach(function(o){
+            var op = document.createElement('option'); op.value = o.period + '|' + o.key; op.textContent = goalPeriodLabel(o.period, o.key); grp.appendChild(op);
+          });
+          sel.appendChild(grp);
+        });
+        sel.value = s.period ? s.period + '|' + s.key : '';
+        var acts = document.createElement('div'); acts.className = 'hg-edit-acts';
+        [['up', 'Move up', '↑', i > 0], ['down', 'Move down', '↓', i < st.steps.length - 1], ['rm', 'Remove step', '×', true]].forEach(function(a){
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'hg-edit-b' + (a[0] === 'rm' ? ' rm' : ''); b.textContent = a[2];
+          b.setAttribute('aria-label', a[1] + ' ' + (i + 1)); b.disabled = !a[3];
+          b.addEventListener('click', function(){
+            readSteps();
+            if (a[0] === 'rm') st.steps.splice(i, 1);
+            else { var j = a[0] === 'up' ? i - 1 : i + 1, x = st.steps[i]; st.steps[i] = st.steps[j]; st.steps[j] = x; }
+            paintSteps();
+          });
+          acts.appendChild(b);
+        });
+        row.appendChild(t); row.appendChild(sel); row.appendChild(acts);
+        list.appendChild(row);
+      });
+      sh.querySelector('#hgAddStep').hidden = st.steps.length >= 40;
+    }
+    paintSteps();
+    sh.querySelector('#hgAddStep').addEventListener('click', function(){
+      readSteps();
+      if (st.steps.length >= 40) return;
+      st.steps.push({ id: hdNewId().slice(0, 12), text: '', done: false, period: null, key: null });
+      paintSteps();
+      var ins = list.querySelectorAll('.hg-edit-t'); if (ins.length) ins[ins.length - 1].focus();
+    });
+    sh.querySelector('#hgSave').addEventListener('click', function(){
+      readSteps();
+      var title = T.value.replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (!title){ err.textContent = 'Name the goal.'; T.focus(); return; }
+      var steps = st.steps.map(function(s){
+        return { id: s.id || hdNewId().slice(0, 12), text: String(s.text || '').replace(/\s+/g, ' ').trim().slice(0, 120), done: !!s.done, period: s.period || null, key: s.period ? s.key : null };
+      }).filter(function(s){ return s.text; }).slice(0, 40);
+      var why = W.value.trim().slice(0, 300) || null, by = /^\d{4}-\d{2}$/.test(B.value) ? B.value : null;
+      var now = new Date().toISOString(), me = homeMe(), job;
+      if (g){
+        job = goalWrite(g, { title: title, why: why, by: by, steps: steps });
+      } else {
+        var ow = st.owner.split(':'), mineN = goalsOf(ow[0], ow[1]).length;
+        job = dbRef.collection(HOME_GOALS).doc(hdNewId()).set({ homeId: homeId(), ownerKind: ow[0], ownerId: ow[1], title: title, why: why, by: by, steps: steps,
+          order: mineN, doneAt: null, createdByUid: me, createdAt: now, updatedByUid: me, updatedAt: now });
+      }
+      homeHost().close();
+      showPinToast(g ? 'Saved' : 'Goal added', false, CHECK_SVG);
+      job.catch(hrFail(g ? 'save the goal' : 'add the goal'));
+    });
+    var del = sh.querySelector('#hgDel');
+    if (del) del.addEventListener('click', function(){
+      askConfirm('Delete “' + g.title + '”?\n\nIt goes for everyone at Home, with its steps.', { yes: 'Delete' }).then(function(ok){
+        if (!ok) return;
+        var keep = goalClean(g);
+        dbRef.collection(HOME_GOALS).doc(g.id).delete().catch(hrFail('delete the goal'));
+        homeHost().close();
+        showActionToast('Goal deleted', 'Undo', function(){ dbRef.collection(HOME_GOALS).doc(g.id).set(Object.assign(keep, { updatedByUid: homeMe(), updatedAt: new Date().toISOString() })).catch(hrFail('bring it back')); });
+      });
+    });
+    setTimeout(function(){ if (!g) try { T.focus(); } catch(e){} }, 60);
+  }
+
+  // ---- the children (2026-12-31): names only, kept by admins, for their life goals ----
+  function openChildren(){
+    if (!homeIsAdmin()) return;
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead(UI_ICON.people, 'Children', 'For their life goals. Only admins add or change them.', '') +
+      '<div class="act-rows" id="hcList"></div>' +
+      '<div class="act-rows rq-add-rows"><button type="button" class="act-row" id="hcAdd"><span class="act-ic">' + BK_PLUS_SVG + '</span><span class="act-label">Add a child</span>' +
+        '<span class="act-chev">' + UI_ICON.chevronRight + '</span></button></div>');
+    var list = sh.querySelector('#hcList');
+    home.detailRefresh = null;
+    home.listRefresh = function(){ if (!document.body.contains(list)){ home.listRefresh = null; return; } paint(); };
+    paint();
+    sh.querySelector('#hcAdd').addEventListener('click', function(){ openChildForm(null); });
+    function paint(){
+      list.innerHTML = '';
+      if (!(home.children || []).length){ var p = document.createElement('p'); p.className = 'rq-empty'; p.textContent = 'No children added yet.'; list.appendChild(p); return; }
+      home.children.forEach(function(c){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'act-row';
+        b.innerHTML = '<span class="act-label lc-row-x"><span class="lc-row-t"></span><span class="lc-row-m"></span></span><span class="act-chev">' + UI_ICON.chevronRight + '</span>';
+        b.querySelector('.lc-row-t').textContent = c.name;
+        var n = goalsOf('child', c.id).length;
+        b.querySelector('.lc-row-m').textContent = n ? (n === 1 ? '1 life goal' : n + ' life goals') : 'No life goals yet';
+        b.addEventListener('click', function(){ openChildForm(c); });
+        list.appendChild(b);
+      });
+    }
+  }
+  function openChildForm(c){
+    if (!homeIsAdmin()) return;
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead('', c ? 'Change name' : 'Add a child', '', '') +
+      '<div class="field"><label for="hcN">Name</label><input type="text" id="hcN" maxlength="40" autocomplete="off"></div>' +
+      '<p class="auth-error" id="hcErr" role="alert"></p>' +
+      '<div class="he-acts"><button type="button" class="btn-primary" id="hcSave">' + (c ? 'Save' : 'Add') + '</button>' +
+        (c ? '<button type="button" class="btn-link he-del" id="hcDel">Remove</button>' : '') + '</div>' +
+      '<button type="button" class="btn-quiet" id="hcBack">Back</button>');
+    doneKeysIn(sh);
+    var N = sh.querySelector('#hcN'); N.value = c ? c.name : '';
+    sh.querySelector('#hcBack').addEventListener('click', openChildren);
+    sh.querySelector('#hcSave').addEventListener('click', function(){
+      var name = N.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!name){ sh.querySelector('#hcErr').textContent = 'Add their name.'; N.focus(); return; }
+      var now = new Date().toISOString(), me = homeMe(), job;
+      if (c){
+        var doc = Object.assign({}, c, { name: name, updatedByUid: me, updatedAt: now }); delete doc.id;
+        job = dbRef.collection(HOME_CHILDREN).doc(c.id).set(doc);
+      } else {
+        var top = (home.children || []).reduce(function(m, x){ return Math.max(m, x.order || 0); }, 0);
+        job = dbRef.collection(HOME_CHILDREN).doc('k' + hdNewId()).set({ homeId: homeId(), name: name, order: top + 1, createdByUid: me, createdAt: now, updatedByUid: me, updatedAt: now });
+      }
+      job.catch(hrFail(c ? 'save that' : 'add them'));
+      openChildren();
+      showPinToast(c ? 'Saved' : name + ' added', false, CHECK_SVG);
+    });
+    var del = sh.querySelector('#hcDel');
+    if (del) del.addEventListener('click', function(){
+      var n = goalsOf('child', c.id).length;
+      askConfirm('Remove ' + c.name + '?' + (n ? '\n\nTheir ' + (n === 1 ? 'life goal goes' : n + ' life goals go') + ' too.' : ''), { yes: 'Remove' }).then(function(ok){
+        if (!ok) return;
+        var b = dbRef.batch();
+        goalsOf('child', c.id).forEach(function(g){ b.delete(dbRef.collection(HOME_GOALS).doc(g.id)); });
+        b.delete(dbRef.collection(HOME_CHILDREN).doc(c.id));
+        b.commit().catch(hrFail('remove them'));
+        openChildren();
+        showPinToast(c.name + ' removed', false, CHECK_SVG);
+      });
+    });
+    setTimeout(function(){ try { N.focus(); } catch(e){} }, 60);
+  }
+
+  // ---- the nanny's hours (2026-12-31, Shaun): Magda's usual week, and changes by date ----
+  // ledger_home_hours/<homeId>_<uid>: weekly { mon..sun: { start, end } | null } and days
+  // { 'YYYY-MM-DD': { off: true, note } | { off: false, start, end, note } }. Everyone at Home
+  // and the kitchen sees them; admins change them (here, or by telling Claude).
+  var HOURS_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  var HOURS_DAY_NAME = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+  function hoursDocs(){
+    return (home.hours || []).filter(function(h){ var m = homeMember(h.uid); return m && m.status === 'active'; })
+      .sort(function(a, b){ return String(homeNameOf(a.uid)).localeCompare(String(homeNameOf(b.uid))); });
+  }
+  function hoursDoc(uid){ return (home.hours || []).find(function(h){ return h.uid === uid; }) || null; }
+  function hoursDayKey(d){ return HOURS_DAYS[(hdDay(d).getDay() + 6) % 7]; }
+  // a day's hours: its change if there is one, else the usual week; null when off
+  function hoursOn(h, d){
+    var ch = h && h.days && h.days[d];
+    if (ch) return ch.off ? { off: true, note: ch.note || '', changed: true } : { start: ch.start, end: ch.end, note: ch.note || '', changed: true };
+    var w = h && h.weekly && h.weekly[hoursDayKey(d)];
+    return w && w.start && w.end ? { start: w.start, end: w.end, changed: false } : { off: true, changed: false };
+  }
+  function hoursT(t){ return String(t || '').replace(/^0(\d)/, '$1'); }
+  function hoursSpan(x){ return hoursT(x.start) + '–' + hoursT(x.end); }
+  // who may have hours: people at Home who aren't admins (the nanny), and anyone who has some
+  function hoursPeople(){
+    var have = {};
+    (home.hours || []).forEach(function(h){ have[h.uid] = true; });
+    return homeActiveMembers().filter(function(m){ return m.role !== 'admin' || have[m.uid]; });
+  }
+  function hoursClean(h){ var o = Object.assign({}, h); delete o.id; return o; }
+  // write a person's hours on top of what's there: weekly days merged, each date set or cleared
+  function hoursWrite(uid, weekly, days){
+    var H = homeId(), cur = hoursDoc(uid), now = new Date().toISOString();
+    var doc = Object.assign(cur ? hoursClean(cur) : {}, { homeId: H, uid: uid, createdAt: (cur && cur.createdAt) || now, updatedByUid: homeMe(), updatedAt: now });
+    var wk = {};
+    HOURS_DAYS.forEach(function(k){ var v = cur && cur.weekly ? cur.weekly[k] : null; wk[k] = v && v.start ? { start: v.start, end: v.end } : null; });
+    if (weekly) HOURS_DAYS.forEach(function(k){ if (k in weekly) wk[k] = weekly[k] && weekly[k].start ? { start: weekly[k].start, end: weekly[k].end } : null; });
+    doc.weekly = wk;
+    var dd = Object.assign({}, (cur && cur.days) || {});
+    Object.keys(days || {}).forEach(function(d){ if (days[d]) dd[d] = days[d]; else delete dd[d]; });
+    // changes more than 60 days old are let go
+    var old = fmtDate(addDays(todayStr(), -60));
+    Object.keys(dd).forEach(function(d){ if (d < old) delete dd[d]; });
+    doc.days = dd;
+    return dbRef.collection(HOME_HOURS).doc(H + '_' + uid).set(doc);
+  }
+  function hdHoursBox(){
+    var kxm = hdKx, docs = hoursDocs(), admin = homeIsAdmin() && !kxm;
+    if (!docs.length && !admin) return null;
+    var title = docs.length === 1 ? homeNameOf(docs[0].uid) + '’s hours' : 'Hours';
+    var parts = hdBox('hours', HOURS_ICON, title, docs.length ? 'This week' : '');
+    if (admin && docs.length){
+      var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'hd-textbtn'; ch.id = 'hdHoursChange'; ch.textContent = 'Change';
+      ch.setAttribute('aria-label', 'Change ' + title);
+      ch.addEventListener('click', function(){ openHoursSheet(docs[0].uid); });
+      parts.acts.appendChild(ch);
+    }
+    if (!docs.length){
+      var inv = document.createElement('button'); inv.type = 'button'; inv.className = 'hd-invite'; inv.id = 'hdHoursSet';
+      inv.innerHTML = '<span class="hd-invite-t">Set the nanny’s hours</span><span class="hd-invite-s">Her usual week, and the days that change — so everyone can see when she’s here.</span>';
+      inv.addEventListener('click', function(){ openHoursSheet(null); });
+      parts.body.appendChild(inv);
+      return parts.box;
+    }
+    var t = todayStr(), ws = mealsMonday(t);
+    docs.forEach(function(h){
+      var who = homeNameOf(h.uid), wrap = document.createElement('div'); wrap.className = 'hd-hrs';
+      var now = hoursOn(h, t);
+      var big = document.createElement('div'); big.className = 'hd-hrs-today' + (now.off ? ' off' : '');
+      var l = document.createElement('span'); l.className = 'hd-hrs-l'; l.textContent = now.off ? who + ' is off today' : who + ' today';
+      big.appendChild(l);
+      if (!now.off){ var v = document.createElement('span'); v.className = 'hd-hrs-v'; v.textContent = hoursSpan(now); big.appendChild(v); }
+      if (now.note){ var n = document.createElement('span'); n.className = 'hd-hrs-note'; n.textContent = now.note; big.appendChild(n); }
+      wrap.appendChild(big);
+      wrap.appendChild(hdHoursStrip(h, ws, 'This week'));
+      var nx = hdHoursStrip(h, fmtDate(addDays(ws, 7)), 'Next week'); nx.classList.add('hd-hrs-next');
+      wrap.appendChild(nx);
+      parts.body.appendChild(wrap);
+    });
+    return parts.box;
+  }
+  function hdHoursStrip(h, ws, label){
+    var t = todayStr(), box = document.createElement('div'); box.className = 'hd-hrs-wk';
+    var lb = document.createElement('p'); lb.className = 'hd-mini-l'; lb.textContent = label;
+    box.appendChild(lb);
+    var strip = document.createElement('div'); strip.className = 'hd-hrs-strip'; strip.setAttribute('role', 'list'); strip.setAttribute('aria-label', homeNameOf(h.uid) + '’s hours, ' + label.toLowerCase());
+    var notes = [];
+    for (var i = 0; i < 7; i++){
+      var d = fmtDate(addDays(ws, i)), x = hoursOn(h, d);
+      var c = document.createElement('div'); c.setAttribute('role', 'listitem');
+      c.className = 'hd-hrs-day' + (d === t ? ' today' : '') + (d < t ? ' past' : '') + (x.off ? ' off' : '') + (x.changed ? ' changed' : '');
+      c.innerHTML = '<span class="hd-hrs-dn"></span><span class="hd-hrs-a"></span><span class="hd-hrs-b"></span>';
+      c.querySelector('.hd-hrs-dn').textContent = d === t ? 'Today' : hdWeekday(d);
+      c.querySelector('.hd-hrs-a').textContent = x.off ? 'Off' : hoursT(x.start);
+      c.querySelector('.hd-hrs-b').textContent = x.off ? '' : hoursT(x.end);
+      if (x.changed){ var dot = document.createElement('span'); dot.className = 'hd-hrs-dot'; dot.setAttribute('aria-hidden', 'true'); c.appendChild(dot); }
+      c.setAttribute('aria-label', hdDayLong(d) + ': ' + (x.off ? 'off' : hoursSpan(x)) + (x.changed ? ', changed' : '') + (x.note ? ', ' + x.note : ''));
+      strip.appendChild(c);
+      if (x.changed && d >= t) notes.push({ d: d, x: x });
+    }
+    box.appendChild(strip);
+    // what's different this week, in words: "Fri 8 · Off · Holiday"
+    hoursRuns(notes).forEach(function(r){
+      var p = document.createElement('p'); p.className = 'hd-hrs-chg';
+      p.innerHTML = '<span class="hd-hrs-dot" aria-hidden="true"></span><span></span>';
+      p.lastChild.textContent = hoursRunText(r);
+      box.appendChild(p);
+    });
+    return box;
+  }
+  // consecutive dates with the same change, as one run
+  function hoursRuns(list){
+    var out = [];
+    list.forEach(function(o){
+      var last = out[out.length - 1], same = last && fmtDate(addDays(last.to, 1)) === o.d && !!last.x.off === !!o.x.off &&
+        (last.x.start || '') === (o.x.start || '') && (last.x.end || '') === (o.x.end || '') && (last.x.note || '') === (o.x.note || '');
+      if (same) last.to = o.d; else out.push({ from: o.d, to: o.d, x: o.x });
+    });
+    return out;
+  }
+  function hoursRunText(r){
+    var when = r.from === r.to ? hdDayShort(r.from) + ' ' + hdDay(r.from).toLocaleDateString('en-GB', { month: 'short' }) : hdRange(r.from, r.to);
+    return [when, r.x.off ? 'Off' : hoursSpan(r.x), r.x.note || ''].filter(Boolean).join(' · ');
+  }
+  // the admin's sheet: whose hours, the usual week, and changes for a day or a period
+  function openHoursSheet(uid){
+    if (!homeIsAdmin() || hdKx) return;
+    var people = hoursPeople();
+    if (!uid) uid = (hoursDocs()[0] || {}).uid || ((people.find(function(m){ return m.role === 'member'; }) || people[0] || {}).uid);
+    if (!uid){
+      homeHost().open('<div class="sheet-handle"></div>' + sheetHead(HOURS_ICON, 'Hours', '', '') +
+        '<p class="rq-empty">Add the nanny to Home first (Settings → Home → People), then set her hours here.</p>');
+      return;
+    }
+    var name = homeNameOf(uid), claude = askClaudeAvailable() || askClaudeHomeAvailable();
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead(HOURS_ICON, '<span id="hhTitle"></span>', 'Everyone at Home sees them, and the kitchen screen.', '') +
+      (people.length > 1 ? '<div class="cu-seg hh-who" id="hhWho" role="group" aria-label="Whose hours"></div>' : '') +
+      (claude ? '<form class="hh-claude" id="hhClaude"><span class="hh-claude-ic" aria-hidden="true">' + UI_ICON.spark + '</span>' +
+        '<input type="text" id="hhClaudeIn" maxlength="300" autocomplete="off" aria-label="Tell Claude a change to the hours"><button type="submit" class="hh-claude-go" aria-label="Send to Claude">' + UI_ICON.arrowRight + '</button></form>' : '') +
+      '<p class="hg-group">Usual week</p>' +
+      '<div class="hh-week" id="hhWeek"></div>' +
+      '<button type="button" class="btn-primary hh-save" id="hhSaveWeek">Save the usual week</button>' +
+      '<p class="hg-group hh-chg-l">Changes</p>' +
+      '<div class="hh-upcoming" id="hhUpcoming"></div>' +
+      '<div class="hh-form">' +
+        '<div class="seg-toggle" id="hhSpan" role="group" aria-label="One day or a period"><button type="button" data-v="day" class="sel" aria-pressed="true">One day</button><button type="button" data-v="period" aria-pressed="false">A period</button></div>' +
+        '<div class="he-times"><div class="field"><label for="hhFrom" id="hhFromL">Day</label><input type="date" id="hhFrom"></div><div class="field" id="hhToF" hidden><label for="hhTo">Until</label><input type="date" id="hhTo"></div></div>' +
+        '<div class="seg-toggle" id="hhKind" role="group" aria-label="Off or different times"><button type="button" data-v="off" class="sel" aria-pressed="true">Off</button><button type="button" data-v="times" aria-pressed="false">Different times</button></div>' +
+        '<div class="he-times" id="hhTimes" hidden><div class="field"><label for="hhS">Starts</label><input type="time" id="hhS" value="08:00"></div><div class="field"><label for="hhE">Ends</label><input type="time" id="hhE" value="17:30"></div></div>' +
+        '<div class="field"><label for="hhNote">Note <span class="pp-opt">optional</span></label><input type="text" id="hhNote" maxlength="60" autocomplete="off" placeholder="Holiday, dentist…"></div>' +
+        '<p class="auth-error" id="hhErr" role="alert"></p>' +
+        '<button type="button" class="btn-primary" id="hhAdd">Add the change</button>' +
+      '</div>');
+    doneKeysIn(sh);
+    sh.querySelector('#hhTitle').textContent = name + '’s hours';
+    var who = sh.querySelector('#hhWho');
+    if (who) people.forEach(function(m){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'cu-seg-btn' + (m.uid === uid ? ' sel' : ''); b.textContent = m.displayName || 'Someone';
+      b.setAttribute('aria-pressed', m.uid === uid ? 'true' : 'false');
+      b.addEventListener('click', function(){ if (m.uid !== uid) openHoursSheet(m.uid); });
+      who.appendChild(b);
+    });
+    var ci = sh.querySelector('#hhClaudeIn');
+    if (ci){
+      ci.placeholder = 'Tell Claude a change… “' + name + ' is off next Friday”';
+      sh.querySelector('#hhClaude').addEventListener('submit', function(ev){
+        ev.preventDefault();
+        var v = ci.value.replace(/\s+/g, ' ').trim();
+        if (!v) return;
+        openAskClaudeSheet();
+        var inp = document.getElementById('acInput');
+        if (!inp) return;
+        inp.value = name + '’s hours: ' + v;
+        acSend();
+      });
+    }
+    // the usual week: each day on or off, with its times
+    var week = sh.querySelector('#hhWeek'), cur = hoursDoc(uid), wk = {};
+    HOURS_DAYS.forEach(function(k){
+      var v = cur && cur.weekly && cur.weekly[k];
+      wk[k] = v && v.start ? { on: true, start: v.start, end: v.end } : { on: !cur && k !== 'sat' && k !== 'sun', start: '08:00', end: '17:30' };
+      var row = document.createElement('div'); row.className = 'hh-day';
+      var sw = document.createElement('button'); sw.type = 'button'; sw.className = 'hh-day-sw'; sw.setAttribute('role', 'switch');
+      sw.textContent = HOURS_DAY_NAME[k];
+      var s = document.createElement('input'); s.type = 'time'; s.className = 'hh-t'; s.value = wk[k].start; s.setAttribute('aria-label', HOURS_DAY_NAME[k] + ' starts');
+      var dash = document.createElement('span'); dash.className = 'hh-dash'; dash.textContent = '–'; dash.setAttribute('aria-hidden', 'true');
+      var e = document.createElement('input'); e.type = 'time'; e.className = 'hh-t'; e.value = wk[k].end; e.setAttribute('aria-label', HOURS_DAY_NAME[k] + ' ends');
+      var off = document.createElement('span'); off.className = 'hh-off'; off.textContent = 'Off';
+      function set(){
+        sw.setAttribute('aria-checked', wk[k].on ? 'true' : 'false');
+        sw.setAttribute('aria-label', HOURS_DAY_NAME[k] + (wk[k].on ? ', working' : ', off'));
+        row.classList.toggle('on', wk[k].on);
+      }
+      sw.addEventListener('click', function(){ wk[k].on = !wk[k].on; set(); });
+      s.addEventListener('change', function(){ wk[k].start = s.value; });
+      e.addEventListener('change', function(){ wk[k].end = e.value; });
+      set();
+      row.appendChild(sw); row.appendChild(s); row.appendChild(dash); row.appendChild(e); row.appendChild(off);
+      week.appendChild(row);
+    });
+    sh.querySelector('#hhSaveWeek').addEventListener('click', function(){
+      var out = {}, bad = null;
+      HOURS_DAYS.forEach(function(k){
+        if (!wk[k].on){ out[k] = null; return; }
+        if (!wk[k].start || !wk[k].end || wk[k].end <= wk[k].start) bad = HOURS_DAY_NAME[k];
+        out[k] = { start: wk[k].start, end: wk[k].end };
+      });
+      if (bad){ showPinToast(bad + ': it needs to end after it starts', true); return; }
+      var before = cur ? hoursClean(cur) : null;
+      hoursWrite(uid, out, {}).then(function(){
+        showActionToast(name + '’s usual week saved', 'Undo', function(){
+          if (before) dbRef.collection(HOME_HOURS).doc(homeId() + '_' + uid).set(Object.assign(before, { updatedByUid: homeMe(), updatedAt: new Date().toISOString() })).catch(hrFail('undo that'));
+          else dbRef.collection(HOME_HOURS).doc(homeId() + '_' + uid).delete().catch(hrFail('undo that'));
+        });
+      }).catch(hrFail('save the hours'));
+    });
+    // a change: one day or a period, off or different times
+    var st = { span: 'day', kind: 'off' };
+    function seg(id, key, after){
+      sh.querySelectorAll('#' + id + ' button').forEach(function(b){
+        b.addEventListener('click', function(){
+          st[key] = b.dataset.v;
+          sh.querySelectorAll('#' + id + ' button').forEach(function(x){ x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          after();
+        });
+      });
+    }
+    var From = sh.querySelector('#hhFrom'), To = sh.querySelector('#hhTo');
+    From.value = todayStr(); To.value = fmtDate(addDays(todayStr(), 4));
+    seg('hhSpan', 'span', function(){ sh.querySelector('#hhToF').hidden = st.span !== 'period'; sh.querySelector('#hhFromL').textContent = st.span === 'period' ? 'From' : 'Day'; });
+    seg('hhKind', 'kind', function(){ sh.querySelector('#hhTimes').hidden = st.kind !== 'times'; });
+    sh.querySelector('#hhAdd').addEventListener('click', function(){
+      var err = sh.querySelector('#hhErr'), a = From.value, z = st.span === 'period' ? To.value : From.value;
+      err.textContent = '';
+      if (!a || !z){ err.textContent = 'Choose the day.'; return; }
+      if (z < a){ err.textContent = 'The end comes before the start.'; return; }
+      var n = Math.round((hdDay(z) - hdDay(a)) / 86400000) + 1;
+      if (n > 92){ err.textContent = 'Up to three months at a time.'; return; }
+      var note = sh.querySelector('#hhNote').value.replace(/\s+/g, ' ').trim().slice(0, 60), entry;
+      if (st.kind === 'off') entry = { off: true };
+      else {
+        var S = sh.querySelector('#hhS').value, E = sh.querySelector('#hhE').value;
+        if (!S || !E || E <= S){ err.textContent = 'It needs to end after it starts.'; return; }
+        entry = { off: false, start: S, end: E };
+      }
+      if (note) entry.note = note;
+      var c0 = hoursDoc(uid), days = {}, back = {};
+      for (var i = 0; i < n; i++){ var d = fmtDate(addDays(a, i)); days[d] = entry; back[d] = (c0 && c0.days && c0.days[d]) || null; }
+      hoursWrite(uid, null, days).then(function(){
+        sh.querySelector('#hhNote').value = '';
+        showActionToast('Change added', 'Undo', function(){ hoursWrite(uid, null, back).catch(hrFail('undo that')); });
+      }).catch(hrFail('add the change'));
+    });
+    // what's coming up, each run with a remove
+    var up = sh.querySelector('#hhUpcoming');
+    home.detailRefresh = function(){ if (!document.body.contains(up)){ home.detailRefresh = null; return; } paintUp(); };
+    paintUp();
+    function paintUp(){
+      up.innerHTML = '';
+      var h = hoursDoc(uid), t = todayStr(), list = [];
+      Object.keys((h && h.days) || {}).sort().forEach(function(d){ if (d >= t) list.push({ d: d, x: hoursOn(h, d) }); });
+      var runs = hoursRuns(list);
+      if (!runs.length){ var p = document.createElement('p'); p.className = 'rq-empty hh-none'; p.textContent = 'No changes coming up.'; up.appendChild(p); return; }
+      runs.forEach(function(r){
+        var row = document.createElement('div'); row.className = 'hh-run';
+        var tx = document.createElement('span'); tx.className = 'hh-run-t'; tx.textContent = hoursRunText(r);
+        var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'hh-run-x'; rm.innerHTML = CLOSE_SVG;
+        rm.setAttribute('aria-label', 'Remove: ' + hoursRunText(r));
+        rm.addEventListener('click', function(){
+          var cur2 = hoursDoc(uid), days = {}, back = {};
+          for (var d = r.from; d <= r.to; d = fmtDate(addDays(d, 1))){ days[d] = null; back[d] = (cur2 && cur2.days && cur2.days[d]) || null; }
+          hoursWrite(uid, null, days).then(function(){
+            showActionToast('Change removed', 'Undo', function(){ hoursWrite(uid, null, back).catch(hrFail('undo that')); });
+          }).catch(hrFail('remove that'));
+        });
+        row.appendChild(tx); row.appendChild(rm);
+        up.appendChild(row);
+      });
+    }
+  }
+
   // ---- Home's calendar: an event, and adding or changing one ----
   function openHomeEvent(id){
     var e = (home.events || []).find(function(x){ return x.id === id; });
@@ -22019,18 +23195,19 @@
     var note = sh.querySelector('#heNote'); if (e.note) note.textContent = e.note; else note.remove();
     var by = sh.querySelector('#heBy');
     if (e.source === 'calendar') by.textContent = 'Read only here — change it in the calendar it comes from.';
+    else if (e.createdByUid && homeIsScreen(e.createdByUid)) by.textContent = e.asUid ? 'Added by ' + homeNameOf(e.asUid) + ', on the kitchen screen' : 'Added on the kitchen screen';
     else if (e.createdByUid) by.textContent = 'Added by ' + (e.createdByUid === homeMe() ? 'you' : homeNameOf(e.createdByUid));
     else by.remove();
     if (can){
-      sh.querySelector('#heEdit').addEventListener('click', function(){ openHomeEventForm(e, e.date); });
-      sh.querySelector('#heDel').addEventListener('click', function(){
+      sh.querySelector('#heEdit').addEventListener('click', kxGuard(function(){ openHomeEventForm(e, e.date); }));
+      sh.querySelector('#heDel').addEventListener('click', kxGuard(function(){
         askConfirm('Delete “' + (e.title || 'this event') + '”?\n\nIt goes from Home’s calendar for everyone.', { yes: 'Delete' }).then(function(ok){
           if (!ok) return;
           dbRef.collection(HOME_EVENTS).doc(e.id).delete().catch(hrFail('delete the event'));
           homeHost().close();
           showPinToast('Deleted', false, CHECK_SVG);
         });
-      });
+      }));
     }
   }
   function openHomeEventForm(e, date){
@@ -22088,6 +23265,12 @@
       delete base.id;
       var rec = Object.assign(base, { title: title, date: D.value, endDate: until, time: start, endTime: stop,
         note: N.value.trim().slice(0, 500) || null, updatedByUid: me, updatedAt: now });
+      // who it's for on the kitchen screen; a person's own edit keeps it only if it names them
+      if (home.surface === 'kitchen'){
+        var as = kxAs();
+        if (!as){ kxWho(function(){ save.click(); }); return; }
+        rec.asUid = as;
+      } else if ('asUid' in rec && rec.asUid !== me) rec.asUid = null;
       var ref = e ? dbRef.collection(HOME_EVENTS).doc(e.id) : dbRef.collection(HOME_EVENTS).doc();
       // written at once (and offline): the sheet closes now, not when the server answers
       ref.set(rec).catch(hrFail(e ? 'save the event' : 'add the event'));
@@ -22148,14 +23331,18 @@
     });
   }
   function mealsWrite(ws, patch){
+    // the kitchen screen writes in its own name, with who's at it beside it
+    if (home.surface === 'kitchen' && !kxAs()){ kxWho(function(){ mealsWrite(ws, patch); }); return Promise.resolve(); }
     var cur = mealsDoc(ws), now = new Date().toISOString();
-    var base = { homeId: home.me.homeId, weekStart: ws, updatedAt: now, updatedByUid: homeMe() };
+    var base = { homeId: home.me.homeId, weekStart: ws, updatedAt: now, updatedByUid: homeMe(), updatedAsUid: home.surface === 'kitchen' ? kxAs() : null };
     if (!cur){ base.createdAt = now; if (!patch.people) base.people = mealsPeople(ws); }
     return dbRef.collection(HOME_MEALS).doc(home.me.homeId + '_' + ws).set(Object.assign(base, patch), { merge: true })
       .catch(hrFail('save the meals'));
   }
   // the Meals box on Home: admins always (it's the way in); anyone else once something is planned
-  function mealsPinShown(){ return homeOn() && (homeIsAdmin() || mealsAny(mealsWeeks()[0]) || mealsAny(mealsWeeks()[1])); }
+  function mealsPinShown(){ return homeOn() && (mealsCanPlan() || mealsAny(mealsWeeks()[0]) || mealsAny(mealsWeeks()[1])); }
+  // who plans the meals: an admin, and the kitchen screen (naming who's at it)
+  function mealsCanPlan(){ return homeIsAdmin() || (home.surface === 'kitchen' && homeOn()); }
   function mealsRange(ws){
     var a = new Date(ws + 'T12:00:00'), z = addDays(ws, 6);
     var f = function(d, m){ return d.toLocaleDateString('en-GB', m ? { day: 'numeric', month: 'short' } : { day: 'numeric' }); };
@@ -22164,7 +23351,7 @@
 
   function openMealsSheet(week){
     mealsUi = { week: week || 0, edit: null, draft: '', also: {}, people: null, earlier: false };
-    var admin = homeIsAdmin();
+    var admin = mealsCanPlan();
     var sh = homeHost().open('<div class="sheet-handle"></div>' +
       sheetHead(MEALS_ICON, 'Meals', admin ? 'Breakfast, lunch and dinner, for each of them.' : 'What’s planned to eat, by Shaun and Abi.', '') +
       '<div class="mp-wrap' + (isWide() ? ' wide' : '') + '" id="mpWrap">' +
@@ -23341,7 +24528,7 @@
         var item = document.createElement('div');
         var when = document.createElement('span'); when.className = 'rq-when'; when.textContent = rqWhen(e.at);
         var head = document.createElement('div'); head.className = 'rq-ev-head';
-        var w = document.createElement('span'); w.className = 'rq-who'; w.textContent = homeWho(e.actorUid);
+        var w = document.createElement('span'); w.className = 'rq-who'; w.textContent = hrActorName(e);
         item.className = 'rq-ev human' + (e.type !== 'comment' ? ' og-ev-wait' : '') + (e.actorUid === homeMe() ? ' self' : '');
         head.appendChild(w); head.appendChild(when); item.appendChild(head);
         if (e.type !== 'comment'){ var st = document.createElement('p'); st.className = 'og-ev-state'; st.textContent = ogEventText(e); item.appendChild(st); }
@@ -23769,6 +24956,8 @@
 
   // ---- hosts: Shaun's sheet, or the portal's ----
   function homeHost(){
+    // the kitchen layout (the screen itself, or an admin's kitchen view) has its own sheet
+    if (kxActive()) return { open: kxSheetOpen, close: kxSheetClose };
     if (home.surface === 'owner') return {
       open: function(html){
         activeSheetRefresh = null; editingId = null;
@@ -23783,6 +24972,7 @@
   function homeCloseAll(){
     home.detailRefresh = null; home.listRefresh = null; home.mealsRefresh = null;
     if (rqTimelineStop){ rqTimelineStop(); rqTimelineStop = null; }
+    if (kxActive()){ kxSheetClose(); return; }
     if (home.surface === 'owner') closeSheet(); else ppSheetClose();
   }
 
@@ -23895,8 +25085,9 @@
 
   // ---- the history: people above facts, said from the facts recorded ----
   function hrEventText(e, r){
-    var m = e.metadata || {}, who = homeWho(e.actorUid);
+    var m = e.metadata || {}, who = hrActorName(e);
     if (e.type === 'created'){
+      if (homeIsScreen(e.actorUid)) return 'Asked on the kitchen screen' + (m.asUid ? ' by ' + homeNameOf(m.asUid) : '');
       if (m.recurring) return 'Due ' + rqDayWord(m.occurrence) + ' · a regular one from ' + (e.actorUid === homeMe() ? 'you' : homeNameOf(e.actorUid));
       if (hrOwnIdea(r) && e.actorUid === r.createdByUid) return 'Added by ' + (e.actorUid === homeMe() ? 'you' : homeNameOf(e.actorUid));
       if (r.createdByUid && r.createdByUid !== r.requesterUid && e.actorUid === r.createdByUid)
@@ -23946,7 +25137,7 @@
         if (e.type === 'comment'){
           item.className = 'rq-ev human' + (e.actorUid === homeMe() ? ' self' : '');
           var head = document.createElement('div'); head.className = 'rq-ev-head';
-          var w = document.createElement('span'); w.className = 'rq-who'; w.textContent = homeWho(e.actorUid);
+          var w = document.createElement('span'); w.className = 'rq-who'; w.textContent = hrActorName(e);
           head.appendChild(w); head.appendChild(when);
           var p = document.createElement('p'); p.className = 'rq-text'; p.textContent = e.text || '';
           item.appendChild(head); item.appendChild(p);
@@ -24396,6 +25587,8 @@
       html += '<div class="set-card">' +
         settingsRow('setHomeOpen', 'Open Home', String(home.requests.filter(hrOpen).length || '')) +
         settingsRow('setHomePeople', 'People', String(homeActiveMembers().length)) +
+        settingsRow('setHomeChildren', 'Children', String((home.children || []).length || '')) +
+        settingsRow('setHomeKitchen', 'Kitchen screen', (home.screens || []).some(function(x){ return x.status === 'active'; }) ? 'On' : 'Off') +
         (legacy ? settingsRow('setHomeMigrate', 'Bring in requests with ' + escHome(partnerName()), legacy + (mig && mig.status === 'running' ? ' · moving…' : '')) : '') +
       '</div>' +
       (mig && mig.status === 'failed' ? '<p class="set-note">Couldn’t move them yet: <span id="setHomeMigErr"></span></p>' : '') +
@@ -24405,6 +25598,8 @@
     var c = document.getElementById('setHomeCreate'); if (c) c.addEventListener('click', createHome);
     var o = document.getElementById('setHomeOpen'); if (o) o.addEventListener('click', openHomeSheet);
     var pe = document.getElementById('setHomePeople'); if (pe) pe.addEventListener('click', openHomePeople);
+    var ch = document.getElementById('setHomeChildren'); if (ch) ch.addEventListener('click', openChildren);
+    var kt = document.getElementById('setHomeKitchen'); if (kt) kt.addEventListener('click', openKitchenScreens);
     var mg = document.getElementById('setHomeMigrate'); if (mg) mg.addEventListener('click', startHomeMigration);
     var me2 = document.getElementById('setHomeMigErr'); if (me2) me2.textContent = (home.migration && home.migration.error) || '';
   }
@@ -24526,6 +25721,449 @@
         .then(function(){ openHomePeople(); showPinToast(name + ' is at Home', false, CHECK_SVG); })
         .catch(function(e){ console.error(e); err.textContent = 'Couldn’t add them — check their account has its role, then try again.'; });
     });
+  }
+
+  // ---- the kitchen screen (2026-12-31, Shaun) ----
+  // A tablet on the kitchen wall, signed in as its own login (role 'kitchen', its record in
+  // ledger_home_screens). Full screen: a big clock and the date, then the week, everyone's
+  // today, the lists, the meals, the nanny's hours and the life goals — in larger type, for
+  // reading across the room. It ticks daily tasks and list items and adds to the lists;
+  // nothing else. It keeps the screen awake and dims overnight. An admin can open the same
+  // layout over their own Home ("Kitchen view") to see what it shows.
+  var kx = { root: null, preview: false, timer: null, day: '', wakeUntil: 0, lock: null, was: null, as: null };
+  var hdKx = false;   // true while the kitchen's boxes are being built: view, tick and add only
+  function kxActive(){ return !!kx.root; }
+  function startKitchen(){
+    if (pp.started) return;
+    pp.started = true;
+    lockApp(); renderGate('splash');
+    // the kitchen opens nothing by link
+    DEEP.action = null; DEEP.request = null; DEEP.view = null; DEEP.sprint = null; DEEP.home = null;
+    startHome('kitchen');
+  }
+  function renderKitchen(){
+    if (home.surface !== 'kitchen' || !home.meSeen) return;
+    if (!homeOn()){
+      kxClose();
+      lockApp(); renderGate('kitchen');
+      return;
+    }
+    if (!kx.root) kxOpen(false); else kxPaint();
+  }
+  // everyone with daily tasks on, admins first
+  function kxPeople(){
+    return homeActiveMembers().filter(function(m){ return dailyOn(m.uid); })
+      .sort(function(a, b){ return (a.role === b.role ? 0 : (a.role === 'admin' ? -1 : 1)) || String(a.displayName || '').localeCompare(String(b.displayName || '')); })
+      .map(function(m){ return m.uid; });
+  }
+  function kxOpen(preview){
+    if (kx.root) return;
+    kx.preview = !!preview;
+    kx.was = document.activeElement;
+    var el = document.createElement('div'); el.className = 'kx' + (preview ? ' kx-preview' : ''); el.id = 'kitchenApp';
+    if (preview){ el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Kitchen view'); }
+    document.body.appendChild(el);
+    kx.root = el;
+    document.body.classList.add('kx-on');
+    if (!preview) authGateEl().hidden = true;
+    kx.day = todayStr(); kx.wakeUntil = 0;
+    kxPaint();
+    kx.timer = setInterval(kxTick, 15000);
+    document.addEventListener('visibilitychange', kxVisible);
+    document.addEventListener('keydown', kxKey);
+    document.addEventListener('pointerdown', kxTouch, true);
+    document.addEventListener('keydown', kxTouch, true);
+    kxWake();
+    if (preview) setTimeout(function(){ var c = el.querySelector('#kxClose'); if (c) try { c.focus({ preventScroll: true }); } catch(e){} }, 30);
+  }
+  function kxClose(){
+    if (!kx.root) return;
+    clearInterval(kx.timer); kx.timer = null;
+    document.removeEventListener('visibilitychange', kxVisible);
+    document.removeEventListener('keydown', kxKey);
+    document.removeEventListener('pointerdown', kxTouch, true);
+    document.removeEventListener('keydown', kxTouch, true);
+    kx.as = null; var wl = document.querySelector('.kx-who'); if (wl) wl.remove();
+    if (kx.lock){ try { kx.lock.release(); } catch(e){} kx.lock = null; }
+    kxSheetClose();
+    var bd = document.getElementById('kxBackdrop'); if (bd) bd.remove();
+    kx.root.remove(); kx.root = null;
+    document.body.classList.remove('kx-on');
+    var was = kx.was; kx.was = null;
+    if (kx.preview && was && document.body.contains(was)) try { was.focus({ preventScroll: true }); } catch(e){}
+    kx.preview = false;
+  }
+  function kxKey(e){
+    if (e.key !== 'Escape' || !kx.root) return;
+    var wl = document.querySelector('.kx-who'); if (wl){ wl.remove(); return; }
+    var bd = document.getElementById('kxBackdrop');
+    if (bd && bd.classList.contains('open')){ kxSheetClose(); return; }
+    if (kx.preview && !document.querySelector('.cf-layer')) kxClose();
+  }
+  function kxPaint(){
+    var el = kx.root;
+    if (!el) return;
+    var keep = hdKeepCapture(), scroll = el.scrollTop;
+    el.innerHTML = '';
+    var band = document.createElement('header'); band.className = 'kx-band';
+    band.innerHTML = '<div class="kx-when"><span class="kx-clock" id="kxClock"></span><span class="kx-date-wrap"><span class="kx-date" id="kxDate"></span><span class="kx-home" id="kxHome"></span></span></div>';
+    band.querySelector('#kxHome').textContent = home.surface === 'kitchen' ? (home.homeName || (home.me && home.me.displayName) || 'Home') : 'Kitchen view';
+    if (kxWrites()){
+      var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'kx-as'; chip.id = 'kxAs'; chip.hidden = true;
+      chip.addEventListener('click', function(){ kxWho(null, true); });
+      var ask = document.createElement('button'); ask.type = 'button'; ask.className = 'kx-ask'; ask.id = 'kxAsk';
+      ask.innerHTML = BK_PLUS_SVG + '<span>Ask someone</span>';
+      ask.addEventListener('click', function(){ kxWho(openKitchenAsk); });
+      band.appendChild(chip); band.appendChild(ask);
+    }
+    if (kx.preview){
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'kx-close'; x.id = 'kxClose';
+      x.innerHTML = CLOSE_SVG + '<span>Close</span>';
+      x.addEventListener('click', kxClose);
+      band.appendChild(x);
+    }
+    el.appendChild(band);
+    var grid = document.createElement('div'); grid.className = 'hd kx-grid';
+    var cols = [document.createElement('div'), document.createElement('div'), document.createElement('div')];
+    cols.forEach(function(c, i){ c.className = 'kx-col kx-c' + (i + 1); grid.appendChild(c); });
+    hdKx = true;
+    try {
+      var cal = hdCalBox(), today = hdTodayBox(), lists = hdListsBox(), meals = hdMealsBox(), hours = hdHoursBox(), goals = hdGoalsBox();
+      [[cal, 0], [meals, 0], [today, 1], [hours, 1], [lists, 2], [goals, 2]].forEach(function(p){ if (p[0]) cols[p[1]].appendChild(p[0]); });
+      if (!today && !hours){ cols[1].remove(); grid.classList.add('no-c2'); }
+      if (!lists && !goals){ cols[2].remove(); grid.classList.add('no-c3'); }
+    } finally { hdKx = false; }
+    el.appendChild(grid);
+    var foot = document.createElement('footer'); foot.className = 'kx-foot';
+    if (home.surface === 'kitchen'){
+      foot.innerHTML = '<span class="kx-foot-t"></span><button type="button" class="btn-link kx-out" id="kxSignOut">Sign out</button>';
+      foot.querySelector('.kx-foot-t').textContent = (home.me && home.me.displayName ? home.me.displayName + ' · ' : '') + 'Kitchen screen';
+      foot.querySelector('#kxSignOut').addEventListener('click', function(){ if (cfOk(this, 'Sign this screen out?', { yes: 'Sign out' })) signOutLedger(); });
+    } else {
+      foot.innerHTML = '<span class="kx-foot-t">This is what the kitchen screen shows. Anyone can tick and add there; asking, comments, the calendar and meals start with “Who’s this?”.</span>';
+    }
+    el.appendChild(foot);
+    var dim = document.createElement('div'); dim.className = 'kx-dim'; dim.id = 'kxDim'; dim.hidden = true;
+    dim.innerHTML = '<span class="kx-dim-clock" id="kxDimClock"></span><span class="kx-dim-hint">Tap to wake</span>';
+    dim.addEventListener('click', function(){ kx.wakeUntil = Date.now() + 120000; kxDim(); });
+    el.appendChild(dim);
+    kxClock(); kxDim(); kxChip();
+    hdKeepRestore(el, keep);
+    el.scrollTop = scroll;
+  }
+  function kxHHMM(d){ return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function kxClock(){
+    if (!kx.root) return;
+    var now = new Date(), c = kx.root.querySelector('#kxClock'), d = kx.root.querySelector('#kxDate'), dc = kx.root.querySelector('#kxDimClock');
+    if (c) c.textContent = kxHHMM(now);
+    if (dc) dc.textContent = kxHHMM(now);
+    if (d) d.textContent = hdDayLong(todayStr());
+  }
+  // overnight (the screen's own hours, else 22:00–06:30) it dims to a quiet clock; a tap
+  // wakes it for two minutes. The same from and to means never.
+  function kxMin(t){ var m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
+  function kxInDim(now){
+    var s = home.me && home.me.screen, f = kxMin(s && s.dimFrom), t = kxMin(s && s.dimTo);
+    if (f == null) f = 22 * 60; if (t == null) t = 6 * 60 + 30;
+    if (f === t) return false;
+    var m = now.getHours() * 60 + now.getMinutes();
+    return f < t ? (m >= f && m < t) : (m >= f || m < t);
+  }
+  function kxDim(){
+    if (!kx.root) return;
+    var on = home.surface === 'kitchen' && kxInDim(new Date()) && Date.now() > kx.wakeUntil;
+    var d = kx.root.querySelector('#kxDim');
+    if (d) d.hidden = !on;
+    kx.root.classList.toggle('dimmed', on);
+  }
+  function kxTick(){
+    if (!kx.root) return;
+    if (todayStr() !== kx.day){
+      kx.day = todayStr();
+      // a new day: today's daily lists are asked for again
+      if (home.surface === 'kitchen' && homeOn()){ stopHomeData(); startHomeData(); }
+      kxPaint();
+      return;
+    }
+    kxClock(); kxDim(); kxAs();
+  }
+  function kxVisible(){ if (document.visibilityState === 'visible'){ kxWake(); kxTick(); } }
+  // keep the screen on (where the browser allows it; silently nothing where it doesn't)
+  function kxWake(){
+    if (!kx.root || kx.preview || home.surface !== 'kitchen') return;
+    try {
+      if (!navigator.wakeLock || document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(function(l){ kx.lock = l; }, function(){});
+    } catch(e){}
+  }
+  function kxSheetOpen(html){
+    var bd = document.getElementById('kxBackdrop');
+    if (!bd){
+      bd = document.createElement('div'); bd.className = 'sheet-backdrop kx-backdrop'; bd.id = 'kxBackdrop';
+      bd.innerHTML = '<div class="sheet" id="kxSheet" role="dialog" aria-modal="true"></div>';
+      document.body.appendChild(bd);
+    }
+    var sh = bd.querySelector('#kxSheet');
+    sh.innerHTML = html;
+    bd.classList.add('open');
+    bd.onclick = function(e){ if (e.target === bd) kxSheetClose(); };
+    var x = sh.querySelector('.sheet-close'); if (x) x.addEventListener('click', kxSheetClose);
+    return sh;
+  }
+  function kxSheetClose(){
+    var bd = document.getElementById('kxBackdrop');
+    if (bd) bd.classList.remove('open');
+    home.detailRefresh = null; home.listRefresh = null; home.mealsRefresh = null;
+  }
+
+  // ---- who's at the kitchen screen (2026-12-31, Shaun: "It should just need someone to say
+  // who's currently using the device first") ----
+  // Asking, commenting, the calendar and the meals wait until someone taps their name; it
+  // stays for three minutes from the last touch. Ticking and adding to a list never ask. The
+  // screen still writes as itself; the person is recorded beside it (asUid).
+  var KX_AS_MS = 3 * 60 * 1000;
+  function kxWrites(){ return home.surface === 'kitchen' && !!kx.root && !kx.preview; }
+  function kxAs(){
+    if (!kx.as) return null;
+    if (Date.now() - kx.as.at > KX_AS_MS || !homeMember(kx.as.uid)){ kx.as = null; kxChip(); return null; }
+    return kx.as.uid;
+  }
+  function kxTouch(){ if (kx.as && Date.now() - kx.as.at <= KX_AS_MS) kx.as.at = Date.now(); }
+  // run fn once someone has said who they are (at once, if someone just has); elsewhere, at once
+  function kxGuard(fn){ return function(){ var a = arguments, self = this; if (home.surface === 'kitchen') kxWho(function(){ fn.apply(self, a); }); else fn.apply(self, a); }; }
+  function kxWho(then, change){
+    if (home.surface !== 'kitchen'){ if (then) then(homeMe()); return; }
+    var cur = kxAs();
+    if (cur && !change){ kxTouch(); if (then) then(cur); return; }
+    var old = document.querySelector('.kx-who'); if (old) old.remove();
+    var layer = document.createElement('div'); layer.className = 'kx-who';
+    layer.innerHTML = '<div class="kx-who-card" role="dialog" aria-modal="true" aria-labelledby="kxWhoT"><p class="kx-who-t" id="kxWhoT">Who’s this?</p><p class="kx-who-s"></p>' +
+      '<div class="kx-who-people" id="kxWhoPeople"></div><div class="kx-who-acts"></div></div>';
+    layer.querySelector('.kx-who-s').textContent = cur ? 'Not ' + homeNameOf(cur) + '? Tap your name.' : 'Tap your name — it stays for a few minutes.';
+    var grid = layer.querySelector('#kxWhoPeople');
+    homeActiveMembers().slice().sort(function(a, b){ return (a.role === b.role ? 0 : (a.role === 'admin' ? -1 : 1)) || String(a.displayName || '').localeCompare(String(b.displayName || '')); }).forEach(function(m){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'kx-who-p' + (m.uid === cur ? ' sel' : '');
+      b.appendChild(hdAvatar(m.uid));
+      var n = document.createElement('span'); n.className = 'kx-who-n'; n.textContent = m.displayName || 'Someone';
+      b.appendChild(n);
+      b.addEventListener('click', function(){
+        kx.as = { uid: m.uid, at: Date.now() };
+        layer.remove(); kxChip();
+        if (then) then(m.uid);
+      });
+      grid.appendChild(b);
+    });
+    var acts = layer.querySelector('.kx-who-acts');
+    if (cur){
+      var clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn-link kx-who-clear'; clr.id = 'kxWhoClear'; clr.textContent = 'Nobody — clear it';
+      clr.addEventListener('click', function(){ kx.as = null; layer.remove(); kxChip(); });
+      acts.appendChild(clr);
+    }
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'btn-quiet kx-who-cancel'; no.textContent = 'Cancel';
+    no.addEventListener('click', function(){ layer.remove(); });
+    acts.appendChild(no);
+    layer.addEventListener('click', function(e){ if (e.target === layer) layer.remove(); });
+    document.body.appendChild(layer);
+    setTimeout(function(){ var f = grid.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch(e){} }, 30);
+  }
+  // the chip in the band: "Abi · Change"
+  function kxChip(){
+    var c = kx.root && kx.root.querySelector('#kxAs');
+    if (!c) return;
+    var uid = kx.as && Date.now() - kx.as.at <= KX_AS_MS ? kx.as.uid : null;
+    c.hidden = !uid;
+    c.innerHTML = '';
+    if (!uid) return;
+    c.appendChild(hdAvatar(uid));
+    var n = document.createElement('span'); n.className = 'kx-as-n'; n.textContent = homeNameOf(uid);
+    var ch = document.createElement('span'); ch.className = 'kx-as-c'; ch.textContent = 'Change';
+    c.appendChild(n); c.appendChild(ch);
+    c.setAttribute('aria-label', 'Using the screen: ' + homeNameOf(uid) + '. Change');
+  }
+  // asking someone, at the screen: from whoever's here (or another), to anyone at Home
+  function openKitchenAsk(){
+    var as = kxAs();
+    if (!as){ kxWho(openKitchenAsk); return; }
+    var people = homeActiveMembers().slice().sort(function(a, b){ return (a.role === b.role ? 0 : (a.role === 'admin' ? -1 : 1)) || String(a.displayName || '').localeCompare(String(b.displayName || '')); });
+    var st = { from: as, to: null, timing: 'none', shared: true };
+    var sh = kxSheetOpen('<div class="sheet-handle"></div>' + sheetHead('', 'Ask someone', '', '') +
+      '<p class="hg-group">From</p><div class="cu-seg kx-pick" id="kaFrom" role="group" aria-label="From"></div>' +
+      '<p class="hg-group">To</p><div class="cu-seg kx-pick" id="kaTo" role="group" aria-label="To"></div>' +
+      '<div class="field"><label for="kaText">What’s needed</label><input type="text" id="kaText" maxlength="280" autocomplete="off" placeholder="Pick up Leo at 3, buy birthday card…"></div>' +
+      '<div class="field"><label for="kaNote">Note <span class="pp-opt">optional</span></label><textarea id="kaNote" rows="2" maxlength="500"></textarea></div>' +
+      '<div class="seg-toggle" id="kaWhen" role="group" aria-label="When"><button type="button" data-v="none" class="sel" aria-pressed="true">Any time</button><button type="button" data-v="today" aria-pressed="false">Today</button><button type="button" data-v="date" aria-pressed="false">A day</button></div>' +
+      '<div class="field" id="kaDateF" hidden><label for="kaDate">Day</label><input type="date" id="kaDate"></div>' +
+      '<div class="set-card"><button type="button" class="set-row on" id="kaShared" role="switch" aria-checked="true"><span class="set-row-label">Everyone at Home sees it</span><span class="ls-switch" aria-hidden="true"></span></button></div>' +
+      '<p class="set-note" id="kaPrivNote" hidden>Only the two of them will see it — it leaves this screen once it’s sent.</p>' +
+      '<p class="auth-error" id="kaErr" role="alert"></p>' +
+      '<button type="button" class="btn-primary" id="kaSend">Send</button>');
+    doneKeysIn(sh);
+    function chips(id, key){
+      var box = sh.querySelector('#' + id); box.innerHTML = '';
+      people.forEach(function(m){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'cu-seg-btn' + (st[key] === m.uid ? ' sel' : ''); b.textContent = m.displayName || 'Someone';
+        b.setAttribute('aria-pressed', st[key] === m.uid ? 'true' : 'false');
+        b.addEventListener('click', function(){ st[key] = m.uid; chips(id, key); });
+        box.appendChild(b);
+      });
+    }
+    chips('kaFrom', 'from'); chips('kaTo', 'to');
+    sh.querySelector('#kaDate').value = fmtDate(addDays(todayStr(), 1));
+    sh.querySelectorAll('#kaWhen button').forEach(function(b){
+      b.addEventListener('click', function(){
+        st.timing = b.dataset.v;
+        sh.querySelectorAll('#kaWhen button').forEach(function(x){ x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        sh.querySelector('#kaDateF').hidden = st.timing !== 'date';
+      });
+    });
+    var sw = sh.querySelector('#kaShared');
+    sw.addEventListener('click', function(){ st.shared = !st.shared; sw.classList.toggle('on', st.shared); sw.setAttribute('aria-checked', st.shared ? 'true' : 'false'); sh.querySelector('#kaPrivNote').hidden = st.shared; });
+    sh.querySelector('#kaSend').addEventListener('click', function(){
+      var err = sh.querySelector('#kaErr'), t = sh.querySelector('#kaText').value.replace(/\s+/g, ' ').trim(), n = sh.querySelector('#kaNote').value.trim();
+      if (!st.to){ err.textContent = 'Choose who it’s to.'; return; }
+      if (!t){ err.textContent = 'Say what’s needed.'; sh.querySelector('#kaText').focus(); return; }
+      var d = st.timing === 'today' ? todayStr() : (st.timing === 'date' ? sh.querySelector('#kaDate').value : null);
+      if (st.timing === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(d || '')){ err.textContent = 'Choose a day.'; return; }
+      var who = kxAs();
+      if (!who){ kxWho(function(){ sh.querySelector('#kaSend').click(); }); return; }
+      var me = homeMe(), now = new Date().toISOString(), ref = dbRef.collection(HOME_REQ).doc(), b = dbRef.batch();
+      var parts = st.from === st.to ? [st.from] : [st.from, st.to];
+      b.set(ref, { homeId: home.me.homeId, text: t.slice(0, 280), note: n ? n.slice(0, 500) : null, requestedTiming: d ? 'date' : 'none', requestedDate: d || null,
+        requesterUid: st.from, assigneeUid: st.to, createdByUid: me, participants: parts, visibility: st.shared ? 'home' : 'private',
+        status: 'requested', plannedDate: null, linkedActionId: null, createdAt: now, updatedAt: now,
+        latestUpdateAt: now, latestUpdateByUid: me, latestUpdateType: 'created', readAt: {} });
+      b.set(ref.collection('updates').doc('created'), { type: 'created', actorUid: me, text: null, createdAt: firebase.firestore.FieldValue.serverTimestamp(), metadata: { asUid: who } });
+      b.commit().catch(hrFail('send that'));
+      kxSheetClose();
+      showPinToast(st.from === st.to ? 'Added for ' + homeNameOf(st.to) : 'Sent to ' + homeNameOf(st.to), false, CHECK_SVG);
+    });
+    setTimeout(function(){ try { sh.querySelector('#kaText').focus(); } catch(e){} }, 60);
+  }
+  // a shared request, opened at the screen: what it is, and an update from whoever's here
+  function openKitchenRequest(id){
+    var r = homeReq(id);
+    if (!r) return;
+    var sh = kxSheetOpen('<div class="sheet-handle"></div>' +
+      '<div class="sheet-head rq-head"><div class="sheet-title-wrap"><p class="rq-kicker" id="krKicker"></p><div class="sheet-title rq-title" id="krTitle"></div></div>' +
+        '<button class="sheet-close" id="sheetCloseBtn" aria-label="Close">' + CLOSE_SVG + '</button></div>' +
+      '<p class="he-note" id="krNote"></p><p class="he-by" id="krWhen"></p>' +
+      '<div class="kr-last" id="krLast" hidden><span class="kr-last-l">Latest update</span><span class="kr-last-t" id="krLastT"></span></div>' +
+      '<div class="field"><label for="krText">Add an update</label><textarea id="krText" rows="2" maxlength="500" placeholder="On my way, done the first bit…"></textarea></div>' +
+      '<p class="auth-error" id="krErr" role="alert"></p>' +
+      '<button type="button" class="btn-primary" id="krSend">Send update</button>');
+    doneKeysIn(sh);
+    function paint(){
+      r = homeReq(id) || r;
+      sh.querySelector('#krKicker').textContent = hrKicker(r);
+      sh.querySelector('#krTitle').textContent = r.text || 'Request';
+      var nt = sh.querySelector('#krNote'); nt.textContent = r.note || ''; nt.hidden = !r.note;
+      var wh = sh.querySelector('#krWhen'), due = hrDue(r); wh.textContent = due ? 'For ' + rqDayWord(due) : ''; wh.hidden = !due;
+      var last = sh.querySelector('#krLast');
+      if (r.latestCommentText){
+        last.hidden = false;
+        sh.querySelector('#krLastT').textContent = (homeIsScreen(r.latestCommentByUid) ? 'On the kitchen screen' : homeNameOf(r.latestCommentByUid)) + ': “' + r.latestCommentText + '”';
+      } else last.hidden = true;
+    }
+    paint();
+    home.detailRefresh = function(){ if (!document.body.contains(sh) || !homeReq(id)){ home.detailRefresh = null; return; } paint(); };
+    sh.querySelector('#krSend').addEventListener('click', function(){
+      var t = sh.querySelector('#krText').value.trim().slice(0, 500), err = sh.querySelector('#krErr');
+      if (!t){ err.textContent = 'Write the update.'; return; }
+      kxWho(function(who){
+        var me = homeMe(), now = new Date().toISOString(), b = dbRef.batch();
+        b.update(homeRef(id), { latestUpdateAt: now, latestUpdateByUid: me, latestUpdateType: 'comment', updatedAt: now, latestCommentAt: now, latestCommentByUid: me, latestCommentText: t });
+        b.set(homeRef(id).collection('updates').doc(), { type: 'comment', actorUid: me, text: t, createdAt: firebase.firestore.FieldValue.serverTimestamp(), metadata: { asUid: who } });
+        b.commit().catch(hrFail('send the update'));
+        sh.querySelector('#krText').value = '';
+        showPinToast('Update sent, as ' + homeNameOf(who), false, CHECK_SVG);
+      });
+    });
+  }
+
+  // ---- the kitchen screens, in Shaun's Settings → Home ----
+  function openKitchenScreens(){
+    if (home.surface !== 'owner' || !homeOn()) return;
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead(KX_ICON, 'Kitchen screen', 'A tablet on the wall, signed in as its own login. It shows the week, everyone’s today, the lists, meals, hours and life goals. Anyone can tick and add; once they tap who they are, they can also ask someone, comment, and change the calendar and meals.', '') +
+      '<div class="act-rows" id="hkList"></div>' +
+      '<div class="act-rows rq-add-rows"><button type="button" class="act-row" id="hkAdd"><span class="act-ic">' + BK_PLUS_SVG + '</span><span class="act-label">Add a screen</span>' +
+        '<span class="act-chev">' + UI_ICON.chevronRight + '</span></button></div>' +
+      '<p class="set-note">Its login needs the Kitchen role first: Firebase Console → ledger_users → its Account ID, role: kitchen.</p>');
+    var list = sh.querySelector('#hkList');
+    home.detailRefresh = null;
+    home.listRefresh = function(){ if (!document.body.contains(list)){ home.listRefresh = null; return; } paint(); };
+    paint();
+    sh.querySelector('#hkAdd').addEventListener('click', openKitchenAdd);
+    function paint(){
+      list.innerHTML = '';
+      var screens = (home.screens || []).slice().sort(function(a, b){ return (a.status === b.status ? 0 : (a.status === 'active' ? -1 : 1)); });
+      if (!screens.length){ var p = document.createElement('p'); p.className = 'rq-empty'; p.textContent = 'No screen yet.'; list.appendChild(p); return; }
+      screens.forEach(function(s){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'act-row' + (s.status === 'active' ? '' : ' hm-removed');
+        b.innerHTML = '<span class="act-label lc-row-x"><span class="lc-row-t"></span><span class="lc-row-m"></span></span><span class="act-chev">' + UI_ICON.chevronRight + '</span>';
+        b.querySelector('.lc-row-t').textContent = s.name || 'Home';
+        b.querySelector('.lc-row-m').textContent = s.status === 'active' ? 'On · ' + kxDimText(s) : 'Switched off';
+        b.addEventListener('click', function(){ openKitchenScreen(s, null); });
+        list.appendChild(b);
+      });
+    }
+  }
+  function kxDimText(s){
+    var f = (s && s.dimFrom) || '22:00', t = (s && s.dimTo) || '06:30';
+    return f === t ? 'never dims' : 'dims ' + f + '–' + t;
+  }
+  function openKitchenAdd(){
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead('', 'Add a screen', 'Choose its login. Give the login the Kitchen role in the Firebase Console first.', '') +
+      '<div class="act-rows" id="hkaList"><p class="rq-empty">Looking…</p></div>' +
+      '<button type="button" class="btn-quiet" id="hkaBack">Back</button>');
+    sh.querySelector('#hkaBack').addEventListener('click', openKitchenScreens);
+    dbRef.collection('ledger_users').get().then(function(snap){
+      var have = {}; (home.screens || []).forEach(function(s){ if (s.status === 'active') have[s.uid] = true; });
+      var cands = snap.docs.map(function(d){ return Object.assign({ uid: d.id }, d.data()); }).filter(function(u){ return u.role === 'kitchen' && !have[u.uid]; });
+      var list = sh.querySelector('#hkaList'); list.innerHTML = '';
+      if (!cands.length){ var p = document.createElement('p'); p.className = 'rq-empty'; p.textContent = 'No login with the Kitchen role yet.'; list.appendChild(p); return; }
+      cands.forEach(function(u){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'act-row';
+        b.innerHTML = '<span class="act-label lc-row-x"><span class="lc-row-t"></span><span class="lc-row-m"></span></span><span class="act-chev">' + UI_ICON.chevronRight + '</span>';
+        b.querySelector('.lc-row-t').textContent = u.displayName || u.email || u.uid;
+        b.querySelector('.lc-row-m').textContent = 'Kitchen login' + (u.email ? ' · ' + u.email : '');
+        b.addEventListener('click', function(){ openKitchenScreen(null, u.uid); });
+        list.appendChild(b);
+      });
+    }).catch(function(e){ console.error(e); sh.querySelector('#hkaList').textContent = 'Couldn’t load accounts — check your connection.'; });
+  }
+  function openKitchenScreen(s, newUid){
+    var uid = s ? s.uid : newUid, f0 = (s && s.dimFrom) || '22:00', t0 = (s && s.dimTo) || '06:30', dims = f0 !== t0;
+    var sh = homeHost().open('<div class="sheet-handle"></div>' + sheetHead(KX_ICON, s ? 'Kitchen screen' : 'Add the screen', '', '') +
+      '<div class="field"><label for="hkN">Name</label><input type="text" id="hkN" maxlength="40" autocomplete="off"></div>' +
+      '<div class="set-card"><button type="button" class="set-row" id="hkDim" role="switch"><span class="set-row-label">Dim overnight</span><span class="ls-switch" aria-hidden="true"></span></button></div>' +
+      '<div class="he-times" id="hkTimes"><div class="field"><label for="hkF">From</label><input type="time" id="hkF"></div><div class="field"><label for="hkT">Until</label><input type="time" id="hkT"></div></div>' +
+      '<p class="auth-error" id="hkErr" role="alert"></p>' +
+      '<button type="button" class="btn-primary" id="hkSave">' + (s ? 'Save' : 'Add the screen') + '</button>' +
+      (s ? (s.status === 'active' ? '<button type="button" class="delete-btn" id="hkOff">Switch it off</button>' : '<button type="button" class="btn-quiet" id="hkOn">Switch it back on</button>') : '') +
+      '<button type="button" class="btn-quiet" id="hkBack">Back</button>');
+    doneKeysIn(sh);
+    var N = sh.querySelector('#hkN'), F = sh.querySelector('#hkF'), T = sh.querySelector('#hkT'), D = sh.querySelector('#hkDim');
+    N.value = (s && s.name) || 'Home'; F.value = dims ? f0 : '22:00'; T.value = dims ? t0 : '06:30';
+    function paintDim(){ D.setAttribute('aria-checked', dims ? 'true' : 'false'); D.classList.toggle('on', dims); sh.querySelector('#hkTimes').hidden = !dims; }
+    paintDim();
+    D.addEventListener('click', function(){ dims = !dims; paintDim(); });
+    sh.querySelector('#hkBack').addEventListener('click', openKitchenScreens);
+    function write(status, msg){
+      var name = N.value.replace(/\s+/g, ' ').trim().slice(0, 40), err = sh.querySelector('#hkErr');
+      if (!name){ err.textContent = 'Give it a name.'; return; }
+      if (dims && (!/^\d\d:\d\d$/.test(F.value) || !/^\d\d:\d\d$/.test(T.value) || F.value === T.value)){ err.textContent = 'Choose when it dims.'; return; }
+      var now = new Date().toISOString(), base = Object.assign({}, s || {}); delete base.uid;
+      var doc = Object.assign(base, { homeId: homeMe(), name: name, status: status, dimFrom: dims ? F.value : '00:00', dimTo: dims ? T.value : '00:00',
+        addedByUid: homeMe(), addedAt: (s && s.addedAt) || now, updatedAt: now });
+      dbRef.collection(HOME_SCREENS).doc(uid).set(doc)
+        .then(function(){ openKitchenScreens(); showPinToast(msg, false, CHECK_SVG); })
+        .catch(function(e){ console.error(e); err.textContent = 'Couldn’t save it — check the login has the Kitchen role, then try again.'; });
+    }
+    sh.querySelector('#hkSave').addEventListener('click', function(){ write(s ? s.status : 'active', s ? 'Saved' : 'The screen is on'); });
+    var off = sh.querySelector('#hkOff');
+    if (off) off.addEventListener('click', function(){ if (cfOk(this, 'Switch the kitchen screen off?\n\nIt stops showing Home at once.', { yes: 'Switch off' })) write('removed', 'Switched off'); });
+    var on = sh.querySelector('#hkOn');
+    if (on) on.addEventListener('click', function(){ write('active', 'Switched back on'); });
   }
 
   // ---- the household app: what someone who helps at home sees, and nothing else ----
@@ -24857,7 +26495,7 @@
     if (bd) bd.classList.remove('open');
     rqStopDetail();
     home.detailRefresh = null; home.listRefresh = null; home.mealsRefresh = null;
-    if (home.surface === 'household') renderHomePortal(); else renderPortal();
+    if (home.surface === 'household') renderHomePortal(); else if (home.surface === 'kitchen') renderKitchen(); else renderPortal();
   }
   // a request, opened: where it stands, what has happened, and room to add something.
   // The partner can say anything here; none of it moves the Action — the owner decides.

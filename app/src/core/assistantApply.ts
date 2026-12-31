@@ -69,6 +69,19 @@ export type Undo = Rec & { kind: string };
 export type Result = { ok: true; undo: Undo } | { ok: false; why: string };
 
 const ACTIONS = 'ledger_commitments', SESSIONS = 'ledger_sessions', PLANS = 'ledger_plans', PRIORITIES = 'ledger_priorities', WEEKS = 'ledger_weeks';
+const HOURS = 'ledger_home_hours';
+const HOUR_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+// someone's working hours (2026-12-31): the usual week, and each date that differs; dates more
+// than 60 days gone are let go, as Ledger's own sheet does
+function hoursRecord(cur: Rec | null, homeId: string, uid: string, weekly: Rec | null, change: Rec, today: string, me: string, now: string): Rec {
+  const days: Rec = { ...obj(cur && cur.days) };
+  Object.keys(change).forEach((d) => { if (change[d] == null) delete days[d]; else days[d] = change[d]; });
+  const cutoff = new Date(Date.parse(today + 'T00:00:00Z') - 60 * 86400000).toISOString().slice(0, 10);
+  Object.keys(days).forEach((d) => { if (d < cutoff) delete days[d]; });
+  const was = obj(cur && cur.weekly);
+  const week = weekly || HOUR_DAYS.reduce((o: Rec, d) => { o[d] = was[d] || null; return o; }, {});
+  return { ...(cur || {}), homeId, uid, weekly: week, days, createdAt: (cur && cur.createdAt) || now, updatedByUid: me, updatedAt: now };
+}
 const CONVS = 'ledger_conversations', PEOPLE = 'ledger_people', MATTERS = 'ledger_matters', LIFE = 'ledger_life_context', META = 'ledger_meta';
 export const PROPOSALS = 'ledger_assistant_proposals';
 const AREA_COLL: Record<string, string> = { sj: 'ledger_sj', conversations: CONVS, matters: MATTERS, people: PEOPLE, challenges: 'ledger_challenges' };
@@ -399,6 +412,14 @@ async function applyHome(c: Change, env: Env): Promise<Result> {
     await h.mealsWrite(ws, !!cur, h.mealsPeople(ws), c.people && !cur ? { days, people: c.people } : { days });
     return done({ kind: cooks ? 'meals_cooks' : 'meals_sets', week: ws, sets: back });
   }
+  if (c.kind === 'home_hours') {
+    if (!h.admin) return fail('only Shaun and Abi change working hours');
+    const uid = s(c.uid), id = h.homeId + '_' + uid;
+    if (!h.memberActive(uid)) return fail('they’re no longer at Home');
+    const cur = await env.docs.get(HOURS, id), bf = obj(c.before);
+    await env.docs.set(HOURS, id, hoursRecord(cur, h.homeId, uid, c.weekly ? obj(c.weekly) : null, obj(c.days), env.today, h.me, now));
+    return done({ kind: 'hours_back', id, uid, exists: !!cur, weekly: c.weekly ? obj(bf.weekly) : null, days: obj(bf.days) });
+  }
   if (c.kind === 'home_meal_people') {
     if (!h.admin) return fail('only Shaun and Abi plan the meals');
     const weeks = arr(c.weeks).map(s);
@@ -500,6 +521,15 @@ async function undoOne(u: Undo, env: Env): Promise<boolean> {
       const ws = s(u.week), sets = arr<Rec>(u.sets);
       const days = u.kind === 'meals_cooks' ? cookDays(sets.map((x) => ({ day: s(x.day), slot: s(x.slot), cook: x.cook }))) : mealDays(sets);
       await h.mealsWrite(ws, !!h.mealsDoc(ws), h.mealsPeople(ws), { days }); return true;
+    }
+    case 'hours_back': {
+      const h = env.home;
+      if (!h) return false;
+      const id = s(u.id), cur = await env.docs.get(HOURS, id);
+      if (!u.exists) { if (cur) await env.docs.del(HOURS, id); return true; }
+      if (!cur) return false;
+      await env.docs.set(HOURS, id, hoursRecord(cur, h.homeId, s(u.uid), u.weekly ? obj(u.weekly) : null, obj(u.days), env.today, h.me, env.now()));
+      return true;
     }
     case 'meals_people': {
       const h = env.home;

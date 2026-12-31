@@ -106,6 +106,26 @@ const fire = (rid, u) => engine.handleHomeUpdate({ update: u, requestId: rid, up
   await db.doc('ledger_home_requests/r5').set(R({ requesterUid: 'shaun', assigneeUid: 'maria', createdByUid: 'shaun', participants: ['shaun', 'maria'], deletedAt: 'x' }));
   reset(); r = await fire('r5', { type: 'created', actorUid: 'shaun' });
   check(sent.length === 0 && r.skipped === 'deleted', 'a deleted request notifies nobody');
+  // the kitchen screen (2026-12-31): it writes as itself, naming who is at it
+  await db.doc('ledger_users/kitchen').set({ role: 'kitchen' });
+  await db.doc('ledger_home_screens/kitchen').set({ homeId: 'shaun', name: 'Home', status: 'active' });
+  await db.doc('ledger_users/oldscreen').set({ role: 'kitchen' });
+  await db.doc('ledger_home_screens/oldscreen').set({ homeId: 'shaun', name: 'Old', status: 'removed' });
+  await db.doc('ledger_home_requests/k1').set(R({ text: 'Get bread', requesterUid: 'abi', assigneeUid: 'maria', createdByUid: 'kitchen', participants: ['abi', 'maria'] }));
+  await db.doc('ledger_notification_prefs/shaun').set({ homeOversight: false });
+  reset(); r = await fire('k1', { type: 'created', actorUid: 'kitchen', metadata: { asUid: 'abi' } });
+  check(who() === 'maria' && to('maria')[0].payload.title === 'Abi (kitchen screen) sent a request' && to('maria')[0].payload.body === 'Get bread',
+    'kitchen: Abi asks Maria at the screen → Maria: "Abi (kitchen screen) sent a request"', sent.map((s) => s.endpoint + ' ' + s.payload.title));
+  reset(); await fire('k1', { type: 'comment', actorUid: 'kitchen', text: 'Seeded, please', metadata: { asUid: 'maria' } });
+  check(who() === 'abi' && to('abi')[0].payload.title === 'Maria (kitchen screen) updated “Get bread”', 'kitchen: Maria comments at the screen → Abi, never Maria herself', sent.map((s) => s.endpoint + ' ' + s.payload.title));
+  reset(); r = await fire('k1', { type: 'comment', actorUid: 'kitchen', text: 'x' });
+  check(sent.length === 0 && r.skipped === 'not at Home', 'kitchen: an entry not naming who was at it sends nothing');
+  reset(); r = await fire('k1', { type: 'comment', actorUid: 'kitchen', text: 'x', metadata: { asUid: 'ex' } });
+  check(sent.length === 0 && r.skipped === 'not at Home', 'kitchen: …nor one naming someone no longer at Home');
+  reset(); r = await fire('k1', { type: 'comment', actorUid: 'oldscreen', text: 'x', metadata: { asUid: 'abi' } });
+  check(sent.length === 0 && r.skipped === 'not at Home', 'kitchen: …nor one from a screen that was switched off');
+  reset(); r = await fire('k1', { type: 'comment', actorUid: 'eve', text: 'x', metadata: { asUid: 'abi' } });
+  check(sent.length === 0 && r.skipped === 'not at Home', 'kitchen: …nor someone who is not a screen claiming to be one');
   reset();
   await engine.handleHomeUpdate({ update: { type: 'comment', actorUid: 'maria', text: 'once' }, requestId: 'r1', updateId: 'same', appUrl: APP });
   const first = sent.length;

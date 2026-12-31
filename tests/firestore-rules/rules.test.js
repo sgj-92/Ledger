@@ -1185,6 +1185,145 @@ async function check(name, fn){
   await check('assistant: the conversation is server-only', () => assertFails(owner.doc('ledger_assistant_threads/t1').get()));
   await check('assistant: the daily count is server-only', () => assertFails(owner.doc('ledger_assistant_usage/owner1_2026-10-27').set({ count: 0 })));
 
+  // ---- (2026-12-31) the kitchen screen, children, life goals, the nanny's hours ----
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('ledger_users/kitchen1').set({ role: 'kitchen', displayName: 'Home' });
+    await db.doc('ledger_users/kitchen2').set({ role: 'kitchen', displayName: 'Old screen' });
+    await db.doc('ledger_home_screens/kitchen2').set({ homeId: 'owner1', name: 'Old', status: 'removed', addedByUid: 'owner1', addedAt: 'x' });
+    await db.doc('ledger_home_daily/nanny1').set({ homeId: 'owner1', uid: 'nanny1', status: 'active', timezone: 'Europe/London', createdByUid: 'owner1', createdAt: 'x', updatedAt: 'x', updatedByUid: 'owner1' });
+    await db.doc('ledger_home_requests/Dnanny120261231').set({ homeId: 'owner1', text: 'Today', note: null, requestedTiming: 'date', requestedDate: '2026-12-31', requesterUid: 'nanny1', assigneeUid: 'nanny1',
+      createdByUid: 'nanny1', participants: ['nanny1'], visibility: 'private', status: 'requested', createdAt: 'x', updatedAt: 'x', hasChecklist: true, kind: 'daily', dailyUid: 'nanny1', dailyDate: '2026-12-31' });
+    await db.doc('ledger_home_requests/Dnanny120261231/items/t1').set({ text: 'School run', done: false, order: 1, createdByUid: 'nanny1', createdAt: 'x', doneByUid: null, doneAt: null, updatedByUid: 'nanny1', updatedAt: 'x' });
+    await db.doc('ledger_home_requests/Lkfood').set({ homeId: 'owner1', text: 'Food shopping', note: null, requestedTiming: 'none', requestedDate: null, requesterUid: 'owner1', assigneeUid: 'owner1',
+      createdByUid: 'owner1', participants: ['owner1'], visibility: 'home', status: 'requested', createdAt: 'x', updatedAt: 'x', hasChecklist: true, kind: 'list', pinned: true });
+    await db.doc('ledger_home_requests/Lkfood/items/m1').set({ text: 'Milk', done: false, order: 1, createdByUid: 'owner1', createdAt: 'x', doneByUid: null, doneAt: null, updatedByUid: 'owner1', updatedAt: 'x' });
+  });
+  const kitchen = env.authenticatedContext('kitchen1', { email: 'k@example.com' }).firestore();
+  const kt = (by, o) => Object.assign({ updatedByUid: by, updatedAt: 'now' }, o);
+  const HSC = 'ledger_home_screens';
+  const scr = (o) => Object.assign({ homeId: 'owner1', name: 'Home', status: 'active', dimFrom: '22:00', dimTo: '06:30', addedByUid: 'owner1', addedAt: 'now', updatedAt: 'now' }, o || {});
+  await check('kitchen: sees nothing before Shaun adds it', () => assertFails(kitchen.collection(HM).where('homeId', '==', 'owner1').get()));
+  await check('kitchen: Shaun cannot make Abi\'s login a kitchen screen', () => assertFails(owner.doc(HSC + '/partner1').set(scr())));
+  await check('kitchen: …nor the nanny\'s', () => assertFails(owner.doc(HSC + '/nanny1').set(scr())));
+  await check('kitchen: Abi cannot add one (only the owner)', () => assertFails(partner.doc(HSC + '/kitchen1').set(scr({ addedByUid: 'partner1' }))));
+  await check('kitchen: Shaun adds the kitchen login', () => assertSucceeds(owner.doc(HSC + '/kitchen1').set(scr())));
+  await check('kitchen: it reads its own record', () => assertSucceeds(kitchen.doc(HSC + '/kitchen1').get()));
+  await check('kitchen: never changes it', () => assertFails(kitchen.doc(HSC + '/kitchen1').update({ status: 'active', updatedAt: 'x' })));
+  await check('kitchen: sees the Home', () => assertSucceeds(kitchen.doc('ledger_homes/owner1').get()));
+  await check('kitchen: a removed screen sees nothing', () => assertFails(env.authenticatedContext('kitchen2', { email: 'k2@example.com' }).firestore().collection(HM).where('homeId', '==', 'owner1').get()));
+  await check('kitchen: sees the meals', () => assertSucceeds(kitchen.doc('ledger_home_meals/owner1_2026-11-30').get()));
+  await check('kitchen: sees the calendar', () => assertSucceeds(kitchen.collection(HE).where('homeId', '==', 'owner1').get()));
+  await check('kitchen: never a private request\'s items', () => assertFails(kitchen.collection(HR + '/hr2/items').get()));
+  await check('kitchen: never rewords a daily task', () => assertFails(kitchen.doc(HR + '/Dnanny120261231/items/t1').update(kt('kitchen1', { text: 'Nursery run' }))));
+  await check('kitchen: never ticks in someone else\'s name', () => assertFails(kitchen.doc(HR + '/Dnanny120261231/items/t1').update(kt('kitchen1', { done: false, doneByUid: null, doneAt: null })).then(() => kitchen.doc(HR + '/Dnanny120261231/items/t1').update(kt('kitchen1', { done: true, doneByUid: 'nanny1', doneAt: 'now' })))));
+  await check('kitchen: never adds to a daily list', () => assertFails(kitchen.doc(HR + '/Dnanny120261231/items/k9').set(item('kitchen1', { text: 'x' }))));
+  await check('kitchen: never removes a daily task', () => assertFails(kitchen.doc(HR + '/Dnanny120261231/items/t1').delete()));
+  await check('kitchen: never comments', () => assertFails(kitchen.collection(HR + '/Lkfood/updates').add({ type: 'comment', actorUid: 'kitchen1', text: 'hi', createdAt: 'now', metadata: {} })));
+  await check('kitchen: sees the people', () => assertSucceeds(kitchen.collection(HM).where('homeId', '==', 'owner1').get()));
+  await check('kitchen: sees everyone\'s daily tasks', () => assertSucceeds(kitchen.collection('ledger_home_daily').where('homeId', '==', 'owner1').get()));
+  await check('kitchen: …and today\'s lists', () => assertSucceeds(kitchen.collection(HR).where('homeId', '==', 'owner1').where('kind', '==', 'daily').where('dailyDate', '==', '2026-12-31').get()));
+  await check('kitchen: …and their items', () => assertSucceeds(kitchen.collection(HR + '/Dnanny120261231/items').get()));
+  await check('kitchen: sees what is shared with everyone', () => assertSucceeds(kitchen.collection(HR).where('homeId', '==', 'owner1').where('visibility', '==', 'home').get()));
+  await check('kitchen: never a private request', () => assertFails(kitchen.doc(HR + '/hr2').get()));
+  await check('kitchen: …nor lists the whole Home', () => assertFails(kitchen.collection(HR).where('homeId', '==', 'owner1').get()));
+  await check('kitchen: ticks a daily task', () => assertSucceeds(kitchen.doc(HR + '/Dnanny120261231/items/t1').update(kt('kitchen1', { done: true, doneByUid: 'kitchen1', doneAt: 'now' }))));
+  await check('kitchen: ticks a list item', () => assertSucceeds(kitchen.doc(HR + '/Lkfood/items/m1').update(kt('kitchen1', { done: true, doneByUid: 'kitchen1', doneAt: 'now' }))));
+  await check('kitchen: adds to a list', () => assertSucceeds(kitchen.doc(HR + '/Lkfood/items/k1').set(item('kitchen1', { text: 'Eggs' }))));
+  await check('kitchen: never ticks a private request\'s checklist', () => assertFails(kitchen.doc(HR + '/G1/items/i2').update(kt('kitchen1', { done: true, doneByUid: 'kitchen1', doneAt: 'now' }))));
+  // (2026-12-31, Shaun) asking, commenting, the calendar and meals, once someone says who they are
+  const kreq = (o) => Object.assign({ homeId: 'owner1', text: 'Can you get bread?', note: null, requestedTiming: 'none', requestedDate: null, requesterUid: 'partner1', assigneeUid: 'nanny1',
+    createdByUid: 'kitchen1', participants: ['partner1', 'nanny1'], visibility: 'private', status: 'requested', plannedDate: null, linkedActionId: null, createdAt: 'now', updatedAt: 'now' }, o || {});
+  await check('kitchen: never asks anything as itself', () => assertFails(kitchen.doc(HR + '/kx1').set(kreq({ requesterUid: 'kitchen1', participants: ['kitchen1', 'nanny1'] }))));
+  await check('kitchen: Abi, at the screen, asks the nanny', () => assertSucceeds((async () => {
+    const b = kitchen.batch();
+    b.set(kitchen.doc(HR + '/kq1'), kreq());
+    b.set(kitchen.doc(HR + '/kq1/updates/created'), { type: 'created', actorUid: 'kitchen1', text: null, createdAt: NOW(), metadata: { asUid: 'partner1' } });
+    return b.commit();
+  })()));
+  await check('kitchen: …the screen is always the one that made it', () => assertFails(kitchen.doc(HR + '/kq2').set(kreq({ createdByUid: 'partner1' }))));
+  await check('kitchen: …and is never a participant', () => assertFails(kitchen.doc(HR + '/kq3').set(kreq({ participants: ['partner1', 'nanny1', 'kitchen1'] }))));
+  await check('kitchen: …never for someone not at Home', () => assertFails(kitchen.doc(HR + '/kq4').set(kreq({ assigneeUid: 'exnanny', participants: ['partner1', 'exnanny'] }))));
+  await check('kitchen: …and the created line names who was at it', () => assertFails((async () => {
+    const b = kitchen.batch();
+    b.set(kitchen.doc(HR + '/kq5'), kreq());
+    b.set(kitchen.doc(HR + '/kq5/updates/created'), { type: 'created', actorUid: 'kitchen1', text: null, createdAt: NOW(), metadata: {} });
+    return b.commit();
+  })()));
+  await check('kitchen: a private one it asked leaves its view', () => assertFails(kitchen.doc(HR + '/kq1').get()));
+  await check('kitchen: the nanny sees it, from Abi', () => assertSucceeds(nanny.doc(HR + '/kq1').get()));
+  await check('kitchen: someone at the screen comments on a shared request', () => assertSucceeds((async () => {
+    const b = kitchen.batch();
+    b.update(kitchen.doc(HR + '/Lkfood'), { latestUpdateAt: 'now', latestUpdateByUid: 'kitchen1', latestUpdateType: 'comment', updatedAt: 'now', latestCommentAt: 'now', latestCommentByUid: 'kitchen1', latestCommentText: 'We have eggs' });
+    b.set(kitchen.doc(HR + '/Lkfood/updates/kc1'), { type: 'comment', actorUid: 'kitchen1', text: 'We have eggs', createdAt: NOW(), metadata: { asUid: 'nanny1' } });
+    return b.commit();
+  })()));
+  await check('kitchen: …on a daily list too', () => assertSucceeds(kitchen.doc(HR + '/Dnanny120261231/updates/kc2').set({ type: 'comment', actorUid: 'kitchen1', text: 'Done early', createdAt: NOW(), metadata: { asUid: 'nanny1' } })));
+  await check('kitchen: never without saying who', () => assertFails(kitchen.doc(HR + '/Lkfood/updates/kc3').set({ type: 'comment', actorUid: 'kitchen1', text: 'x', createdAt: NOW(), metadata: {} })));
+  await check('kitchen: never in someone\'s own name', () => assertFails(kitchen.doc(HR + '/Lkfood/updates/kc4').set({ type: 'comment', actorUid: 'nanny1', text: 'x', createdAt: NOW(), metadata: { asUid: 'nanny1' } })));
+  await check('kitchen: never on a private request', () => assertFails(kitchen.doc(HR + '/hr2/updates/kc5').set({ type: 'comment', actorUid: 'kitchen1', text: 'x', createdAt: NOW(), metadata: { asUid: 'owner1' } })));
+  await check('kitchen: never marks a request done', () => assertFails(kitchen.doc(HR + '/hr3').update({ status: 'done', updatedAt: 'now' })));
+  await check('kitchen: its comment summary changes nothing else', () => assertFails(kitchen.doc(HR + '/Lkfood').update({ text: 'Renamed', latestUpdateAt: 'now', latestUpdateByUid: 'kitchen1', latestUpdateType: 'comment', latestCommentByUid: 'kitchen1', latestCommentText: 'x' })));
+  await check('kitchen: is never asked to do anything', () => assertFails(owner.doc(HR + '/kx2').set({ homeId: 'owner1', text: 'x', note: null, requestedTiming: 'none', requestedDate: null, requesterUid: 'owner1', assigneeUid: 'kitchen1',
+    createdByUid: 'owner1', participants: ['owner1', 'kitchen1'], visibility: 'private', status: 'requested', plannedDate: null, linkedActionId: null, createdAt: 'now', updatedAt: 'now' })));
+  await check('kitchen: never adds to the calendar without saying who', () => assertFails(kitchen.doc(HE + '/k1').set(ev('kitchen1'))));
+  await check('kitchen: the nanny, at the screen, adds an event', () => assertSucceeds(kitchen.doc(HE + '/k2').set(ev('kitchen1', { asUid: 'nanny1', title: 'Swimming' }))));
+  await check('kitchen: …and changes it later from her phone', () => assertSucceeds(nanny.doc(HE + '/k2').update({ time: '16:00', asUid: null, updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('kitchen: someone at the screen changes an event', () => assertSucceeds(kitchen.doc(HE + '/k2').update({ title: 'Swimming lesson', asUid: 'partner1', updatedByUid: 'kitchen1', updatedAt: 'now' })));
+  await check('kitchen: never a shared calendar\'s event', () => assertFails(kitchen.doc(HE + '/c_abc').update({ title: 'x', asUid: 'owner1', updatedByUid: 'kitchen1', updatedAt: 'now' })));
+  await check('kitchen: never claims an event came from a calendar', () => assertFails(kitchen.doc(HE + '/k3').set(ev('kitchen1', { asUid: 'owner1', source: 'calendar' }))));
+  await check('kitchen: removes one of Home\'s own', () => assertSucceeds(kitchen.doc(HE + '/k2').delete()));
+  await check('kitchen: never changes the meals without saying who', () => assertFails(kitchen.doc('ledger_home_meals/owner1_2026-12-28').set({ homeId: 'owner1', weekStart: '2026-12-28', updatedAt: 'now', updatedByUid: 'kitchen1' })));
+  await check('kitchen: plans the meals, naming who is at it', () => assertSucceeds(kitchen.doc('ledger_home_meals/owner1_2026-12-28').set({ homeId: 'owner1', weekStart: '2026-12-28', days: { mon: { note: 'Pizza night' } }, createdAt: 'now', updatedAt: 'now', updatedByUid: 'kitchen1', updatedAsUid: 'nanny1' })));
+  await check('kitchen: …and changes them', () => assertSucceeds(kitchen.doc('ledger_home_meals/owner1_2026-12-28').update({ days: { mon: { note: 'Tacos' } }, updatedAt: 'now', updatedByUid: 'kitchen1', updatedAsUid: 'partner1' })));
+  await check('kitchen: never clears a week', () => assertFails(kitchen.doc('ledger_home_meals/owner1_2026-12-28').delete()));
+  await check('kitchen: never as someone not at Home', () => assertFails(kitchen.doc('ledger_home_meals/owner1_2026-12-28').update({ updatedAt: 'now', updatedByUid: 'kitchen1', updatedAsUid: 'exnanny' })));
+  await check('kitchen: never has daily tasks of its own', () => assertFails(owner.doc('ledger_home_daily/kitchen1').set(dcfg('kitchen1', 'owner1'))));
+
+  const HK = 'ledger_home_children', HG = 'ledger_home_goals', HH = 'ledger_home_hours';
+  const kid = (by, o) => Object.assign({ homeId: 'owner1', name: 'Leo', order: 1, createdByUid: by, createdAt: 'now', updatedByUid: by, updatedAt: 'now' }, o || {});
+  await check('children: Abi adds a child', () => assertSucceeds(partner.doc(HK + '/kleo').set(kid('partner1'))));
+  await check('children: everyone at Home sees them', () => assertSucceeds(nanny.collection(HK).where('homeId', '==', 'owner1').get()));
+  await check('children: the nanny cannot add one', () => assertFails(nanny.doc(HK + '/kx').set(kid('nanny1'))));
+  await check('children: never in another Home', () => assertFails(owner.doc(HK + '/kx').set(kid('owner1', { homeId: 'owner2' }))));
+  await check('children: a name, short', () => assertFails(owner.doc(HK + '/kx').set(kid('owner1', { name: 'x'.repeat(41) }))));
+  await check('children: never moved to another Home', () => assertFails(owner.doc(HK + '/kleo').set(kid('owner1', { homeId: 'owner2' }))));
+  await check('children: someone not at Home sees nothing', () => assertFails(nanny2.doc(HK + '/kleo').get()));
+
+  const goal = (by, o) => Object.assign({ homeId: 'owner1', ownerKind: 'member', ownerId: by, title: 'Run a half marathon', why: 'To feel strong', by: '2027-10',
+    steps: [{ id: 's1', text: 'Run 5k', done: false, period: 'month', key: '2027-01' }], order: 1, createdByUid: by, createdAt: 'now', updatedByUid: by, updatedAt: 'now' }, o || {});
+  await check('goals: the nanny adds her own', () => assertSucceeds(nanny.doc(HG + '/g1').set(goal('nanny1'))));
+  await check('goals: everyone at Home sees them', () => assertSucceeds(kitchen.collection(HG).where('homeId', '==', 'owner1').get()));
+  await check('goals: never someone else\'s', () => assertFails(nanny.doc(HG + '/g2').set(goal('nanny1', { ownerId: 'partner1' }))));
+  await check('goals: an admin never writes another grown-up\'s', () => assertFails(owner.doc(HG + '/g3').set(goal('owner1', { ownerId: 'partner1' }))));
+  await check('goals: an admin keeps a child\'s', () => assertSucceeds(owner.doc(HG + '/g4').set(goal('owner1', { ownerKind: 'child', ownerId: 'kleo', title: 'Swim 25m' }))));
+  await check('goals: Abi ticks a step on it', () => assertSucceeds(partner.doc(HG + '/g4').update({ steps: [{ id: 's1', text: 'Run 5k', done: true, period: 'month', key: '2027-01' }], updatedByUid: 'partner1', updatedAt: 'now' })));
+  await check('goals: the nanny cannot keep a child\'s', () => assertFails(nanny.doc(HG + '/g5').set(goal('nanny1', { ownerKind: 'child', ownerId: 'kleo' }))));
+  await check('goals: never for a child who is not there', () => assertFails(owner.doc(HG + '/g6').set(goal('owner1', { ownerKind: 'child', ownerId: 'knobody' }))));
+  await check('goals: the kitchen screen writes none', () => assertFails(kitchen.doc(HG + '/g7').set(goal('kitchen1'))));
+  await check('goals: nor ticks one', () => assertFails(kitchen.doc(HG + '/g1').update({ steps: [], updatedByUid: 'kitchen1', updatedAt: 'now' })));
+  await check('goals: whose it is never changes', () => assertFails(owner.doc(HG + '/g4').update({ ownerId: 'kother', updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('goals: nothing else on it', () => assertFails(nanny.doc(HG + '/g8').set(goal('nanny1', { score: 5 }))));
+  await check('goals: a title, short', () => assertFails(nanny.doc(HG + '/g9').set(goal('nanny1', { title: '' }))));
+  await check('goals: Abi cannot change the nanny\'s', () => assertFails(partner.doc(HG + '/g1').update({ title: 'x', updatedByUid: 'partner1', updatedAt: 'now' })));
+  await check('goals: the nanny removes her own', () => assertSucceeds(nanny.doc(HG + '/g1').delete()));
+  await check('goals: someone not at Home sees nothing', () => assertFails(nanny2.doc(HG + '/g4').get()));
+
+  const hours = (by, o) => Object.assign({ homeId: 'owner1', uid: 'nanny1', weekly: { mon: { start: '08:00', end: '17:30' }, tue: { start: '08:00', end: '17:30' }, sat: null, sun: null },
+    days: { '2027-01-08': { off: true, note: 'Holiday' } }, createdAt: 'now', updatedByUid: by, updatedAt: 'now' }, o || {});
+  await check('hours: Abi sets the nanny\'s usual week', () => assertSucceeds(partner.doc(HH + '/owner1_nanny1').set(hours('partner1'))));
+  await check('hours: everyone at Home sees them', () => assertSucceeds(nanny.doc(HH + '/owner1_nanny1').get()));
+  await check('hours: …and the kitchen screen', () => assertSucceeds(kitchen.doc(HH + '/owner1_nanny1').get()));
+  await check('hours: Shaun changes a day', () => assertSucceeds(owner.doc(HH + '/owner1_nanny1').update({ days: { '2027-01-08': { off: false, start: '10:00', end: '15:00', note: null } }, updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('hours: the nanny cannot change them', () => assertFails(nanny.doc(HH + '/owner1_nanny1').update({ weekly: {}, updatedByUid: 'nanny1', updatedAt: 'now' })));
+  await check('hours: nor the kitchen screen', () => assertFails(kitchen.doc(HH + '/owner1_nanny1').update({ weekly: {}, updatedByUid: 'kitchen1', updatedAt: 'now' })));
+  await check('hours: the id is the Home and the person', () => assertFails(owner.doc(HH + '/owner1_partner9').set(hours('owner1'))));
+  await check('hours: only for someone at Home', () => assertFails(owner.doc(HH + '/owner1_nanny2').set(hours('owner1', { uid: 'nanny2' }))));
+  await check('hours: only the seven days', () => assertFails(owner.doc(HH + '/owner1_nanny1').update({ weekly: { someday: null }, updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('hours: whose they are never changes', () => assertFails(owner.doc(HH + '/owner1_nanny1').update({ uid: 'partner1', updatedByUid: 'owner1', updatedAt: 'now' })));
+  await check('hours: never in someone else\'s name', () => assertFails(owner.doc(HH + '/owner1_nanny1').update({ updatedByUid: 'partner1', updatedAt: 'now' })));
+  await check('hours: someone not at Home sees nothing', () => assertFails(nanny2.doc(HH + '/owner1_nanny1').get()));
+
   // ---- anything unlisted ----
   await check('unlisted collection: owner denied', () => assertFails(owner.collection('something_else').get()));
 

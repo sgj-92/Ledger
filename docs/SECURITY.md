@@ -370,6 +370,66 @@ A shared namespace for Shaun, Abi and the people who help at home. Full model:
   opted in to following Home. Recipients are derived server-side, never from an entry's
   claims.
 
+## The kitchen screen, life goals and the nanny's hours (2026-12-31)
+
+**The kitchen screen** is a login named "Home", left signed in on a kitchen tablet.
+- **Its role:** its own app role, `kitchen`, set in the Console like the others.
+- **Not a person at Home:** it has no `ledger_home_members` record, so every Home rule that
+  checks for one refuses it. Nobody can ask it anything, assign it anything or give it
+  daily tasks.
+- **Its record:** `ledger_home_screens/{uid}`.
+  - Only the Home's owner writes it, and only for a login that already holds the `kitchen`
+    role.
+  - `status: removed` ends the screen's access at once.
+  - The screen reads its own record, and never writes it.
+- **What it reads:** rules grant these by name (`kitchenIn`, `kitchenSees`), each as an
+  `allow` of its own, so no existing rule evaluates them:
+  - the Home and its people;
+  - requests shared with everyone, and everyone's daily lists, with their items;
+  - the meals, the calendar, recurring jobs shared with everyone;
+  - children, life goals and hours.
+- **What it writes:**
+  - It ticks items on everyone's daily lists. It may change only who ticked it and when,
+    and only in its own name.
+  - It works the standing lists (Food shopping and the like) as anyone at Home can.
+  - Shaun, 2026-12-31: "a practical tool, just one that's in everyone's faces". Once
+    someone at the screen says who they are, it also:
+    - asks: a request from one person at Home to another, or a task of their own, with no
+      checklist at the start;
+    - comments on what it sees;
+    - adds, changes and removes Home's own calendar events;
+    - plans the meals.
+  - The writer is always the screen's own uid (`createdByUid`, `actorUid`, `updatedByUid`).
+  - The person who said they were at it is recorded beside that, never in place of it
+    (`asUid`, `metadata.asUid`, `updatedAsUid`). It must be someone active at that Home.
+  - Notifications name them as "Abi (kitchen screen)". An entry from a switched-off screen,
+    or one that names nobody, sends nothing.
+  - The screen is never a participant, so a private request it asked leaves its view once
+    it is sent.
+  - Nothing else: no goals, hours, children or Settings, and it never marks a request done
+    or planned.
+  - The kitchen's rules sit after the people's rules for the same writes. Big batches (a
+    request with 40 items, a long reorder) stay within Firestore's 1,000-expression limit.
+- **What it never sees:** private requests between people, anything of Shaun's private
+  Ledger, and private localStorage.
+
+**Children** (`ledger_home_children`) have no login. Admins keep their names; everyone at
+Home sees them.
+
+**Life goals** (`ledger_home_goals`):
+- Everyone at Home sees them.
+- A person writes only their own.
+- An admin writes a child's.
+- Nobody writes another adult's.
+- Whose a goal is, and who made it, never change.
+
+**Hours** (`ledger_home_hours/{homeId}_{uid}`):
+- The record is for an active person at Home.
+- Everyone at Home, and the kitchen screen, reads it.
+- Admins write it.
+
+Tests: `tests/firestore-rules` ("kitchen:", "children:", "goals:", "hours:").
+
 ## Hosting and origins
 
 Production is `https://ledger.sgj.luxe` (Vercel). GitHub Pages

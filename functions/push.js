@@ -301,7 +301,7 @@ function createEngine(deps) {
   //   reassigned  → the new assignee.
   //   everything else (started, moved, withdrawn, shared, deleted) stays quiet.
   async function handleHomeUpdate(ev) {
-    const u = ev.update || {};
+    let u = ev.update || {};
     const rid = ev.requestId;
     if (!rid || typeof rid !== 'string') return { skipped: 'no request' };
     // history copied in by the move from Partner Sharing (migrate.js) is not news
@@ -322,9 +322,18 @@ function createEngine(deps) {
       }
       return memberCache[uid];
     }
-    const actor = await member(u.actorUid);
+    let actor = await member(u.actorUid), viaScreen = false;
+    // the kitchen screen (2026-12-31): it writes as itself, naming who said they were at it
+    // (metadata.asUid). It counts as that person, named as being at the screen, but only for
+    // an active screen of this Home and someone at Home.
+    if (!actor && typeof u.actorUid === 'string' && u.actorUid && u.metadata && typeof u.metadata.asUid === 'string') {
+      const sc = await db.collection('ledger_home_screens').doc(u.actorUid).get();
+      const x = sc.exists ? (sc.data() || {}) : null;
+      const as = await member(u.metadata.asUid);
+      if (x && x.status === 'active' && x.homeId === r.homeId && as) { u = Object.assign({}, u, { actorUid: u.metadata.asUid }); actor = as; viaScreen = true; }
+    }
     if (!actor) return { skipped: 'not at Home' };
-    const name = async (uid) => clip(((await member(uid)) || {}).displayName || 'Someone', 40);
+    const name = async (uid) => clip(((await member(uid)) || {}).displayName || 'Someone', 40) + (viaScreen && uid === u.actorUid ? ' (kitchen screen)' : '');
     const what = clip(r.text, 60);
     const watchers = (requestId, itemId) => watchersOf(r, requestId, itemId, member);
     const plan = [];          // { to, title, body, optIn }

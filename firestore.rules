@@ -266,6 +266,52 @@ service cloud.firestore {
       return signedIn() && hasAppRole() && exists(memberPath(request.auth.uid))
           && me().homeId == homeId && me().status == 'active';
     }
+    // The kitchen screen (2026-12-31, Shaun): a login named "Home" left signed in on a tablet,
+    // with its own app role, 'kitchen', set in the Console. It is not a person at Home (no
+    // ledger_home_members record), so every rule above refuses it. It has one record,
+    // ledger_home_screens/{uid}, written by the Home's owner, and is granted by name below:
+    // reading what everyone at Home sees on the dashboard; ticking and adding items on the
+    // standing lists and ticking everyone's daily lists; and (Shaun, 2026-12-31: "a practical
+    // tool, just one that's in everyone's faces") asking, commenting, and the calendar and
+    // meals, once someone has said who is using it. The writer is always the screen's own
+    // uid (createdByUid, actorUid, updatedByUid); who said they were using it is recorded
+    // beside it (asUid, metadata.asUid, updatedAsUid), never in place of it.
+    function screenPath(uid) {
+      return /databases/$(database)/documents/ledger_home_screens/$(uid);
+    }
+    function kitchenIn(homeId) {
+      return signedIn() && hasRole('kitchen') && exists(screenPath(request.auth.uid))
+          && get(screenPath(request.auth.uid)).data.homeId == homeId
+          && get(screenPath(request.auth.uid)).data.status == 'active';
+    }
+    // the person someone at the screen said they are: an active person at that Home
+    function kitchenAs(uid, homeId) {
+      return uid is string && activeIn(uid, homeId);
+    }
+    // a request asked on the kitchen screen: from one person at Home to another (or a task of
+    // their own); the screen is the creator and not a participant, so a private one leaves
+    // its view once it is sent. No checklist at the start, never filed under an ongoing task.
+    function kitchenAsk(rid, d) {
+      return rid.matches('^[A-Za-z0-9]{1,40}$')
+          && kitchenIn(d.homeId)
+          && d.keys().hasOnly(['homeId', 'text', 'note', 'why', 'requestedTiming', 'requestedDate',
+               'requesterUid', 'assigneeUid', 'createdByUid', 'participants', 'visibility', 'status',
+               'plannedDate', 'linkedActionId', 'createdAt', 'updatedAt', 'latestUpdateAt', 'latestUpdateByUid',
+               'latestUpdateType', 'readAt', 'hasChecklist'])
+          && d.get('hasChecklist', true) == true
+          && d.createdByUid == request.auth.uid
+          && activeIn(d.requesterUid, d.homeId) && activeIn(d.assigneeUid, d.homeId)
+          && d.participants.hasAll([d.requesterUid, d.assigneeUid]) && d.participants.hasOnly([d.requesterUid, d.assigneeUid])
+          && d.visibility in ['private', 'home']
+          && d.status == 'requested'
+          && d.get('plannedDate', null) == null && d.get('linkedActionId', null) == null
+          && d.get('latestUpdateByUid', request.auth.uid) == request.auth.uid
+          && d.get('readAt', {}).keys().size() == 0
+          && homeText(d);
+    }
+    function kitchenSees(r) {
+      return kitchenIn(r.homeId) && (r.get('visibility', 'private') == 'home' || r.get('kind', null) == 'daily');
+    }
     function homeAdmin(homeId) {
       return inHome(homeId) && me().role == 'admin';
     }
@@ -284,6 +330,7 @@ service cloud.firestore {
 
     match /ledger_homes/{homeId} {
       allow read: if (isOwner() && homeId == request.auth.uid) || inHome(homeId);
+      allow read: if kitchenIn(homeId);
       allow create: if isOwner() && homeId == request.auth.uid
                     && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt', 'updatedAt'])
                     && request.resource.data.ownerUid == request.auth.uid
@@ -311,6 +358,7 @@ service cloud.firestore {
     }
     match /ledger_home_members/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || inHome(resource.data.homeId));
+      allow read: if kitchenIn(resource.data.homeId);
       allow create: if homeOwner(request.resource.data.homeId) && memberShape(uid, request.resource.data)
                     && request.resource.data.addedByUid == request.auth.uid;
       allow update: if homeOwner(resource.data.homeId)
@@ -453,6 +501,8 @@ service cloud.firestore {
     }
     match /ledger_home_requests/{rid} {
       allow read: if canSee(resource.data);
+      allow read: if kitchenSees(resource.data);
+      allow create: if kitchenAsk(rid, request.resource.data);
       // anyone at Home asks for themselves; an admin may also ask on someone's behalf.
       // Anyone may also add a task for themselves: their own idea (requester = assignee =
       // them), or something another member asked of them in person (requester = that
@@ -488,6 +538,14 @@ service cloud.firestore {
                     && (homeReqUpdate(resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
                         || (resource.data.get('kind', null) == 'list'
                             && listUpdate(resource.data, request.resource.data, request.resource.data.diff(resource.data).affectedKeys())));
+      // a comment from the kitchen screen moves the request's summary, in the screen's name
+      allow update: if request.resource.data.get('latestUpdateType', null) == 'comment'
+                    && request.resource.data.get('latestCommentByUid', null) == request.auth.uid
+                    && request.resource.data.latestUpdateByUid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['latestUpdateAt', 'latestUpdateByUid', 'latestUpdateType', 'updatedAt',
+                                                                                        'latestCommentAt', 'latestCommentByUid', 'latestCommentText'])
+                    && request.resource.data.latestCommentText is string && request.resource.data.latestCommentText.size() <= 500
+                    && notDeleted(resource.data) && kitchenSees(resource.data);
       allow delete: if false;
 
       // Its history: append-only. Every entry is written by the signed-in user at the
@@ -502,6 +560,7 @@ service cloud.firestore {
       // an item are the signed-in user, never a client's claim.
       match /items/{itemId} {
         allow read: if canSee(get(homeReqPath()).data);
+        allow read: if kitchenSees(get(homeReqPath()).data);
         allow create: if itemId.matches('^[A-Za-z0-9]{1,40}$')
                       && existsAfter(homeReqPath())
                       && itemEditor(getAfter(homeReqPath()).data) && notDeleted(getAfter(homeReqPath()).data)
@@ -522,6 +581,17 @@ service cloud.firestore {
                              ? (request.resource.data.doneByUid == request.auth.uid && request.resource.data.doneAt is string)
                              : (request.resource.data.get('doneByUid', null) == null && request.resource.data.get('doneAt', null) == null)));
         allow delete: if itemEditor(get(homeReqPath()).data) && notDeleted(get(homeReqPath()).data);
+        // (kitchen grants come after the people's, so a big batch of theirs never pays for them)
+        // the kitchen screen ticks everyone's daily lists (and, through itemEditor, works the
+        // standing lists as anyone at Home does)
+        allow update: if get(homeReqPath()).data.get('kind', null) == 'daily' && kitchenIn(get(homeReqPath()).data.homeId)
+                      && notDeleted(get(homeReqPath()).data)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneByUid', 'doneAt', 'updatedByUid', 'updatedAt'])
+                      && request.resource.data.updatedByUid == request.auth.uid && request.resource.data.updatedAt is string
+                      && request.resource.data.done is bool
+                      && (request.resource.data.done == true
+                          ? (request.resource.data.doneByUid == request.auth.uid && request.resource.data.doneAt is string)
+                          : (request.resource.data.get('doneByUid', null) == null && request.resource.data.get('doneAt', null) == null));
       }
       // Shops on a standing list (2026-12-16): one document per item name (its key the name,
       // lower-cased letters and digits), remembering the shop it was last put under, so the
@@ -558,6 +628,22 @@ service cloud.firestore {
                       && existsAfter(homeReqPath())
                       && canSee(getAfter(homeReqPath()).data)
                       && homeEntry(request.resource.data, getAfter(homeReqPath()).data, updateId, rid);
+        // the kitchen screen: the "created" line of a request it asked, and comments on what it
+        // sees, each naming who said they were at the screen
+        allow create: if request.resource.data.actorUid == request.auth.uid
+                      && request.resource.data.keys().hasOnly(['type', 'actorUid', 'text', 'createdAt', 'metadata'])
+                      && request.resource.data.createdAt == request.time
+                      && request.resource.data.get('metadata', {}) is map
+                      && (request.resource.data.get('text', null) == null
+                          || (request.resource.data.text is string && request.resource.data.text.size() <= 500))
+                      && existsAfter(homeReqPath())
+                      && notDeleted(getAfter(homeReqPath()).data)
+                      && kitchenIn(getAfter(homeReqPath()).data.homeId)
+                      && kitchenAs(request.resource.data.get('metadata', {}).get('asUid', null), getAfter(homeReqPath()).data.homeId)
+                      && ((request.resource.data.type == 'created' && updateId == 'created'
+                           && getAfter(homeReqPath()).data.createdByUid == request.auth.uid && getAfter(homeReqPath()).data.status == 'requested')
+                          || (request.resource.data.type == 'comment' && request.resource.data.text is string && request.resource.data.text.size() > 0
+                              && kitchenSees(getAfter(homeReqPath()).data)));
         allow update, delete: if false;
       }
     }
@@ -602,6 +688,7 @@ service cloud.firestore {
       return ['lastDate', 'lastRunAt', 'blocked'];
     }
     match /ledger_home_recurring/{tid} {
+      allow read: if kitchenIn(resource.data.homeId) && resource.data.visibility == 'home';
       allow read: if inHome(resource.data.homeId)
                   && (me().role == 'admin' || request.auth.uid == resource.data.createdByUid
                       || request.auth.uid == resource.data.get('assigneeUid', null) || resource.data.visibility == 'home');
@@ -692,7 +779,7 @@ service cloud.firestore {
     }
     match /ledger_home_daily/{uid} {
       // an admin sees everyone's; each person sees their own (by field, so it can be queried)
-      allow read: if inHome(resource.data.homeId) && (me().role == 'admin' || resource.data.uid == request.auth.uid);
+      allow read: if (inHome(resource.data.homeId) && (me().role == 'admin' || resource.data.uid == request.auth.uid)) || kitchenIn(resource.data.homeId);
       allow create: if homeAdmin(request.resource.data.homeId)
                     && request.resource.data.uid == uid
                     && activeIn(uid, request.resource.data.homeId)
@@ -840,7 +927,7 @@ service cloud.firestore {
     // person, plus a note. Everyone at Home sees it (the nanny, to know what to make); only
     // an admin (Shaun, Abi) changes it. Read by id, so a week not yet planned reads as missing.
     function mealsShape(d, wid) {
-      return d.keys().hasOnly(['homeId', 'weekStart', 'people', 'days', 'createdAt', 'updatedAt', 'updatedByUid'])
+      return d.keys().hasOnly(['homeId', 'weekStart', 'people', 'days', 'createdAt', 'updatedAt', 'updatedByUid', 'updatedAsUid'])
           && d.homeId is string && d.weekStart is string && d.weekStart.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && wid == d.homeId + '_' + d.weekStart
           && (!('people' in d) || (d.people is list && d.people.size() <= 8))
@@ -849,11 +936,19 @@ service cloud.firestore {
     }
     match /ledger_home_meals/{wid} {
       allow read: if wid.matches('^[A-Za-z0-9]{1,128}_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && inHome(wid.split('_')[0]);
+      allow read: if wid.matches('^[A-Za-z0-9]{1,128}_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && kitchenIn(wid.split('_')[0]);
       allow create: if homeAdmin(request.resource.data.homeId) && mealsShape(request.resource.data, wid);
       allow update: if homeAdmin(resource.data.homeId) && request.resource.data.homeId == resource.data.homeId
                     && request.resource.data.weekStart == resource.data.weekStart
                     && mealsShape(request.resource.data, wid);
       allow delete: if homeAdmin(resource.data.homeId);
+      // the kitchen screen plans the meals too, naming who is at it
+      allow create: if kitchenIn(request.resource.data.homeId) && mealsShape(request.resource.data, wid)
+                    && kitchenAs(request.resource.data.get('updatedAsUid', null), request.resource.data.homeId);
+      allow update: if kitchenIn(resource.data.homeId) && request.resource.data.homeId == resource.data.homeId
+                    && request.resource.data.weekStart == resource.data.weekStart
+                    && mealsShape(request.resource.data, wid)
+                    && kitchenAs(request.resource.data.get('updatedAsUid', null), resource.data.homeId);
     }
 
     // Home's calendar (2026-12-28, Shaun): family events on the Home dashboard's week ("Winter
@@ -863,7 +958,8 @@ service cloud.firestore {
     // neither make one nor change one.
     function homeEventShape(d) {
       return d.keys().hasOnly(['homeId', 'title', 'date', 'endDate', 'time', 'endTime', 'note', 'source',
-                               'createdByUid', 'createdAt', 'updatedByUid', 'updatedAt'])
+                               'createdByUid', 'createdAt', 'updatedByUid', 'updatedAt', 'asUid'])
+          && (d.get('asUid', null) == null || d.asUid is string)
           && d.homeId is string && d.source == 'home'
           && d.title is string && d.title.size() > 0 && d.title.size() <= 120
           && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -875,21 +971,112 @@ service cloud.firestore {
           && d.updatedByUid == request.auth.uid && d.updatedAt is string;
     }
     match /ledger_home_events/{eid} {
-      allow read: if inHome(resource.data.homeId);
+      allow read: if inHome(resource.data.homeId) || kitchenIn(resource.data.homeId);
       allow create: if eid.matches('^[A-Za-z0-9]{1,40}$')
                     && inHome(request.resource.data.homeId)
                     && homeEventShape(request.resource.data)
                     && request.resource.data.createdByUid == request.auth.uid;
       allow update: if resource.data.source == 'home'
-                    && (resource.data.createdByUid == request.auth.uid || homeAdmin(resource.data.homeId))
+                    && (resource.data.createdByUid == request.auth.uid || resource.data.get('asUid', null) == request.auth.uid || homeAdmin(resource.data.homeId))
                     && inHome(resource.data.homeId)
                     && homeEventShape(request.resource.data)
                     && request.resource.data.homeId == resource.data.homeId
                     && request.resource.data.createdByUid == resource.data.createdByUid
                     && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if resource.data.source == 'home'
-                    && (resource.data.createdByUid == request.auth.uid || homeAdmin(resource.data.homeId))
+                    && (resource.data.createdByUid == request.auth.uid || resource.data.get('asUid', null) == request.auth.uid || homeAdmin(resource.data.homeId))
                     && inHome(resource.data.homeId);
+      // the kitchen screen adds, changes and removes Home's own events, naming who is at it
+      allow create: if eid.matches('^[A-Za-z0-9]{1,40}$') && kitchenIn(request.resource.data.homeId)
+                    && homeEventShape(request.resource.data) && request.resource.data.createdByUid == request.auth.uid
+                    && kitchenAs(request.resource.data.get('asUid', null), request.resource.data.homeId);
+      allow update: if resource.data.source == 'home' && kitchenIn(resource.data.homeId)
+                    && homeEventShape(request.resource.data)
+                    && kitchenAs(request.resource.data.get('asUid', null), resource.data.homeId)
+                    && request.resource.data.homeId == resource.data.homeId
+                    && request.resource.data.createdByUid == resource.data.createdByUid
+                    && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if resource.data.source == 'home' && kitchenIn(resource.data.homeId);
+    }
+
+    // The kitchen screen's record (see kitchenIn): the Home's owner adds it for a login that
+    // already holds the 'kitchen' role, names it, and switches it off. The screen reads its own.
+    match /ledger_home_screens/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || homeOwner(resource.data.homeId));
+      allow create, update: if homeOwner(request.resource.data.homeId)
+                    && request.resource.data.keys().hasOnly(['homeId', 'name', 'status', 'dimFrom', 'dimTo', 'addedByUid', 'addedAt', 'updatedAt'])
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+                    && request.resource.data.status in ['active', 'removed']
+                    && (request.resource.data.get('dimFrom', null) == null || (request.resource.data.dimFrom is string && request.resource.data.dimFrom.matches('^[0-2][0-9]:[0-5][0-9]$')))
+                    && (request.resource.data.get('dimTo', null) == null || (request.resource.data.dimTo is string && request.resource.data.dimTo.matches('^[0-2][0-9]:[0-5][0-9]$')))
+                    && request.resource.data.addedByUid == request.auth.uid
+                    && exists(/databases/$(database)/documents/ledger_users/$(uid))
+                    && get(/databases/$(database)/documents/ledger_users/$(uid)).data.role == 'kitchen';
+      allow delete: if false;
+    }
+
+    // ---- Children, life goals and the nanny's hours (2026-12-31, Shaun) ----
+    // Children at Home have no login: admins keep their names, for their life goals.
+    function childShape(d) {
+      return d.keys().hasOnly(['homeId', 'name', 'order', 'createdByUid', 'createdAt', 'updatedByUid', 'updatedAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+          && d.get('order', 0) is number
+          && d.updatedByUid == request.auth.uid;
+    }
+    match /ledger_home_children/{cid} {
+      allow read: if inHome(resource.data.homeId) || kitchenIn(resource.data.homeId);
+      allow create: if cid.matches('^k[A-Za-z0-9]{1,39}$') && homeAdmin(request.resource.data.homeId) && childShape(request.resource.data);
+      allow update: if homeAdmin(resource.data.homeId) && request.resource.data.homeId == resource.data.homeId && childShape(request.resource.data);
+      allow delete: if homeAdmin(resource.data.homeId);
+    }
+    // Life goals: each person's own, which everyone at Home sees; a child's are kept by an
+    // admin. Steps are ticked off; a step may belong to a week, month, quarter or year.
+    function goalShape(d) {
+      return d.keys().hasOnly(['homeId', 'ownerKind', 'ownerId', 'title', 'why', 'by', 'steps', 'order', 'doneAt',
+                               'createdByUid', 'createdAt', 'updatedByUid', 'updatedAt'])
+          && d.ownerKind in ['member', 'child'] && d.ownerId is string
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+          && (d.get('why', null) == null || (d.why is string && d.why.size() <= 300))
+          && (d.get('by', null) == null || (d.by is string && d.by.matches('^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$')))
+          && d.steps is list && d.steps.size() <= 40
+          && d.get('order', 0) is number
+          && (d.get('doneAt', null) == null || d.doneAt is string)
+          && d.createdByUid is string && d.createdAt is string
+          && d.updatedByUid == request.auth.uid && d.updatedAt is string;
+    }
+    function goalKeeper(d) {
+      return d.ownerKind == 'member'
+        ? (d.ownerId == request.auth.uid && inHome(d.homeId))
+        : (homeAdmin(d.homeId) && exists(/databases/$(database)/documents/ledger_home_children/$(d.ownerId))
+           && get(/databases/$(database)/documents/ledger_home_children/$(d.ownerId)).data.homeId == d.homeId);
+    }
+    match /ledger_home_goals/{gid} {
+      allow read: if inHome(resource.data.homeId) || kitchenIn(resource.data.homeId);
+      allow create: if gid.matches('^[A-Za-z0-9]{1,40}$') && goalShape(request.resource.data) && goalKeeper(request.resource.data)
+                    && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if goalKeeper(resource.data) && goalShape(request.resource.data)
+                    && request.resource.data.homeId == resource.data.homeId
+                    && request.resource.data.ownerKind == resource.data.ownerKind && request.resource.data.ownerId == resource.data.ownerId
+                    && request.resource.data.createdByUid == resource.data.createdByUid && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if goalKeeper(resource.data);
+    }
+    // The nanny's hours: one record per person who helps, id <homeId>_<uid>. A usual week
+    // (each day's start and end, or null for a day off) and changes by date (another time,
+    // or off). Everyone at Home sees them; admins change them.
+    function hoursShape(d, hid) {
+      return d.keys().hasOnly(['homeId', 'uid', 'weekly', 'days', 'createdAt', 'updatedByUid', 'updatedAt'])
+          && hid == d.homeId + '_' + d.uid
+          && activeIn(d.uid, d.homeId)
+          && d.weekly is map && d.weekly.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+          && d.days is map && d.days.size() <= 240
+          && d.createdAt is string && d.updatedByUid == request.auth.uid && d.updatedAt is string;
+    }
+    match /ledger_home_hours/{hid} {
+      allow read: if inHome(resource.data.homeId) || kitchenIn(resource.data.homeId);
+      allow create: if homeAdmin(request.resource.data.homeId) && hoursShape(request.resource.data, hid);
+      allow update: if homeAdmin(resource.data.homeId) && request.resource.data.homeId == resource.data.homeId
+                    && request.resource.data.uid == resource.data.uid && hoursShape(request.resource.data, hid);
+      allow delete: if homeAdmin(resource.data.homeId);
     }
 
     // A list sent in one go: a note to the server that these requests went out together, so
@@ -910,7 +1097,7 @@ service cloud.firestore {
     }
     // a checklist's items: on a standing list, anyone at Home; otherwise its list editors
     function itemEditor(p) {
-      return p.get('kind', null) == 'list' ? inHome(p.homeId) : listEditor(p);
+      return p.get('kind', null) == 'list' ? (inHome(p.homeId) || kitchenIn(p.homeId)) : listEditor(p);
     }
     // who may edit a checklist: the people in the request, and (2026-10-28) any admin, as
     // admins already correct any open request

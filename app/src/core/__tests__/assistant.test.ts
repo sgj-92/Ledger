@@ -261,6 +261,42 @@ describe('Apply and Undo', () => {
     m.env.home = homeFake({ admin: false }).home;
     expect(await applyChange(ch(4, 'home_meals', { week: '2026-12-14', sets: [] }), m.env)).toEqual({ ok: false, why: 'only Shaun and Abi plan the meals' });
   });
+  test('Home: the nanny’s hours (2026-12-31): the usual week and changed days, and Undo', async () => {
+    const was = { mon: { start: '08:00', end: '17:30' }, tue: { start: '08:00', end: '17:30' }, wed: null, thu: null, fri: null, sat: null, sun: null };
+    const m = mem({ ledger_home_hours: { h1_abi: { homeId: 'h1', uid: 'abi', weekly: was, days: { '2026-12-18': { off: true, note: 'Dentist' }, '2026-09-01': { off: true } }, createdAt: 'c', updatedByUid: 'abi', updatedAt: 'u' } } });
+    m.env.home = homeFake().home;
+    const r = await applyChange(ch(1, 'home_hours', { uid: 'abi', name: 'Magda', weekly: { ...was, mon: { start: '09:00', end: '17:30' } },
+      days: { '2026-12-18': null, '2026-12-21': { off: true, note: 'Holiday' } }, before: { exists: true, weekly: was, days: { '2026-12-18': { off: true, note: 'Dentist' }, '2026-12-21': null } } } as unknown as Partial<Change>), m.env);
+    expect(r.ok).toBe(true);
+    type Hrs = { weekly: Record<string, unknown>; days: Record<string, unknown>; createdAt: string; updatedByUid: string };
+    const got = m.st.ledger_home_hours.h1_abi as unknown as Hrs;
+    expect(got.weekly.mon).toEqual({ start: '09:00', end: '17:30' });
+    expect(got.days).toEqual({ '2026-12-21': { off: true, note: 'Holiday' } });   // the dentist taken away; a date long gone let go
+    expect(got.createdAt).toBe('c');
+    expect(got.updatedByUid).toBe('shaun');
+    await undoAll(r.ok ? [r.undo] : [], m.env);
+    const back = m.st.ledger_home_hours.h1_abi as unknown as Hrs;
+    expect(back.weekly.mon).toEqual({ start: '08:00', end: '17:30' });
+    expect(back.days).toEqual({ '2026-12-18': { off: true, note: 'Dentist' } });
+    // a first change makes the record, and Undo takes it away again
+    const n = await applyChange(ch(2, 'home_hours', { uid: 'abi', name: 'Magda', weekly: null, days: { '2026-12-22': { off: false, start: '10:00', end: '14:00', note: null } }, before: { exists: false, weekly: null, days: { '2026-12-22': null } } } as unknown as Partial<Change>), m.env);
+    delete m.st.ledger_home_hours.h1_abi;
+    const n2 = await applyChange(ch(3, 'home_hours', { uid: 'abi', name: 'Magda', weekly: null, days: { '2026-12-22': { off: false, start: '10:00', end: '14:00', note: null } }, before: { exists: false, weekly: null, days: { '2026-12-22': null } } } as unknown as Partial<Change>), m.env);
+    expect(n.ok && n2.ok).toBe(true);
+    expect((m.st.ledger_home_hours.h1_abi as unknown as Hrs).weekly).toEqual({ mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null });
+    await undoAll(n2.ok ? [n2.undo] : [], m.env);
+    expect(m.st.ledger_home_hours.h1_abi).toBeUndefined();
+    m.env.home = homeFake({ admin: false }).home;
+    expect(await applyChange(ch(4, 'home_hours', { uid: 'abi', days: {} } as unknown as Partial<Change>), m.env)).toEqual({ ok: false, why: 'only Shaun and Abi change working hours' });
+    const v = changeView(ch(5, 'home_hours', { uid: 'abi', name: 'Magda', weekly: { ...was, mon: { start: '09:00', end: '17:30' } }, days: { '2026-12-21': { off: true, note: 'Holiday' }, '2026-12-18': null },
+      before: { weekly: was } } as unknown as Partial<Change>), look);
+    expect(v.verb).toBe('Hours');
+    expect(v.title).toBe('Magda');
+    expect(v.lines[0]).toBe('Usually Mon: 09:00–17:30');
+    expect(v.lines.length).toBe(3);
+    expect(v.lines[2]).toMatch(/off \(Holiday\)$/);
+    expect(v.lines[1]).toMatch(/back to usual$/);
+  });
   test('Home: daily tasks and repeats', async () => {
     const m = mem(), f = homeFake({ find: () => null });
     m.env.home = f.home;

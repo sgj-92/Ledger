@@ -32,6 +32,7 @@ const SYSTEM = [
   '- If the request is unclear (who, which day), ask one short question instead of guessing. Keep what you write short and plain, in British English, using their words.',
   '- Dates are YYYY-MM-DD in their time zone; "today" is the date given with the message. Never plan a day before today.',
   '- The week\'s meals (get_meals, propose_meals, propose_meal_people, propose_meal_cooks): breakfast, lunch and dinner for each person the meals are for (names, not accounts), a note a day, and who is cooking each meal (someone at Home, eating out or a takeaway), for this week or next (Monday to Sunday). Use "also" when the same meal is for others too. Making someone else the cook tells them, so it waits for an OK.',
+  '- Working hours (the nanny\'s, 2026-12-31): home_people shows each one\'s usual week and the changes ahead; propose_hours changes the usual week, or one day or a period (off, with a note such as Holiday, or other times). "Next Friday", "all next week" and the like are dates you work out from today. A week off is each of its working days off.',
   '- You can also tick, untick, rename or remove items on a list or checklist (propose_list_edit), mark a request done or remove it (propose_request_change), and pause, resume or end a recurring responsibility (list_recurring, propose_recurring_status).',
   '- You may read the schedule the owner has chosen to share (get_shared_schedule) to plan around it. You cannot see or change anything else of his.',
   '',
@@ -41,18 +42,13 @@ const SYSTEM = [
 const TOOLS = [
   {
     name: 'home_people',
-    description: 'Who is at this Home: each person\'s id, name and role, and whether their daily tasks are on.',
+    description: 'Who is at this Home: each person\'s id, name and role, whether their daily tasks are on, and for anyone with working hours (the nanny) their usual week (mon … sun: start and end, or off) and the changes from today on (by date: off, or other times, with a note).',
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false }
   },
   {
     name: 'get_daily',
-    description: 'One person\'s daily tasks for one day: the tasks on the list (id, text, done, starred, and from which day if carried over), and for a day to come, the repeating tasks that will be added that morning.',
+    description: 'One person\'s daily tasks for one day: the tasks on the list (id, text, done, starred, and from which day if carried over); for a day to come, the repeating tasks that will be added that morning; and all their repeating tasks (id, text, which days, starred).',
     input_schema: { type: 'object', properties: { person_id: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' } }, required: ['person_id', 'date'], additionalProperties: false }
-  },
-  {
-    name: 'list_daily_repeats',
-    description: 'One person\'s repeating tasks: id, text, which days, starred.',
-    input_schema: { type: 'object', properties: { person_id: { type: 'string' } }, required: ['person_id'], additionalProperties: false }
   },
   {
     name: 'list_requests',
@@ -200,11 +196,34 @@ const TOOLS = [
     input_schema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['active', 'paused', 'ended'] } }, required: ['id', 'status'], additionalProperties: false }
   },
   {
+    name: 'propose_hours',
+    description: 'Change someone\'s working hours (the nanny\'s). usual: their new usual week, one entry per day to change (day, off, start, end; start and end HH:MM, ignored when off), or [] to leave it. changes: days or periods that differ from the usual week (from and to YYYY-MM-DD, the same for one day; change "off" with an optional note such as Holiday, "times" with start and end, or "usual" to take a change away). From today on.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        person_id: { type: 'string' },
+        usual: { type: 'array', items: { type: 'object', properties: {
+          day: { type: 'string', enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }, off: { type: 'boolean' }, start: { type: 'string' }, end: { type: 'string' }
+        }, required: ['day', 'off', 'start', 'end'], additionalProperties: false } },
+        changes: { type: 'array', items: { type: 'object', properties: {
+          from: { type: 'string' }, to: { type: 'string' }, change: { type: 'string', enum: ['off', 'times', 'usual'] },
+          start: { type: 'string' }, end: { type: 'string' }, note: { type: 'string' }
+        }, required: ['from', 'to', 'change', 'start', 'end', 'note'], additionalProperties: false } }
+      },
+      required: ['person_id', 'usual', 'changes'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'present_proposal',
     description: 'Show the proposal for review. Call once, after the last propose_* call, then stop.',
     input_schema: { type: 'object', properties: { summary: { type: 'string', description: 'One line, e.g. "Magda\'s week: 5 tasks and 2 repeating ones"' } }, required: ['summary'], additionalProperties: false }
   }
 ].map((t) => Object.assign({ strict: true }, t));
+const HOURS = 'ledger_home_hours';
+const HOUR_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const READS = ['home_people', 'get_daily', 'list_daily_repeats', 'list_requests', 'get_request', 'get_shared_schedule', 'get_meals', 'list_recurring'];
 const MEALS = 'ledger_home_meals';
 const RECUR = 'ledger_home_recurring';
@@ -242,15 +261,31 @@ function createHomeTools({ db }) {
     return { uid, homeId: mem.homeId, name: clip(mem.displayName || 'you', 40) };
   }
 
-  async function people(me) {
+  async function people(me, today) {
     const [mem, cfg] = await Promise.all([
       db.collection(MEMBERS).where('homeId', '==', me.homeId).get(),
       db.collection(DAILY).where('homeId', '==', me.homeId).get()
     ]);
     const on = {};
     cfg.docs.forEach((d) => { const c = d.data() || {}; if (c.status === 'active') on[c.uid || d.id] = true; });
+    const hrs = {};
+    (await db.collection(HOURS).where('homeId', '==', me.homeId).get()).docs.forEach((d) => { const h = d.data() || {}; if (h.uid) hrs[h.uid] = h; });
     return mem.docs.map((d) => Object.assign({ uid: d.id }, d.data() || {})).filter((m) => m.status === 'active')
-      .map((m) => ({ id: m.uid, name: clip(m.displayName, 40), role: m.role, you: m.uid === me.uid, daily_tasks_on: !!on[m.uid] }));
+      .map((m) => {
+        const o = { id: m.uid, name: clip(m.displayName, 40), role: m.role, you: m.uid === me.uid, daily_tasks_on: !!on[m.uid] };
+        if (hrs[m.uid]) o.hours = hoursView(hrs[m.uid], today);
+        return o;
+      });
+  }
+  // what Claude reads of someone's hours: the usual week, and the changes from today on
+  function hoursView(h, from) {
+    const usual = {}, changes = {};
+    HOUR_DAYS.forEach((d) => { const w = (h.weekly || {})[d]; usual[d] = w && w.start ? w.start + '–' + w.end : 'off'; });
+    Object.keys(h.days || {}).filter((k) => !from || k >= from).sort().slice(0, 90).forEach((k) => {
+      const x = h.days[k] || {};
+      changes[k] = (x.off ? 'off' : x.start + '–' + x.end) + (x.note ? ' (' + clip(x.note, 60) + ')' : '');
+    });
+    return { usual, changes };
   }
   async function personIn(me, id) {
     if (!id || typeof id !== 'string') return null;
@@ -292,7 +327,7 @@ function createHomeTools({ db }) {
   async function readTool(name, input, ctx) {
     const me = ctx.me;
     const nameOf = async (uid) => { const p = await personIn(me, uid); return p ? clip(p.displayName, 40) : 'someone'; };
-    if (name === 'home_people') return { people: await people(me) };
+    if (name === 'home_people') return { people: await people(me, ctx.today) };
     if (name === 'get_daily') {
       if (!DATE_RE.test(input.date || '')) return { error: 'date must be YYYY-MM-DD' };
       const p = await personIn(me, input.person_id);
@@ -308,7 +343,8 @@ function createHomeTools({ db }) {
         const have = new Set(items.map((x) => x.repeat_id).filter(Boolean));
         coming = (await repeatsOf(p.uid)).filter((x) => !have.has(x.id) && isDue(x.schedule, input.date)).map((x) => ({ id: x.id, text: clip(x.text, 200) }));
       }
-      return { person: clip(p.displayName, 40), date: input.date, daily_tasks_on: on, tasks: items, repeating_tasks_coming: coming };
+      const repeats = (await repeatsOf(p.uid)).map((x) => ({ id: x.id, text: clip(x.text, 200), days: daysLabel(x.schedule), starred: !!x.starred }));
+      return { person: clip(p.displayName, 40), date: input.date, daily_tasks_on: on, tasks: items, repeating_tasks_coming: coming, repeating_tasks: repeats };
     }
     if (name === 'list_daily_repeats') {
       const p = await personIn(me, input.person_id);
@@ -404,7 +440,7 @@ function createHomeTools({ db }) {
       const p = await personIn(me, input.person_id);
       if (!p) return { error: 'Nobody at this Home has that id. Use home_people.' };
       const r = (await repeatsOf(p.uid)).find((x) => x.id === input.repeat_id);
-      if (!r) return { error: 'No repeating task has that id. Use list_daily_repeats.' };
+      if (!r) return { error: 'No repeating task has that id. Use get_daily.' };
       return add({ kind: 'daily_repeat_remove', uid: p.uid, name: clip(p.displayName, 40), id: r.id,
         before: { text: clip(r.text, 200), schedule: r.schedule, starred: !!r.starred } });
     }
@@ -489,6 +525,39 @@ function createHomeTools({ db }) {
       if (t.status === 'ended') return { error: 'That one has ended already.' };
       if ((t.status || 'active') === input.status) return { error: 'Nothing would change.' };
       return add({ kind: input.status === 'ended' ? 'recurring_end' : 'recurring_status', id: d.id, status: input.status, before: { text: clip(t.text, 200), status: t.status || 'active' } });
+    }
+    if (name === 'propose_hours') {
+      const p = await personIn(me, input.person_id);
+      if (!p) return { error: 'Nobody at this Home has that id. Use home_people.' };
+      if (changes.some((c) => c.kind === 'home_hours' && c.uid === p.uid)) return { error: 'Their hours are already in this proposal; change them all in one call.' };
+      const ref = db.collection(HOURS).doc(me.homeId + '_' + p.uid), snap = await ref.get(), h = snap.exists ? snap.data() || {} : {};
+      const was = h.weekly || {};
+      let weekly = null;
+      for (const u of (input.usual || []).slice(0, 7)) {
+        if (HOUR_DAYS.indexOf(u.day) === -1) return { error: 'day must be mon … sun' };
+        if (!u.off && (!TIME_RE.test(u.start || '') || !TIME_RE.test(u.end || '') || u.end <= u.start)) return { error: 'Times are HH:MM, the end after the start (' + u.day + ').' };
+        weekly = weekly || Object.assign({}, HOUR_DAYS.reduce((o, d) => { o[d] = was[d] || null; return o; }, {}));
+        weekly[u.day] = u.off ? null : { start: u.start, end: u.end };
+      }
+      if (weekly && HOUR_DAYS.every((d) => JSON.stringify(weekly[d] || null) === JSON.stringify(was[d] || null))) weekly = null;
+      const days = {}, before = {};
+      for (const c of (input.changes || []).slice(0, 40)) {
+        if (!DATE_RE.test(c.from || '') || !DATE_RE.test(c.to || '') || c.to < c.from) return { error: 'from and to are YYYY-MM-DD, to on or after from.' };
+        if (c.from < ctx.today) return { error: 'Changes are from today on.' };
+        if (c.to > addDays(c.from, 92)) return { error: 'A period is at most three months.' };
+        if (c.change === 'times' && (!TIME_RE.test(c.start || '') || !TIME_RE.test(c.end || '') || c.end <= c.start)) return { error: 'Times are HH:MM, the end after the start.' };
+        if (['off', 'times', 'usual'].indexOf(c.change) === -1) return { error: 'change must be off, times or usual' };
+        const note = clip(c.note, 60) || null;
+        for (let d = c.from; d <= c.to; d = addDays(d, 1)) {
+          before[d] = (h.days || {})[d] || null;
+          days[d] = c.change === 'usual' ? null : c.change === 'off' ? { off: true, note } : { off: false, start: c.start, end: c.end, note };
+        }
+      }
+      Object.keys(days).forEach((d) => { if (JSON.stringify(days[d]) === JSON.stringify(before[d])) { delete days[d]; delete before[d]; } });
+      if (Object.keys(days).length + Object.keys(before).length > 240) return { error: 'That is too many days at once.' };
+      if (!weekly && !Object.keys(days).length) return { error: 'Nothing would change.' };
+      return add({ kind: 'home_hours', uid: p.uid, name: clip(p.displayName, 40), weekly, days,
+        before: { exists: snap.exists, weekly: snap.exists ? HOUR_DAYS.reduce((o, d) => { o[d] = was[d] || null; return o; }, {}) : null, days: before } });
     }
     if (name === 'propose_checklist_items') {
       const r = await request(me, input.request_id);

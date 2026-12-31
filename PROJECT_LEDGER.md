@@ -762,6 +762,17 @@ Conventions that should not be casually changed.
 
 ## Decisions Log
 
+### 2026-12-31 — Kitchen screen, life goals, Magda's hours (Shaun)
+- **Kitchen screen:** its own Firebase login with the role `kitchen`, set by Shaun in the Console and then added in Settings → Home (`ledger_home_screens`). It isn't a Home member. Every kitchen grant is a separate rule placed after the people's rules (Firestore's 1,000-expression limit), and it reads only what everyone at Home sees.
+  - Shows: a big clock and date, the six boxes, life goals; dims overnight.
+  - Anyone can tick and add.
+  - Once someone taps "Who's this?" (it lasts three minutes), it can also ask someone (from and to, no checklist), comment, change Home's own calendar events and plan the meals.
+  - Writes are always in the screen's uid, with the person beside it (`asUid`, `metadata.asUid`, `updatedAsUid`). Notifications read "Abi (kitchen screen)". The named person may later edit an event they're named on.
+  - Never: goals, hours, children, Settings, marking requests done.
+- **Life goals** for each person and each child (`ledger_home_goals`, `ledger_home_children`): a goal, why, an optional by-date, and steps. A step can be given a week, month, quarter or year, and the smallest period holding today is shown. Each person keeps their own goals; admins keep the children's. Everyone at Home sees them.
+- **Magda's hours** (`ledger_home_hours`): admins set a usual week and changes for a day or a period. Ask Claude's `propose_hours` drafts a change, applied with Undo on the web and in Ledger Native. `list_daily_repeats` was folded into `get_daily` to stay within the strict-tool limit.
+- **Needs:** the rules published; the functions deployed (`assistant`, plus `onHomeUpdateCreated` for kitchen notifications); the kitchen login created with the role `kitchen`.
+
 ### 2026-12-28 — Home dashboard and Home's calendar (Shaun)
 - Home opens on four tinted boxes: the week's calendar, each person's today, Lists and Meals (`docs/HOME_DASHBOARD.md`). **A colour per box is a deliberate exception to UX_PLAYBOOK §16 (restrained colour), for Home only.** Web first, then a kitchen display mode, then Ledger Native.
 - New `ledger_home_events`: anyone at Home adds family events; the creator or an admin edits them. Shaun chooses calendars to share with Home (Settings → Calendars → Shared with Home); the server copies only those calendars' events (title and time) with `source: 'calendar'`, which no client can write. A sync that can't reach an account keeps Home's copies.
@@ -3275,6 +3286,13 @@ wider exposure — see Open Questions.
 
 ## Current Task
 
+Owner: Shaun (publish, deploy, then set up the screen)
+**The kitchen screen, life goals and Magda's hours** (`docs/HOME_DASHBOARD.md`).
+1. Publish `firestore.rules`.
+2. Deploy the functions: `assistant` and the Home update trigger, or all of them via Deploy Firebase.
+3. Create the screen's login, set its `ledger_users` role to `kitchen`, then add it in Settings → Home → Kitchen screen.
+4. Add Magda's usual week (Home → Magda's hours) and any children (Settings → Home → Children).
+
 Owner: Shaun (connect, then try it)
 **The two-way calendar** (`docs/CALENDAR.md`): set up and deployed (Deploy Firebase run 42,
 2026-12-14, from f7ad1c5). In Settings → Calendars, choose **Connect Google Calendar**
@@ -3670,6 +3688,7 @@ minutes before", recurring/accountability).
 
 ## Recently Completed
 
+- 2026-12-31 — Kitchen screen, life goals and Magda's hours (web; hours via Ask Claude on web and Ledger Native). Rules 969, functions chain 13/13 files, native 461, kitchen e2e 116 at 1180 and 1440 and 113 at 390 (both themes), Partner Sharing 209, Home 380 (the 2 light-theme Ocean checks expect the dark background; unrelated). Needs the rules and functions deploys and the kitchen login.
 - 2026-12-28 — Home dashboard on the web (four boxes, Home's calendar, calendars shared with Home). Rules 877, calendar server 50, dashboard e2e 60 at 390, 1024 and 1440 in both themes, home e2e 382, meals 43. Needs the rules deploy and the calendar functions deployed.
 - 2026-12-28 — aCcountable sync: steps in (Ledger's half), 8 new emulator checks (83 pass). Awaiting `accountableSync` deploy and aCcountable sending `steps`.
 - 2026-12-28 — Home lists: recipes (tag, filter, add a recipe in one go) and dragging between shops, web and Ledger Native; rules `recipesOk` with 8 new rules tests (855 pass); web emulator e2e 109/109 at 390 and 1200px; native 460 tests. Rules deploy outstanding.

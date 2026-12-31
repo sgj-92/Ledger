@@ -342,6 +342,38 @@ sheet.
 - Home e2e H26 (a stand-in Claude; apply and Undo against the emulator).
 
 
+### Magda's hours (2026-12-31)
+
+Shaun: "allow natural language via AI to change it too".
+
+**Reading:** `home_people` shows each person's usual week and the changes ahead, for anyone
+who has hours.
+
+**Changing:** `propose_hours` changes the usual week (one entry per day), and days or
+periods (from–to):
+- off, with a note such as Holiday;
+- other times;
+- or back to the usual hours.
+
+Claude works out dates such as "next Friday" or "all next week" from today.
+
+**What Ledger receives:** one `home_hours` change:
+- the whole new usual week, or null to leave it;
+- each changed date, with null meaning back to the usual hours;
+- what was there before, for Undo.
+
+The change is made straight away, with Undo.
+
+**Where it works:** Abi's Ask Claude and Shaun's, on the web and in Ledger Native.
+
+**Keeping within the strict-tool limit:** Abi's tool set stays at 20 strict tools.
+`list_daily_repeats` was folded into `get_daily`, which now also returns all of a person's
+repeating tasks.
+
+**Tests:**
+- `tests/functions/assistant.test.js`, "hours:";
+- Ledger Native: `core/__tests__/assistant.test.ts`.
+
 ## 13. Phase 2 — logging, and the rest of Ledger (2026-11-01)
 
 Shaun: "Allow Claude to be used for goals/tasks/reviewing my day. So I can quickly just
